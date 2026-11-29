@@ -19,6 +19,7 @@ from build123d import *  # noqa: F401,F403  (the modeling language)
 
 from .api import API_VERSION, Body, Param, Params, PrintSettings, Scene
 from .lib import (
+    Split, split_part, split_to_fit,
     GF_PITCH, GF_UNIT_H, gridfinity_baseplate, gridfinity_bin, skadis_mount,
     MeshPart, remix,
     MAGNETS, captive_nut, magnet_pocket,

@@ -143,3 +143,24 @@ def test_gridfinity_skadis_and_sizes():
     assert size("aa_battery").d == 14.5 and find_size("ikea")
     with pytest.raises(KeyError, match="did you mean"):
         size("aa")
+
+
+def test_split_to_fit_with_pins():
+    from build123d import SlotOverall, extrude
+
+    from layercad import split_part, split_to_fit
+
+    sign = extrude(SlotOverall(400, 60), 8, dir=(0, 0, 1))
+    s = split_to_fit(sign)
+    assert len(s.pieces) == 2 and len(s.pins) == 2
+    assert all(p.bounding_box().size.X <= 246 for p in s.pieces)  # P1S 256 - 10 margin
+    # holes on both sides of the cut, each a bit bigger than its pin
+    hole_vol = sign.volume - sum(p.volume for p in s.pieces)
+    assert hole_vol > sum(p.volume for p in s.pins)
+    small = Box(50, 50, 50)
+    assert len(split_to_fit(small).pieces) == 1
+    tall = Box(40, 40, 500, align=(Align.CENTER, Align.CENTER, Align.MIN))
+    t = split_part(tall, "Z", at=[160, 320])
+    assert len(t.pieces) == 3 and len(t.pins) == 4
+    with pytest.raises(ValueError, match="doesn't go through"):
+        split_part(tall, "Z", at=[900])

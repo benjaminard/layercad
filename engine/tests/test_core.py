@@ -101,3 +101,16 @@ def test_print_settings_flow_into_build_and_3mf(tmp_path):
     with pytest.raises(ValueError):
         from layercad import PrintSettings
         PrintSettings("ultra")
+
+
+def test_3mf_objects_are_packed_onto_the_plate(tmp_path):
+    import re
+
+    from layercad.engine import Engine, ModelRef
+
+    out = Engine().export(ModelRef.from_dict({"path": str(EX / "big_sign.py")}),
+                          str(tmp_path / "s.3mf"))
+    model = zipfile.ZipFile(out["exported"]).read("3D/3dmodel.model").decode()
+    xy = [tuple(map(float, m)) for m in re.findall(
+        r'transform="1 0 0 0 1 0 0 0 1 ([\d.\-]+) ([\d.\-]+) [\d.\-]+" printable', model)]
+    assert len(xy) == 3 and all(0 < x < 256 and 0 < y < 256 for x, y in xy)

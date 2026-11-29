@@ -126,6 +126,15 @@ LayerCAD copies it into `imports/` and creates a model that loads it with `remix
 MakerWorld and Printables don't offer downloads to other apps, so download the file
 yourself; keep the license and credit the author when you share a remix.
 
+## Parts bigger than the printer
+
+`split_to_fit(part)` cuts a part into the fewest pieces that fit the active printer (with
+10 mm to spare), choosing the axis that needs the fewest cuts. `split_part(part, "Z",
+at=[160, 320])` cuts where you say. Every cut gets blind holes on both faces and a
+separate round pin per hole (printed lying down, with a flat so it doesn't roll), sized
+from the cut face and the profile's snug fit. `Split.bodies(name)` gives Scene bodies:
+each piece is its own object, plus the pins. See `examples/big_sign.py`.
+
 ## Magnets and sealed inserts
 
 - `magnet_pocket("6x3")`: open pocket (cut from a face with `on()`), press fit;

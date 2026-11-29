@@ -88,6 +88,13 @@ name = on(top(part)) * inlay("HELLO", size=8, depth=0.6)       flush, second col
 part += on(face) * logo("logo.svg", width=30, height=0.8)      SVG artwork (filled paths)
 Use size >= 4 (bold) so strokes print; LayerCAD warns about text that's too small.
 
+## Parts bigger than the printer
+s = split_to_fit(part)                 cuts for the active printer, fewest pieces
+s = split_part(part, "X", at=[0])      or cut where you choose ("X", "Y", "Z")
+return Scene(*s.bodies("sign", color="#2C6FD3"))   pieces + printed alignment pins
+Every cut gets matching pin holes on both faces and separate pins (snug fit).
+The build_volume check tells you when a part is too big.
+
 ## Gridfinity, SKADIS, real-world sizes
 gridfinity_bin(x, y, units, magnets=False, dividers=0, lip=True, solid=False)  42 mm grid,
     7 mm units (+4.4 lip); solid=True to cut custom pockets from the top (z = units*7)

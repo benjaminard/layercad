@@ -107,13 +107,27 @@ def _layout(scene: Scene, profile: Profile, quality: str) -> list[_Object]:
         size = hi - lo
         placed.append((name, parts, size))
     # Wrapper ids come after all part ids, as Bambu Studio numbers them.
-    total_w = sum(s[0] for _, _, s in placed) + gap * (len(placed) - 1)
-    cursor_x = bed_x / 2 - total_w / 2
-    for name, parts, size in placed:
-        cx = cursor_x + size[0] / 2
-        cursor_x += size[0] + gap
+    # Shelf packing: biggest first, rows left to right, wrapping when a row is full, then
+    # the whole block is centred on the plate. Anything that doesn't fit stays in rows
+    # beyond the plate (press A / Arrange in the slicer to spread it over more plates).
+    order = sorted(range(len(placed)), key=lambda i: -placed[i][2][1])
+    spots: dict[int, tuple[float, float]] = {}
+    x = y = row_h = 0.0
+    for i in order:
+        w, d = placed[i][2][0], placed[i][2][1]
+        if x > 0 and x + w > bed_x:
+            x, y, row_h = 0.0, y + row_h + gap, 0.0
+        spots[i] = (x + w / 2, y + d / 2)
+        x += w + gap
+        row_h = max(row_h, d)
+    used_w = max(sx + placed[i][2][0] / 2 for i, (sx, _) in spots.items())
+    used_d = max(sy + placed[i][2][1] / 2 for i, (_, sy) in spots.items())
+    ox = (bed_x - min(used_w, bed_x)) / 2
+    oy = (bed_y - min(used_d, bed_y)) / 2
+    for i, (name, parts, size) in enumerate(placed):
+        sx, sy = spots[i]
         objects.append(_Object(name=name, parts=parts, wrapper_id=next_id,
-                               offset=np.array([cx, bed_y / 2, 0.0])))
+                               offset=np.array([ox + sx, bed_y - (oy + sy), 0.0])))
         next_id += 1
     return objects
 

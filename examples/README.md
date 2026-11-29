@@ -12,6 +12,7 @@ and expects clean print checks), so keep them printable.
 | `nameplate.py` | two-colour text with `inlay()` |
 | `fridge_magnet.py` | captive magnets: sealed pockets + automatic pause in the 3MF |
 | `gridfinity_bin.py` | Gridfinity bin with a custom AA battery pocket (`size()`, `solid=True`) |
+| `big_sign.py` | a sign longer than the bed, split into pieces with alignment pins |
 | `fit_test.py` | calibration coupon: one hole per named fit plus a test peg |
 
 Run one: `cd engine && uv run layercad build ../examples/jar.py`, or open the folder
