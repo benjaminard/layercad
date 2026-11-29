@@ -2,12 +2,12 @@
 
 Models are Python files. Units are millimetres, Z is up, the print bed is the XY plane.
 This guide is for people; the compact version the AI reads is
-[`engine/src/printwright/docs/llms.txt`](../engine/src/printwright/docs/llms.txt).
+[`engine/src/layercad/docs/llms.txt`](../engine/src/layercad/docs/llms.txt).
 
 ## Shape of a model file
 
 ```python
-from printwright import *          # build123d + Printwright's print layer
+from layercad import *          # build123d + LayerCAD's print layer
 
 params = Params(                   # optional: sliders in the app, overridable by AI/CLI
     width=Param(40, min=10, max=120, help="overall width"),

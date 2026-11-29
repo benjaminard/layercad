@@ -9,7 +9,7 @@ resolved values, captured stdout, timing, warnings).
   `model_frames()` keeps only the model's own traceback frames; `HINTS` maps kernel error
   text to advice.
 - `build123d_backend.py` — compiles and `exec`s a `.py` model with
-  `__name__ = "__printwright_model__"`, finds `params` and `model`, checks the declared API
+  `__name__ = "__layercad_model__"`, finds `params` and `model`, checks the declared API
   version, calls `model(p)` (or `model()`), coerces to a Scene, and validates bodies
   (non-empty solids, kernel validity, multi-piece warning).
 

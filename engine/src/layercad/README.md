@@ -1,6 +1,6 @@
-# printwright (engine package)
+# layercad (engine package)
 
-The Python package behind everything. `from printwright import *` gives model authors
+The Python package behind everything. `from layercad import *` gives model authors
 build123d plus the print layer; the rest of the package builds, checks, renders and
 exports models, and serves them to the app and to AI assistants.
 
@@ -16,7 +16,7 @@ exports models, and serves them to the app and to AI assistants.
 | [server/](server/README.md) | WebSocket API server and the sandboxed worker |
 | [mcp/](mcp/README.md) | MCP server for Claude |
 | `engine.py` | All operations behind one cache: build, meshes, render, check, topology, selector, export |
-| `cli.py` | `printwright serve / mcp / build / export` |
+| `cli.py` | `layercad serve / mcp / build / export` |
 | `docs/llms.txt` | The modeling guide the AI reads via `get_api_docs`. Keep it in sync with `lib/` and `api/`. |
 | `__init__.py` | Public API: re-exports build123d and the print layer. Anything model authors use must be exported here. |
 

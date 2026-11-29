@@ -1,7 +1,7 @@
 # profiles/ — printers and materials
 
 `data/printers/*.toml` and `data/materials/*.toml` are the built-ins; files in
-`~/.printwright/profiles/{printers,materials}/` override or add (same `id` = override).
+`~/.layercad/profiles/{printers,materials}/` override or add (same `id` = override).
 
 ```python
 make_profile("bambu_p1s", "pla", nozzle=0.4)   # -> Profile

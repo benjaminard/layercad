@@ -2,9 +2,9 @@
 
 Holes 1-5 are sized for press, snug, sliding, loose and print_in_place fits on your
 printer profile. If hole 3 ("sliding") is too tight
-or too loose, adjust the fits in ~/.printwright/profiles/materials/<material>.toml.
+or too loose, adjust the fits in ~/.layercad/profiles/materials/<material>.toml.
 """
-from printwright import *
+from layercad import *
 
 params = Params(peg_d=Param(6, min=3, max=12, help="test peg diameter"))
 

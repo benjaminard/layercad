@@ -1,8 +1,8 @@
-"""Printwright: CAD for 3D printing, written as code, built to work with AI.
+"""LayerCAD: CAD for 3D printing, written as code, built to work with AI.
 
 A model file is plain Python:
 
-    from printwright import *
+    from layercad import *
 
     params = Params(width=Param(40, min=10, max=120))
 
@@ -12,7 +12,7 @@ A model file is plain Python:
         part -= on(top(part)) * hole(screw="M3", through=True)
         return Scene(Body(part, name="base", color="#d33", filament=1))
 
-`from printwright import *` gives you all of build123d plus the print layer below.
+`from layercad import *` gives you all of build123d plus the print layer below.
 """
 
 from build123d import *  # noqa: F401,F403  (the modeling language)

@@ -1,4 +1,4 @@
-# AGENTS.md — working on Printwright
+# AGENTS.md — working on LayerCAD
 
 Read this first if you are an AI coding agent (Claude Code, Codex, Cursor, …) or a human
 who wants to make a change quickly and correctly. `CLAUDE.md` points here.
@@ -6,8 +6,8 @@ who wants to make a change quickly and correctly. `CLAUDE.md` points here.
 ## The 60-second map
 
 ```
-engine/                     Python package `printwright` (uv project, Python 3.12)
-  src/printwright/
+engine/                     Python package `layercad` (uv project, Python 3.12)
+  src/layercad/
     api/        Params, Scene, Body           — what every model returns
     backends/   run model files -> Scene      — build123d today; OpenSCAD next
     scene/      tessellation + PNG renderer   — B-rep -> triangles, pictures for the AI
@@ -18,7 +18,7 @@ engine/                     Python package `printwright` (uv project, Python 3.1
     engine.py   every operation (build, render, check, topology, selector, export) behind one cache
     server/     WebSocket JSON-RPC server + sandboxed worker process
     mcp/        MCP server for Claude (wraps the same API)
-    cli.py      `printwright serve | mcp | build | export`
+    cli.py      `layercad serve | mcp | build | export`
     docs/llms.txt  the modeling guide the AI reads (served by the get_api_docs tool)
   tests/        pytest
 app/                        React + TypeScript + Vite UI (Monaco editor, three.js viewer)
@@ -34,8 +34,8 @@ one for the folder you're changing.
 ```bash
 cd engine && uv sync                       # install
 cd engine && uv run pytest -q              # all engine tests (must pass)
-cd engine && uv run printwright build ../examples/bracket.py     # build + checks summary
-cd engine && uv run printwright serve ../examples                # app at :8765
+cd engine && uv run layercad build ../examples/bracket.py     # build + checks summary
+cd engine && uv run layercad serve ../examples                # app at :8765
 cd app && npm install && npx tsc -b && npx vite build            # typecheck + build UI
 ```
 
@@ -60,7 +60,7 @@ Model code always runs in the **worker process** (`server/pool.py`), never in th
    selector exists.
 5. **Errors are for the AI.** Raise `ModelError` / `ValueError` with what went wrong,
    where (line), and what to try. Check findings carry a `hint`.
-6. **Model files stay plain Python** and work without the app (`printwright build`).
+6. **Model files stay plain Python** and work without the app (`layercad build`).
 7. **Never bundle slicer data.** Bambu/Orca presets are read from the user's install
    (`export/bambu_presets.py`).
 8. **Units are millimetres, Z is up, the bed is XY.**
@@ -81,7 +81,7 @@ Model code always runs in the **worker process** (`server/pool.py`), never in th
 
 - `uv run pytest -q` passes; new behaviour has a test (a known-good and a known-bad case
   for checks).
-- If the change is visible to model authors: update `engine/src/printwright/docs/llms.txt`
+- If the change is visible to model authors: update `engine/src/layercad/docs/llms.txt`
   (the AI's guide) and `docs/modeling-guide.md`.
 - If it adds an engine operation: document it in `docs/engine-api.md` and, if exposed to
   Claude, `docs/mcp.md`.

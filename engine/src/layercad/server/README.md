@@ -2,7 +2,7 @@
 
 - `app.py` — Starlette app. `Hub.handle(method, params, source)` implements every API
   method (see [docs/engine-api.md](../../../../docs/engine-api.md)). WebSocket `/ws`
-  requires `?token=` matching `~/.printwright/server.json`; `client=mcp` marks AI calls so
+  requires `?token=` matching `~/.layercad/server.json`; `client=mcp` marks AI calls so
   the app gets `focus` events. Writes are confined to the workspace. A watcher broadcasts
   `file_changed`. `/` serves the built app with the token injected.
 - `pool.py` — `Worker`: a spawned process that owns an `Engine`. Calls have a timeout;

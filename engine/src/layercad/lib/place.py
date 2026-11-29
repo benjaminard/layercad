@@ -34,7 +34,7 @@ def _frame(face: Face) -> tuple[Vector, Vector, Vector]:
 def on(face: Face, at: tuple[float, float] = (0.0, 0.0), *, spin: float = 0.0) -> Location:
     """A location on a flat face with +Z pointing out of the part.
 
-    Tools from printwright (hole, insert_hole, nut_trap) point down -Z, so
+    Tools from layercad (hole, insert_hole, nut_trap) point down -Z, so
     `part -= on(f) * hole(...)` cuts *into* the face. `spin` rotates about the normal
     in degrees (useful for nut traps and slots).
     """

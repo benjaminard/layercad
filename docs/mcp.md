@@ -1,20 +1,20 @@
-# Printwright for AI assistants (MCP)
+# LayerCAD for AI assistants (MCP)
 
 ## Setup
 
 Claude Code:
 ```bash
-claude mcp add printwright -- uv run --project /path/to/printwright/engine printwright mcp
+claude mcp add layercad -- uv run --project /path/to/layercad/engine layercad mcp
 ```
 Claude Desktop (`claude_desktop_config.json`):
 ```json
-{"mcpServers": {"printwright": {"command": "uv",
-  "args": ["run", "--project", "/path/to/printwright/engine", "printwright", "mcp"],
-  "env": {"PRINTWRIGHT_WORKSPACE": "/path/to/your/models"}}}}
+{"mcpServers": {"layercad": {"command": "uv",
+  "args": ["run", "--project", "/path/to/layercad/engine", "layercad", "mcp"],
+  "env": {"LAYERCAD_WORKSPACE": "/path/to/your/models"}}}}
 ```
-If the app is running (`printwright serve <folder>`), tools go through it and the app
+If the app is running (`layercad serve <folder>`), tools go through it and the app
 follows along live; otherwise the engine runs headless in the MCP process, using
-`PRINTWRIGHT_WORKSPACE` (default: current directory).
+`LAYERCAD_WORKSPACE` (default: current directory).
 
 ## Tools
 

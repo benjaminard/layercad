@@ -171,7 +171,7 @@ export default function App() {
         endColumn: model.getLineMaxColumn(result.error.line),
       });
     }
-    monaco.editor.setModelMarkers(model, "printwright", marks);
+    monaco.editor.setModelMarkers(model, "layercad", marks);
   }, [result]);
 
   // --- picking -> selector -----------------------------------------------------------------
@@ -210,7 +210,7 @@ export default function App() {
       }
     }
     const indent = model.getLineContent(line).match(/^\s*/)?.[0] || "    ";
-    ed.executeEdits("printwright", [
+    ed.executeEdits("layercad", [
       { range: new monaco.Range(line, 1, line, 1), text: `${indent}${text}\n` },
     ]);
     ed.focus();
@@ -245,7 +245,7 @@ export default function App() {
   return (
     <div className="app">
       <header>
-        <div className="brand">Printwright</div>
+        <div className="brand">LayerCAD</div>
         <select value={path} onChange={(e) => setPath(e.target.value)}>
           {models.map((m) => (
             <option key={m}>{m}</option>

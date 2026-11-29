@@ -6,13 +6,13 @@ import { homedir } from "node:os";
 // In dev, Vite serves the page, so inject the engine's session token ourselves.
 function engineToken(): Plugin {
   return {
-    name: "printwright-token",
+    name: "layercad-token",
     transformIndexHtml(html) {
       try {
-        const s = JSON.parse(readFileSync(`${homedir()}/.printwright/server.json`, "utf8"));
+        const s = JSON.parse(readFileSync(`${homedir()}/.layercad/server.json`, "utf8"));
         return html.replace(
           "</head>",
-          `<script>window.PRINTWRIGHT_TOKEN=${JSON.stringify(s.token)};</script></head>`,
+          `<script>window.LAYERCAD_TOKEN=${JSON.stringify(s.token)};</script></head>`,
         );
       } catch {
         return html;

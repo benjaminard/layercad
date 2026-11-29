@@ -1,5 +1,5 @@
 """Read Bambu Studio's own system presets from an installed copy, so a project file can
-carry complete filament settings per slot. Nothing from Bambu is bundled with Printwright:
+carry complete filament settings per slot. Nothing from Bambu is bundled with LayerCAD:
 if Bambu Studio isn't installed, exports fall back to preset names only."""
 
 from __future__ import annotations
@@ -10,7 +10,7 @@ from functools import lru_cache
 from pathlib import Path
 
 CANDIDATES = [
-    os.environ.get("PRINTWRIGHT_BAMBU_PROFILES", ""),
+    os.environ.get("LAYERCAD_BAMBU_PROFILES", ""),
     "/Applications/BambuStudio.app/Contents/Resources/profiles/BBL",
     "/Applications/OrcaSlicer.app/Contents/Resources/profiles/BBL",
     str(Path.home() / "AppData/Roaming/BambuStudio/system/BBL"),

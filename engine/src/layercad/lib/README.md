@@ -1,6 +1,6 @@
 # lib/ — the print layer for model authors
 
-Everything here is exported from `printwright/__init__.py` and documented for the AI in
+Everything here is exported from `layercad/__init__.py` and documented for the AI in
 `docs/llms.txt`. Cut tools have their top at z=0 and point down -Z so
 `part -= on(face) * tool` cuts into a face.
 

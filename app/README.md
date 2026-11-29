@@ -1,4 +1,4 @@
-# app/ — the Printwright UI
+# app/ — the LayerCAD UI
 
 Vite + React 18 + TypeScript. Talks only to the engine's WebSocket API.
 
@@ -12,7 +12,7 @@ Vite + React 18 + TypeScript. Talks only to the engine's WebSocket API.
 
 ```bash
 npm install
-npm run dev        # with `printwright serve` running on :8765
+npm run dev        # with `layercad serve` running on :8765
 npm run build      # -> dist/, served by the engine at /
 npx tsc -b         # typecheck
 ```

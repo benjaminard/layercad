@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 FITS = ("press", "snug", "sliding", "loose", "print_in_place")
-USER_DIR = Path.home() / ".printwright" / "profiles"
+USER_DIR = Path.home() / ".layercad" / "profiles"
 
 
 @dataclass(frozen=True)

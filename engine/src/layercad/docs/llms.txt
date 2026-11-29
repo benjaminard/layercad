@@ -1,10 +1,10 @@
-# Printwright — writing printable models (guide for AI assistants)
+# LayerCAD — writing printable models (guide for AI assistants)
 
-Printwright models are plain Python files using build123d (algebra mode) plus a small
+LayerCAD models are plain Python files using build123d (algebra mode) plus a small
 print layer. Units are millimetres. Z is up; the bed is the XY plane. Every model file:
 
 ```python
-from printwright import *
+from layercad import *
 
 params = Params(                      # optional; shown as sliders in the app
     width=Param(40, min=10, max=120, help="overall width"),

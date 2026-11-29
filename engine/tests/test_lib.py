@@ -1,9 +1,9 @@
 """Threads, joints and fits: printed parts must actually go together."""
 import pytest
-from printwright import (Align, Body, Box, Pos, Scene, fit, hole, on, peg, pin_hinge,
+from layercad import (Align, Body, Box, Pos, Scene, fit, hole, on, peg, pin_hinge,
                          snap_hook, tap, threaded_rod, top)
-from printwright.checks import run_checks
-from printwright.profiles import make_profile
+from layercad.checks import run_checks
+from layercad.profiles import make_profile
 
 P = make_profile()
 

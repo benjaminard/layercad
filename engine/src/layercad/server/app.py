@@ -1,7 +1,7 @@
 """The engine server: one API that both the app and the AI (via MCP) talk to.
 
 Runs on localhost. Every connection must present the session token from
-~/.printwright/server.json (the app gets it embedded in its page), so other websites
+~/.layercad/server.json (the app gets it embedded in its page), so other websites
 open in your browser can't reach the engine and run code.
 """
 
@@ -25,9 +25,9 @@ from starlette.websockets import WebSocket, WebSocketDisconnect
 from ..profiles import materials, printers
 from .pool import Worker, WorkerError
 
-STATE_FILE = Path.home() / ".printwright" / "server.json"
+STATE_FILE = Path.home() / ".layercad" / "server.json"
 MODEL_EXTS = (".py", ".scad")
-UI_DIR = Path(os.environ.get("PRINTWRIGHT_UI", Path(__file__).parents[4] / "app" / "dist"))
+UI_DIR = Path(os.environ.get("LAYERCAD_UI", Path(__file__).parents[4] / "app" / "dist"))
 
 
 class Hub:
@@ -190,10 +190,10 @@ def create_app(workspace: Path, token: str | None = None) -> tuple[Starlette, Hu
     async def index(request) -> Any:
         page = UI_DIR / "index.html"
         if not page.exists():
-            return HTMLResponse("<h1>Printwright engine is running</h1><p>The app UI isn't "
+            return HTMLResponse("<h1>LayerCAD engine is running</h1><p>The app UI isn't "
                                 "built yet (cd app && npm run build).</p>")
         html = page.read_text().replace(
-            "</head>", f"<script>window.PRINTWRIGHT_TOKEN={json.dumps(hub.token)};</script></head>")
+            "</head>", f"<script>window.LAYERCAD_TOKEN={json.dumps(hub.token)};</script></head>")
         return HTMLResponse(html)
 
     async def health(request) -> Any:
@@ -209,7 +209,7 @@ def create_app(workspace: Path, token: str | None = None) -> tuple[Starlette, Hu
         # Warm the worker so the first real build is fast.
         warm = asyncio.create_task(asyncio.to_thread(
             hub.worker.call, "build", {"path": "__warmup__.py", "code":
-                                       "from printwright import *\ndef model():\n"
+                                       "from layercad import *\ndef model():\n"
                                        "    return Box(1, 1, 1)\n"}))
         try:
             yield

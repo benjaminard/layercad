@@ -1,6 +1,6 @@
-"""MCP server: lets Claude Code / Claude Desktop design printable parts with Printwright.
+"""MCP server: lets Claude Code / Claude Desktop design printable parts with LayerCAD.
 
-If the Printwright app/engine is running, tools go through it, so the app's preview follows
+If the LayerCAD app/engine is running, tools go through it, so the app's preview follows
 along live. Otherwise the engine runs headless inside this process.
 """
 
@@ -19,7 +19,7 @@ from mcp.server.mcpserver import Image, MCPServer
 
 from ..server.app import Hub, read_state
 
-INSTRUCTIONS = """Printwright designs 3D-printable parts as Python (build123d) code.
+INSTRUCTIONS = """LayerCAD designs 3D-printable parts as Python (build123d) code.
 Call get_api_docs first. Then: write_model -> render_views (look at it) -> fix ->
 check_print -> export_model. Units are mm, Z is up, the bed is XY."""
 
@@ -72,7 +72,7 @@ async def _engine() -> Any:
             except Exception:
                 _client = None
         if _client is None:
-            ws = Path(os.environ.get("PRINTWRIGHT_WORKSPACE", Path.cwd()))
+            ws = Path(os.environ.get("LAYERCAD_WORKSPACE", Path.cwd()))
             _client = _Local(ws)
     return _client
 
@@ -86,14 +86,14 @@ def _model(path: str, params: dict | None, printer: str | None, material: str | 
     return {"model": m}
 
 
-mcp = MCPServer("printwright", instructions=INSTRUCTIONS)
+mcp = MCPServer("layercad", instructions=INSTRUCTIONS)
 
 
 @mcp.tool()
 def get_api_docs() -> str:
-    """The Printwright modeling guide: API, selectors, hardware holes, fits, multi-colour,
+    """The LayerCAD modeling guide: API, selectors, hardware holes, fits, multi-colour,
     printability rules. Read this before writing a model."""
-    return (resources.files("printwright") / "docs" / "llms.txt").read_text()
+    return (resources.files("layercad") / "docs" / "llms.txt").read_text()
 
 
 @mcp.tool()

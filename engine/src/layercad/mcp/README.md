@@ -1,7 +1,7 @@
-# mcp/ — Printwright for AI assistants
+# mcp/ — LayerCAD for AI assistants
 
 `server.py` defines an MCP server (Python MCP SDK 2.x, `MCPServer`) with tools that call
-the engine API. If `~/.printwright/server.json` points to a running engine it connects
+the engine API. If `~/.layercad/server.json` points to a running engine it connects
 over WebSocket (so the app follows along live); otherwise it runs a `Hub` in-process.
 
 Tools, setup and the recommended AI loop are documented in [docs/mcp.md](../../../../docs/mcp.md).

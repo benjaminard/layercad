@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for building on Printwright. Humans and AI agents are both welcome; the rules are
+Thanks for building on LayerCAD. Humans and AI agents are both welcome; the rules are
 the same. Start with [AGENTS.md](AGENTS.md) — it has the map, the invariants and links
 to step-by-step recipes.
 
@@ -16,7 +16,7 @@ cd ../app && npm install
 
 ```bash
 cd app && npm run build                       # build the UI the engine serves
-cd ../engine && uv run printwright serve ../examples   # http://127.0.0.1:8765
+cd ../engine && uv run layercad serve ../examples   # http://127.0.0.1:8765
 # UI development with hot reload (engine must be running on :8765):
 cd app && npm run dev                         # http://localhost:5173
 ```
@@ -36,7 +36,7 @@ CI (`.github/workflows/ci.yml`) runs both on every push and pull request.
    files to touch, a code skeleton, and how to test.
 2. Keep the invariants in [AGENTS.md](AGENTS.md).
 3. Add tests: for checks, a shape that must be flagged and one that must not.
-4. Update docs: the folder's `README.md`, `engine/src/printwright/docs/llms.txt` if model
+4. Update docs: the folder's `README.md`, `engine/src/layercad/docs/llms.txt` if model
    authors (or the AI) will use it, `docs/` references, and [ROADMAP.md](ROADMAP.md).
 5. One feature per pull request; describe what you verified.
 

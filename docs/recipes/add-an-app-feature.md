@@ -17,5 +17,5 @@ operation first ([add-an-mcp-tool.md](add-an-mcp-tool.md)) so the AI gets it too
 
 ## Verify
 
-`npx tsc -b`, `npm run build`, run `printwright serve ../examples`, and click through the
+`npx tsc -b`, `npm run build`, run `layercad serve ../examples`, and click through the
 feature (and check the browser console for errors).

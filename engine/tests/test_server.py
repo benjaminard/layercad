@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from starlette.testclient import TestClient
 
-from printwright.server.app import create_app
+from layercad.server.app import create_app
 
 EX = Path(__file__).parents[2] / "examples"
 
@@ -44,7 +44,7 @@ def test_build_render_and_confinement(client):
         bad = rpc(ws, 4, "write_model", path="/tmp/evil.py", code="x=1")
         assert "error" in bad and "inside" in bad["error"]["message"]
         w = rpc(ws, 5, "write_model", path="new.py",
-                code="from printwright import *\ndef model():\n    return Box(10,10,10)\n")
+                code="from layercad import *\ndef model():\n    return Box(10,10,10)\n")
         assert w["result"]["path"].endswith("new.py")
         assert (ws_dir / "new.py").exists()
     hub.worker.close()

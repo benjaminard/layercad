@@ -1,9 +1,9 @@
-"""printwright command line.
+"""layercad command line.
 
-  printwright serve [DIR] [--port 8765]   run the engine + app for a folder of models
-  printwright mcp                         MCP server for Claude (stdio)
-  printwright build FILE [-p k=v ...]     build and print a summary with print checks
-  printwright export FILE OUT [-p k=v]    export .3mf / .stl / .step
+  layercad serve [DIR] [--port 8765]   run the engine + app for a folder of models
+  layercad mcp                         MCP server for Claude (stdio)
+  layercad build FILE [-p k=v ...]     build and print a summary with print checks
+  layercad export FILE OUT [-p k=v]    export .3mf / .stl / .step
 """
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ def _params(items: list[str] | None) -> dict:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="printwright", description="CAD for 3D printing with AI")
+    ap = argparse.ArgumentParser(prog="layercad", description="CAD for 3D printing with AI")
     sub = ap.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("serve")
     s.add_argument("dir", nargs="?", default=".")
@@ -51,7 +51,7 @@ def main(argv: list[str] | None = None) -> int:
         ws = Path(a.dir).resolve()
         app, hub = create_app(ws)
         write_state(a.port, hub.token, ws)
-        print(f"Printwright: http://127.0.0.1:{a.port}/  (models in {ws})")
+        print(f"LayerCAD: http://127.0.0.1:{a.port}/  (models in {ws})")
         uvicorn.run(app, host="127.0.0.1", port=a.port, log_level="warning")
         return 0
     if a.cmd == "mcp":

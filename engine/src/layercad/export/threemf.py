@@ -31,7 +31,7 @@ from ..api import Body, Scene
 from ..profiles import Profile
 from ..scene import print_mesh
 
-APP = {"bambu": "BambuStudio-02.09.01.70", "orca": "OrcaSlicer-2.3.0", "core": "Printwright"}
+APP = {"bambu": "BambuStudio-02.09.01.70", "orca": "OrcaSlicer-2.3.0", "core": "LayerCAD"}
 NS_3MF = "http://schemas.microsoft.com/3dmanufacturing/core/2015/02"
 NS_PROD = "http://schemas.microsoft.com/3dmanufacturing/production/2015/06"
 NS_MAT = "http://schemas.microsoft.com/3dmanufacturing/material/2015/02"
@@ -166,7 +166,7 @@ def export_3mf(scene: Scene, path: str | Path, profile: Profile, *,
     today = date.today().isoformat()
     meta = [("Application", APP[dialect]), ("BambuStudio:3mfVersion", "1"),
             ("CreationDate", today), ("ModificationDate", today), ("Title", title),
-            ("Designer", ""), ("Description", "Made with Printwright")]
+            ("Designer", ""), ("Description", "Made with LayerCAD")]
     meta_xml = "".join(f' <metadata name="{k}">{_esc(v)}</metadata>\n' for k, v in meta
                        if slicer or not k.startswith("BambuStudio"))
     root_model = (

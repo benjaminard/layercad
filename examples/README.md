@@ -11,6 +11,6 @@ and expects clean print checks), so keep them printable.
 | `jar.py` | coarse custom threads with `threaded_rod` and `tap`; jar and lid as separate objects (groups) |
 | `fit_test.py` | calibration coupon: one hole per named fit plus a test peg |
 
-Run one: `cd engine && uv run printwright build ../examples/jar.py`, or open the folder
-in the app: `uv run printwright serve ../examples`.
+Run one: `cd engine && uv run layercad build ../examples/jar.py`, or open the folder
+in the app: `uv run layercad serve ../examples`.
 New examples should have `params`, a docstring saying what they teach, and pass checks.

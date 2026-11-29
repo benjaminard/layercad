@@ -1,5 +1,5 @@
 [project]
-name = "printwright"
+name = "layercad"
 version = "0.1.0"
 description = "CAD for 3D printing, written as code, built to work with AI"
 license = "Apache-2.0"
@@ -23,7 +23,7 @@ dependencies = [
 ]
 
 [project.scripts]
-printwright = "printwright.cli:main"
+layercad = "layercad.cli:main"
 
 [build-system]
 requires = ["uv_build>=0.13.10,<0.14.0"]

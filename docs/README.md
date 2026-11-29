@@ -9,5 +9,5 @@
 | [decisions/](decisions/) | Architecture decision records: what we chose and why |
 | [recipes/](recipes/) | Step-by-step guides to extend each part of the system |
 
-The AI-facing modeling guide is `engine/src/printwright/docs/llms.txt` (served by the
+The AI-facing modeling guide is `engine/src/layercad/docs/llms.txt` (served by the
 `get_api_docs` MCP tool). `modeling-guide.md` is the human version; keep both in sync.

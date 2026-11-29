@@ -1,8 +1,8 @@
-// Client for the Printwright engine's WebSocket API (the same API the AI uses via MCP).
+// Client for the LayerCAD engine's WebSocket API (the same API the AI uses via MCP).
 
 declare global {
   interface Window {
-    PRINTWRIGHT_TOKEN?: string;
+    LAYERCAD_TOKEN?: string;
   }
 }
 
@@ -102,7 +102,7 @@ export class Engine {
 
   private connect() {
     const proto = location.protocol === "https:" ? "wss" : "ws";
-    const token = encodeURIComponent(window.PRINTWRIGHT_TOKEN ?? "");
+    const token = encodeURIComponent(window.LAYERCAD_TOKEN ?? "");
     const ws = new WebSocket(`${proto}://${location.host}/ws?token=${token}&client=app`);
     this.ws = ws;
     ws.onopen = () => {

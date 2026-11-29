@@ -1,8 +1,8 @@
 # Recipe: add a printer or material
 
-**Files:** `engine/src/printwright/profiles/data/printers/<id>.toml` or
+**Files:** `engine/src/layercad/profiles/data/printers/<id>.toml` or
 `materials/<id>.toml`. Nothing else is needed: the app menus, checks, fits and exports
-pick it up. Users can do the same in `~/.printwright/profiles/` without touching the repo.
+pick it up. Users can do the same in `~/.layercad/profiles/` without touching the repo.
 
 ## Printer
 

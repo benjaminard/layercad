@@ -2,7 +2,7 @@
 
 Next planned: OpenSCAD (`.scad`), STL/3MF/STEP import.
 
-**Files:** `engine/src/printwright/backends/<name>_backend.py`, `backends/__init__.py`
+**Files:** `engine/src/layercad/backends/<name>_backend.py`, `backends/__init__.py`
 (`BACKENDS`), `server/app.py` (`MODEL_EXTS` if a new extension), `backends/README.md`,
 tests, docs.
 

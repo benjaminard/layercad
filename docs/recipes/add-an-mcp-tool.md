@@ -1,6 +1,6 @@
 # Recipe: add an engine operation and expose it to the AI (and the app)
 
-**Files:** `engine/src/printwright/engine.py`, `server/app.py` (`Hub.handle`),
+**Files:** `engine/src/layercad/engine.py`, `server/app.py` (`Hub.handle`),
 `mcp/server.py`, `app/src/engine.ts` + UI if the app uses it, `docs/engine-api.md`,
 `docs/mcp.md`, tests in `engine/tests/test_server.py`.
 

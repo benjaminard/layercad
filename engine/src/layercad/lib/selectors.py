@@ -1,7 +1,7 @@
 """Turn a picked face or edge into code that finds it again.
 
 When you click a face in the viewer, or the AI asks which faces a part has, we hand back
-a *selector*: a short build123d/printwright expression that resolves to that face. Code
+a *selector*: a short build123d/layercad expression that resolves to that face. Code
 written this way keeps working when dimensions change, unlike stored face numbers.
 Every selector is checked by evaluating it before it's returned.
 """

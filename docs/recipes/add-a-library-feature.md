@@ -2,9 +2,9 @@
 
 Examples: teardrop holes, ball joints, living hinges, gears, text emboss, Gridfinity bins.
 
-**Files:** new or existing module in `engine/src/printwright/lib/`, `lib/__init__.py`,
-`printwright/__init__.py` (public exports), `engine/tests/test_lib.py`, `lib/README.md`,
-`engine/src/printwright/docs/llms.txt`, `docs/modeling-guide.md`, an example in
+**Files:** new or existing module in `engine/src/layercad/lib/`, `lib/__init__.py`,
+`layercad/__init__.py` (public exports), `engine/tests/test_lib.py`, `lib/README.md`,
+`engine/src/layercad/docs/llms.txt`, `docs/modeling-guide.md`, an example in
 `examples/` if it's a headline feature.
 
 ## Conventions
@@ -35,5 +35,5 @@ print checks on a typical use pass.
 
 ## Expose it
 
-Export from `lib/__init__.py` and `printwright/__init__.py`, then document it in
+Export from `lib/__init__.py` and `layercad/__init__.py`, then document it in
 `llms.txt` (the AI only uses what it's told about) and the modeling guide.

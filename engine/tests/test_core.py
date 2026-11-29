@@ -5,12 +5,12 @@ import zipfile
 from pathlib import Path
 
 import pytest
-from printwright import Align, Body, Box, Polygon, Pos, Scene, extrude
-from printwright.backends import ModelError, evaluate
-from printwright.checks import run_checks
-from printwright.export import export
-from printwright.profiles import make_profile
-from printwright.scene import print_mesh
+from layercad import Align, Body, Box, Polygon, Pos, Scene, extrude
+from layercad.backends import ModelError, evaluate
+from layercad.checks import run_checks
+from layercad.export import export
+from layercad.profiles import make_profile
+from layercad.scene import print_mesh
 
 EX = Path(__file__).parents[2] / "examples"
 P = make_profile()
@@ -34,7 +34,7 @@ def test_params_override_and_errors():
 
 def test_runtime_error_points_at_model_line(tmp_path):
     f = tmp_path / "bad.py"
-    f.write_text("from printwright import *\n\ndef model():\n    return Sphere(r=)\n")
+    f.write_text("from layercad import *\n\ndef model():\n    return Sphere(r=)\n")
     with pytest.raises(ModelError) as e:
         evaluate(f)
     assert e.value.kind == "syntax" and e.value.line == 4

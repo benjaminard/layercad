@@ -26,7 +26,7 @@ def evaluate(path: str | Path, code: str | None = None,
         raise ModelError("syntax", e.msg, line=e.lineno, file=path,
                          hint="Fix the Python syntax on that line.") from None
 
-    ns: dict[str, Any] = {"__name__": "__printwright_model__", "__file__": path}
+    ns: dict[str, Any] = {"__name__": "__layercad_model__", "__file__": path}
     out = io.StringIO()
     try:
         with contextlib.redirect_stdout(out):
@@ -40,7 +40,7 @@ def evaluate(path: str | Path, code: str | None = None,
                     "api", "the file has no model() function", file=path,
                     hint="Define `def model(p):` that returns a shape, a Body or a Scene.",
                 )
-            _check_api_version(ns.get("printwright_api"), path)
+            _check_api_version(ns.get("layercad_api"), path)
             try:
                 values = params.resolve(overrides)
             except ValueError as e:
@@ -68,7 +68,7 @@ def _check_api_version(declared: Any, path: str) -> None:
     want_major = str(declared).split(".")[0]
     have_major = API_VERSION.split(".")[0]
     if want_major != have_major:
-        raise ModelError("api", f"model targets printwright API {declared}, this is {API_VERSION}",
+        raise ModelError("api", f"model targets layercad API {declared}, this is {API_VERSION}",
                          file=path)
 
 

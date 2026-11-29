@@ -1,5 +1,5 @@
 """A print-in-place hinge: prints flat in one piece and folds straight off the bed."""
-from printwright import *
+from layercad import *
 
 params = Params(
     length=Param(40, min=20, max=120),

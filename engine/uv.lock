@@ -1242,7 +1242,7 @@ wheels = [
 ]
 
 [[package]]
-name = "printwright"
+name = "layercad"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [

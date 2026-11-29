@@ -1,13 +1,13 @@
 # Architecture
 
-Printwright is a Python engine with two clients — a browser app and an MCP server for
+LayerCAD is a Python engine with two clients — a browser app and an MCP server for
 AI assistants — that both speak the same API. This page explains the pieces and the
 reasoning behind them. Decisions are recorded in more detail in [docs/decisions/](docs/decisions/).
 
 ```
             Claude Code / Claude Desktop                    You
                        │ MCP (stdio)                         │
-              printwright mcp ───────┐            app (React + Monaco + three.js)
+              layercad mcp ───────┐            app (React + Monaco + three.js)
                                      ▼                       │
             ┌──────────── engine server (server/app.py) ◄────┘  JSON-RPC over WebSocket,
             │   token auth · workspace confinement · file watching · live events
@@ -37,7 +37,7 @@ consumes only the Scene. That is what makes new backends and new features cheap.
 
 ## Model files
 
-Plain Python. `from printwright import *` brings in all of build123d plus the print
+Plain Python. `from layercad import *` brings in all of build123d plus the print
 layer (`lib/`). A file defines optional `params = Params(...)` and a `model(p)` function
 that returns a Scene, a Body, or a bare shape. Parameters become sliders in the app and
 overridable values for the AI and CLI.
@@ -49,7 +49,7 @@ materials (max overhang, bridge length, hole shrink, radial fit clearances). A `
 = printer + nozzle + material + layer height, and derives line width, minimum wall and
 nozzle-scaled fits. The active profile lives in a context variable set by the engine
 before each build, so library functions like `hole(fit="snug")` and checks read the same
-numbers. Users override/add profiles in `~/.printwright/profiles/`.
+numbers. Users override/add profiles in `~/.layercad/profiles/`.
 
 ## Checks
 
@@ -70,7 +70,7 @@ selector expression and *verifies it by evaluation* before returning it.
 ## Server, worker, MCP
 
 `server/app.py` (Starlette) exposes `Hub.handle(method, params)` over a WebSocket. It
-requires the session token from `~/.printwright/server.json` (the app gets it injected),
+requires the session token from `~/.layercad/server.json` (the app gets it injected),
 confines writes to the workspace, watches files, and broadcasts `file_changed` and
 `focus` events — so when Claude edits or builds a model, the app switches to it live.
 Model evaluation happens in a spawned worker process with a timeout and automatic restart.

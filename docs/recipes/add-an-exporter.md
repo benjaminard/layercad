@@ -1,6 +1,6 @@
 # Recipe: add an export format or slicer dialect
 
-**Files:** `engine/src/printwright/export/` (new module or `threemf.py` dialect),
+**Files:** `engine/src/layercad/export/` (new module or `threemf.py` dialect),
 `export/__init__.py` (`FORMATS`, `export()`), `engine/tests/test_core.py`,
 `export/README.md`, `docs/3mf-and-slicers.md`, MCP `export_model` docstring, app export
 buttons if user-facing.

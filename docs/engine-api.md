@@ -1,8 +1,8 @@
 # Engine API
 
-The engine server (`printwright serve`, `engine/src/printwright/server/app.py`) speaks
+The engine server (`layercad serve`, `engine/src/layercad/server/app.py`) speaks
 JSON-RPC over a WebSocket at `ws://127.0.0.1:<port>/ws?token=<token>&client=<app|mcp>`.
-The port and token are in `~/.printwright/server.json` (mode 600). The app and the MCP
+The port and token are in `~/.layercad/server.json` (mode 600). The app and the MCP
 server both use this API.
 
 Request: `{"id": 1, "method": "build", "params": {...}}`

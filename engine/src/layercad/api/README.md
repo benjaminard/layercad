@@ -6,7 +6,7 @@
   passed to `model(p)`.
 - `scene.py` — `Body` (one printable piece: shape, name, color, filament, role, group) and
   `Scene` (a list of bodies). `Scene.coerce()` accepts a Scene, Body, list, or bare shape.
-- `__init__.py` — exports and `API_VERSION` (models may declare `printwright_api = "0.1"`).
+- `__init__.py` — exports and `API_VERSION` (models may declare `layercad_api = "0.1"`).
 
 ## Rules
 

@@ -1,5 +1,5 @@
 """An L-bracket with two countersunk screw holes and a filleted inside corner."""
-from printwright import *
+from layercad import *
 
 params = Params(
     width=Param(30, min=10, max=80, help="how wide the bracket is"),

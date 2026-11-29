@@ -1,4 +1,4 @@
-# Printwright
+# LayerCAD
 
 **CAD for 3D printing, written as code, built to work with AI.**
 
@@ -7,7 +7,7 @@ Python, you watch it appear in a live 3D preview, built-in print checks catch pr
 before you print, and the export opens straight in Bambu Studio as a multi-colour project.
 
 ```python
-from printwright import *
+from layercad import *
 
 params = Params(width=Param(40, min=10, max=120), screw=Param("M4", options=["M3", "M4"]))
 
@@ -36,23 +36,23 @@ def model(p):
 Requires macOS or Linux, [uv](https://docs.astral.sh/uv/), and Node 18+ (only to build the app).
 
 ```bash
-git clone <this repo> printwright && cd printwright
+git clone <this repo> layercad && cd layercad
 cd app && npm install && npm run build && cd ..        # build the app UI once
 cd engine && uv sync                                    # install the engine
-uv run printwright serve ../examples                    # open http://127.0.0.1:8765
+uv run layercad serve ../examples                    # open http://127.0.0.1:8765
 ```
 
 Connect Claude Code (the app shows what Claude is doing while it's open):
 
 ```bash
-claude mcp add printwright -- uv run --project /path/to/printwright/engine printwright mcp
+claude mcp add layercad -- uv run --project /path/to/layercad/engine layercad mcp
 ```
 
 Command line, no app needed:
 
 ```bash
-uv run printwright build ../examples/coaster.py -p star_points=6
-uv run printwright export ../examples/coaster.py coaster.3mf
+uv run layercad build ../examples/coaster.py -p star_points=6
+uv run layercad export ../examples/coaster.py coaster.3mf
 ```
 
 ## Project status
@@ -74,6 +74,6 @@ what's done, what's next and known issues.
 
 ## License
 
-Apache-2.0. Printwright builds on build123d, OpenCascade (OCP), bd_warehouse, Manifold,
+Apache-2.0. LayerCAD builds on build123d, OpenCascade (OCP), bd_warehouse, Manifold,
 trimesh, three.js, Monaco and the MCP SDK. Bambu Studio / OrcaSlicer presets are read
 from the user's own install at export time and are never bundled.

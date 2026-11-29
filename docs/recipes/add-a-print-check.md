@@ -1,7 +1,7 @@
 # Recipe: add a print check
 
-**Files:** `engine/src/printwright/checks/__init__.py`, `engine/tests/test_core.py`,
-`engine/src/printwright/checks/README.md`, `engine/src/printwright/docs/llms.txt`
+**Files:** `engine/src/layercad/checks/__init__.py`, `engine/tests/test_core.py`,
+`engine/src/layercad/checks/README.md`, `engine/src/layercad/docs/llms.txt`
 (printability rules), `docs/modeling-guide.md` (Print checks), `ROADMAP.md`.
 
 ## 1. Write the check
@@ -31,7 +31,7 @@ def _thin_pins(ctx: Ctx) -> list[Finding]:
 
 In `test_core.py::test_check_flags_known_bad_shapes` add a shape that must be flagged, and
 make sure `test_clean_examples_have_no_warnings` still passes (no false positives on the
-examples). Then run every example through `printwright build` and read the output.
+examples). Then run every example through `layercad build` and read the output.
 
 ## 3. Document it
 

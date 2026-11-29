@@ -1,7 +1,7 @@
 """A round coaster with a raised ring and a two-colour star inlay."""
 import math
 
-from printwright import *
+from layercad import *
 
 params = Params(
     diameter=Param(90, min=50, max=140),

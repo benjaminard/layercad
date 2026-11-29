@@ -1,5 +1,5 @@
 """A screw-top jar: coarse printable threads, lid printed separately."""
-from printwright import *
+from layercad import *
 
 params = Params(
     diameter=Param(60, min=30, max=120, help="outside diameter of the jar"),
