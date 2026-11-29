@@ -561,9 +561,14 @@ export default function App() {
                 {result.checks.supports.needed
                   ? `Needs supports under ${Math.round(result.checks.supports.area_mm2)} mm²`
                   : "✓ Prints without supports"}
-                {result.checks.supports.needed && (
+                {(result.checks.supports.needed ||
+                  result.checks.findings.some((f) => f.check === "layer_strength")) && (
                   <button className="primary" disabled={planBusy} onClick={makeSupportFree}>
-                    {planBusy ? "Working…" : "Make support-free"}
+                    {planBusy
+                      ? "Working…"
+                      : result.checks.supports.needed
+                        ? "Make support-free"
+                        : "Fix orientation"}
                   </button>
                 )}
               </div>

@@ -54,9 +54,10 @@ class Plan:
 
     def summary(self) -> str:
         lines = []
-        if self.before_area <= 0.5:
+        if self.before_area <= 0.5 and not any(o.improved for o in self.orientations):
             return "Already prints without supports. Nothing to change."
-        lines.append(f"Needs support under {self.before_area:.0f} mm^2 now.")
+        if self.before_area > 0.5:
+            lines.append(f"Needs support under {self.before_area:.0f} mm^2 now.")
         for o in self.orientations:
             lines.append("- orientation: " + o.describe())
         coded = [f for f in self.fixes if f.code]
@@ -65,7 +66,7 @@ class Plan:
             lines.append(f"    {f.code}")
         for f in self.advice:
             lines.append(f"- {f.body} face {f.face}: {f.description}")
-        if self.after_orient_area <= 0.5:
+        if self.after_orient_area <= 0.5 and self.before_area > 0.5:
             lines.append("Re-orienting alone makes it support-free.")
         elif not coded:
             lines.append("No automatic geometry fix found for the remaining overhangs.")
@@ -76,7 +77,8 @@ def make_support_free(scene: Scene, profile: Profile, code: str | None) -> Plan:
     current = group_orientations(scene)
     before = run_checks(as_printed(scene), profile, only=["overhang"]).supports["area_mm2"]
     plan = Plan(before_area=before, after_orient_area=before, orientations=[])
-    if before <= 0.5:
+    load = getattr(scene.print_settings, "load", None) if scene.print_settings else None
+    if before <= 0.5 and load is None:
         return plan
 
     # 1. orientation, object by object

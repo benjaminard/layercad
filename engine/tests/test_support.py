@@ -150,3 +150,27 @@ def test_support_free_leaves_good_models_alone(tmp_path):
     f.write_text("from layercad import *\n\ndef model():\n    return Box(20, 20, 10)\n")
     res = Engine().support_free(ModelRef.from_dict({"path": str(f)}))
     assert res["code"] is None and "Already prints without supports" in res["summary"]
+
+
+def test_load_direction_warns_and_orients_for_strength(tmp_path):
+    f = tmp_path / "hook.py"
+    f.write_text('''from layercad import *
+
+print_settings = PrintSettings("strong", load=(0, 0, -1))
+
+
+def model():
+    plate = Box(20, 5, 70, align=(Align.CENTER, Align.MIN, Align.MIN))
+    arm = Box(20, 18, 5, align=(Align.CENTER, Align.MIN, Align.MIN))
+    lip = Pos(0, 13, 0) * Box(20, 5, 14, align=(Align.CENTER, Align.MIN, Align.MIN))
+    return Scene(Body(plate + arm + lip, name="hook"))
+''')
+    e = Engine()
+    b = e.build(ModelRef.from_dict({"path": str(f)}))
+    assert any(x["check"] == "layer_strength" for x in b["checks"]["findings"])
+    res = e.support_free(ModelRef.from_dict({"path": str(f)}))
+    assert res["code"] and "print_orientation" in res["code"]
+    f.write_text(res["code"])
+    after = e.build(ModelRef.from_dict({"path": str(f)}))
+    assert not any(x["check"] == "layer_strength" for x in after["checks"]["findings"])
+    assert not after["checks"]["supports"]["needed"]

@@ -62,6 +62,7 @@ def as_printed(scene: Scene) -> Scene:
     keeping its XY centre."""
     orients = group_orientations(scene)
     if all(o == IDENTITY for o in orients.values()):
+        scene.load_printed = _loads(scene, orients)
         return scene
     groups: dict[str, list[Body]] = {}
     for b in scene.bodies:
@@ -77,7 +78,17 @@ def as_printed(scene: Scene) -> Scene:
             new_bodies[b.name] = _shift(r, (0, 0, -zmin))
     out = Scene(*[new_bodies[b.name] for b in scene.bodies],
                 print_settings=scene.print_settings)
+    out.load_printed = _loads(scene, orients)
     return out
+
+
+def _loads(scene: Scene, orients) -> dict[str, np.ndarray]:
+    """The model's load direction as printed, per object (empty if no load given)."""
+    ps = scene.print_settings
+    if ps is None or getattr(ps, "load", None) is None:
+        return {}
+    v = np.array(ps.load, float)
+    return {g: matrix(rot) @ v for g, rot in orients.items()}
 
 
 def _bounds(bodies: list[Body]) -> tuple[np.ndarray, np.ndarray]:

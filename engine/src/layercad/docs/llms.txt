@@ -127,6 +127,9 @@ print_settings = PrintSettings("strong")          module level; intents: standar
     light, flexible, cosmetic (ironed top), watertight (holds liquid)
 PrintSettings("strong", infill=30, walls=5, pattern="gyroid", brim=0)   override any value
 A 5 mm brim is added automatically for tall parts on small bases (brim=0 turns it off).
+PrintSettings("strong", load=(0, 0, -1))   direction of the main force in model coords:
+    layers are weak when pulled apart, so checks warn (layer_strength) and
+    make_support_free orients the part so the load runs along the layers.
 Materials: pla petg abs asa pctg pc pla_cf petg_cf pa_cf tpu (list_printers_and_materials).
 
 ## Support-free printing

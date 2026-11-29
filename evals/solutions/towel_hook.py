@@ -1,6 +1,8 @@
 """Reference: wall hook for towel loops, two M4 countersunk screws."""
 from layercad import *
 
+print_settings = PrintSettings("strong", load=(0, 0, -1))  # a towel hangs on it
+
 params = Params(rod=Param(8, min=4, max=20, help="towel loop thickness"),
                 width=Param(20, min=14, max=40))
 

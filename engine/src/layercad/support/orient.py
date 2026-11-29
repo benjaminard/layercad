@@ -105,12 +105,21 @@ class OrientResult:
     before_area: float  # mm^2 needing support as currently oriented (real checks)
     after_area: float
     tried: int
+    before_cost: float = 0.0  # support area + penalty for loading layers apart
+    after_cost: float = 0.0
 
     @property
     def improved(self) -> bool:
-        return self.after_area < self.before_area - 0.5
+        return self.after_cost < self.before_cost - 0.5
+
+    @property
+    def for_strength(self) -> bool:
+        return self.improved and self.after_area >= self.before_area - 0.5
 
     def describe(self) -> str:
+        if self.for_strength:
+            return (f"'{self.group}': rotate {self.rotation} so the load runs along the "
+                    "layers (much stronger); supports unchanged.")
         if not self.improved:
             return (f"'{self.group}': current orientation is already best "
                     f"({self.before_area:.0f} mm^2 needs support).")
@@ -134,13 +143,24 @@ def best_orientation(scene: Scene, profile: Profile, group: str,
     if not any(np.dot(c.up, cur_up) > 0.9995 for c in picks):
         picks.append(estimate(mesh, cur_up, profile.material.max_overhang_deg))
 
+    load = getattr(scene.print_settings, "load", None) if scene.print_settings else None
+
+    def strength_penalty(up_model: np.ndarray) -> float:
+        """Extra 'support area' charged for printing with the load across the layers."""
+        if load is None:
+            return 0.0
+        c = abs(float(np.dot(np.array(load), up_model)))
+        return 500.0 * max(0.0, c - 0.3)
+
     def real_area(rot: tuple[float, float, float]) -> float:
         trial = _with_orientation(scene, group, rot)
         sup = run_checks(as_printed(trial), profile, only=["overhang"]).supports
         return sup["area_mm2"] if group in _groups_of(trial, sup["bodies"]) else 0.0
 
     before = real_area(current)
-    best_rot, best_area, best_score = current, before, _score(before, 1e9, 0)
+    cur_pen = strength_penalty(cur_up)
+    best_rot, best_area, best_score = current, before, _score(before + cur_pen, 1e9, 0)
+    best_cost = before + cur_pen
     # Must sit stably: a real flat area on the bed, not balanced on an edge or corner.
     min_bed = max(25.0, 0.04 * mesh.area / 6)
     for c in picks:
@@ -148,11 +168,13 @@ def best_orientation(scene: Scene, profile: Profile, group: str,
             continue
         rot = euler_for_up(c.up)
         area = real_area(rot)
-        s = _score(area, c.bed_area, c.height)
-        if area < best_area - 0.5 or (abs(area - best_area) <= 0.5 and s < best_score - 1.0):
-            best_rot, best_area, best_score = rot, area, s
+        cost = area + strength_penalty(c.up)
+        s = _score(cost, c.bed_area, c.height)
+        if cost < best_cost - 0.5 or (abs(cost - best_cost) <= 0.5 and s < best_score - 1.0):
+            best_rot, best_area, best_score, best_cost = rot, area, s, cost
     return OrientResult(group=group, rotation=best_rot, before_area=before,
-                        after_area=best_area, tried=len(cands))
+                        after_area=best_area, tried=len(cands), before_cost=before + cur_pen,
+                        after_cost=best_cost)
 
 
 def _axis_aligned(v: np.ndarray) -> bool:

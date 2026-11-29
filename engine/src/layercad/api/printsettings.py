@@ -41,8 +41,19 @@ class PrintSettings:
     bottom: int | None = None
     brim: float | None = None         # mm; None = automatic, 0 = never
     ironing: bool | None = None
+    # Direction of the main force on the part, in model coordinates, e.g. (0, 0, -1) for
+    # weight hanging down. Layers are several times weaker pulled apart than along their
+    # length, so LayerCAD checks and orients the print to keep layers along the load.
+    load: tuple[float, float, float] | None = None
 
     def __post_init__(self) -> None:
+        if self.load is not None:
+            import numpy as np
+
+            v = np.array(self.load, float)
+            if v.shape != (3,) or np.linalg.norm(v) < 1e-9:
+                raise ValueError("load is a direction like (0, 0, -1)")
+            self.load = tuple(float(x) for x in v / np.linalg.norm(v))
         if self.intent not in INTENTS:
             raise ValueError(f"intent must be one of {list(INTENTS)}")
         if self.pattern is not None and self.pattern not in PATTERNS:

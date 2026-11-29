@@ -60,7 +60,8 @@ from Ben's wishlist on 2026-11-29.
    Plus an MCP prompt `design_part` that asks the right questions (what it attaches to,
    key dimensions, load, printer, material, colours) so requests produce great results.
    (wishlist: easy way to input requirements)
-2. **Quality gate every time.** Slicer in the loop (OrcaSlicer CLI or fixed Bambu CLI) for
+2. PARTLY DONE (strength-aware orientation via `PrintSettings(load=...)` + layer_strength
+   check; slicer in the loop still to do): **Quality gate every time.** Slicer in the loop (OrcaSlicer CLI or fixed Bambu CLI) for
    real time/filament/support/slicer errors; a one-page preflight report; strength-aware
    orientation (layers not split by the load, e.g. hooks). (wishlist: check system,
    best prints possible)

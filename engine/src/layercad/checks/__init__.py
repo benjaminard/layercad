@@ -525,6 +525,16 @@ def run_checks(scene: Scene, profile: Profile, only: list[str] | None = None) ->
             findings.extend(_bed_contact(label, group_mesh, bed_z))
     if not only or "overlap" in only:
         findings.extend(_overlaps(scene, meshes))
+    if not only or "layer_strength" in only:
+        for g, v in getattr(scene, "load_printed", {}).items():
+            if g in groups and abs(float(v[2])) > 0.7:
+                findings.append(Finding(
+                    "layer_strength", "warning", groups[g][0].name,
+                    "the main load pulls the layers apart (printed parts are several times "
+                    "weaker across their layers than along them)",
+                    value=round(abs(float(v[2])), 2),
+                    hint="lay it so the load runs along the layers: make_support_free "
+                         "takes the load into account, or set print_orientation"))
     findings = _merge_inserts(_merge_small_overhangs(findings))
     order = {s: i for i, s in enumerate(SEVERITIES)}
     findings.sort(key=lambda f: order[f.severity])

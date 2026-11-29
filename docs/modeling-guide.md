@@ -97,6 +97,12 @@ print_settings = PrintSettings("cosmetic", infill=10)
 | watertight | cups, planters | 4 (6 top/bottom) | 20% gyroid |
 
 Tall parts on small bases get a 5 mm brim automatically (`brim=0` to turn off).
+
+**Strength.** Printed parts are several times weaker when the layers are pulled apart. Tell
+LayerCAD which way the main force pushes, in model coordinates:
+`PrintSettings("strong", load=(0, 0, -1))` (e.g. a towel hanging on a hook). The
+`layer_strength` check warns when the load runs across the layers, and Make support-free /
+`make_support_free` picks an orientation that keeps the load along them.
 Materials: PLA, PETG, ABS, ASA, PCTG, PC, PLA-CF, PETG-CF, PA-CF, TPU
 (`layercad config material petg`); each has its own overhang limits and fits.
 
