@@ -305,6 +305,22 @@ async def export_model(name: str, format: str = "3mf", out: str | None = None,
 
 
 @mcp.tool()
+async def import_model(file_path: str, name: str | None = None) -> str:
+    """Import an STL, 3MF, OBJ or STEP file to remix: copies it into the models folder and
+    creates a model that loads it with remix(). STEP gives an editable solid (fillets,
+    selectors); meshes can be cut, added to, scaled and placed with part.at(side). The user
+    downloads files from MakerWorld/Printables themselves and gives you the path."""
+    p = Path(file_path).expanduser()
+    if not p.is_file():
+        raise ToolError(f"no file at {p}")
+    r = await _call("import_file", {"filename": p.name, "name": name,
+                                    "data_base64": base64.b64encode(p.read_bytes()).decode()})
+    b = await _call("build", _model(r["model"], None, None, None))
+    return (f"Imported {p.name} as model '{Path(r['model']).stem}' ({r['model']}).\n"
+            + b["summary"] + "\nEdit it with read_model / write_model.")
+
+
+@mcp.tool()
 async def list_history(name: str) -> str:
     """Earlier versions of a model, newest first (each saved just before a change by the
     user, Claude, or Make support-free). Use with restore_version to undo."""

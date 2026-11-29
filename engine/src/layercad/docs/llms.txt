@@ -88,6 +88,15 @@ name = on(top(part)) * inlay("HELLO", size=8, depth=0.6)       flush, second col
 part += on(face) * logo("logo.svg", width=30, height=0.8)      SVG artwork (filled paths)
 Use size >= 4 (bold) so strokes print; LayerCAD warns about text that's too small.
 
+## Importing and remixing (import_model tool copies the file in and makes a model)
+part = remix("imports/thing.step")   STEP -> a normal build123d solid: everything works
+m = remix("imports/thing.stl")       STL/3MF/OBJ -> MeshPart: m + x, m - x, m & x (mesh on
+    the LEFT), Pos/Rot/on(face) * m, m.scaled(1.2), m.resized(z=40), m.on_bed(),
+    m.cut_below(z), m.cut_above(z), m.size/.min/.max/.center, and
+    m.at("+Z", at=(x, y)) = a location on a bounding-box side (like on(face)).
+Meshes have no faces/edges to select or fillet, and can't go to STEP.
+The user downloads files from MakerWorld/Printables; keep the author's credit.
+
 ## Magnets and sealed inserts
 part -= on(bottom(part)) * magnet_pocket("6x3")              open pocket, press fit
 magnet_pocket("6x3", fit="glue")                              looser, for glue

@@ -101,6 +101,45 @@ class Hub:
                     self.known[path] = new
                     await self.broadcast({"event": "file_changed", "path": path})
 
+    async def _import_file(self, params: dict[str, Any], source: str) -> dict[str, Any]:
+        """Copy an STL/3MF/OBJ/STEP into imports/ and create a model that loads it."""
+        import re
+
+        from ..lib.remix import MESH_TYPES, STEP_TYPES
+
+        filename = Path(params["filename"]).name
+        ext = Path(filename).suffix.lower()
+        if ext not in MESH_TYPES + STEP_TYPES:
+            raise ValueError(f"can't import {ext or 'that'} files; use STL, 3MF, OBJ or STEP")
+        data = base64.b64decode(params["data_base64"])
+        if len(data) > 200 * 1024 * 1024:
+            raise ValueError("file is over 200 MB")
+        stem = re.sub(r"[^A-Za-z0-9_]+", "_", Path(filename).stem).strip("_").lower() or "model"
+        name = re.sub(r"[^A-Za-z0-9_]+", "_", params.get("name") or stem).strip("_") or stem
+        dest = self.workspace / "imports" / f"{stem}{ext}"
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(data)
+        model = self.workspace / f"{name}.py"
+        n = 2
+        while model.exists():
+            model = self.workspace / f"{name}_{n}.py"
+            n += 1
+        kind = "an editable solid (STEP)" if ext in STEP_TYPES else "a mesh"
+        model.write_text(f'''"""Remix of {filename} ({kind}). Credit the original author if you share it."""
+from layercad import *
+
+
+def model():
+    part = remix("imports/{dest.name}")
+    # Make your changes here, e.g.:
+    #   part -= part.at("+Z") * hole(d=5, depth=4)      (meshes: place with part.at(side))
+    #   part = part.resized(z=40)                        (meshes: scale to a size)
+    return Scene(Body(part, name="{name}"))
+''')
+        self.watch(str(model))
+        await self.broadcast({"event": "file_changed", "path": str(model), "by": source})
+        return {"model": str(model.relative_to(self.workspace)), "file": str(dest)}
+
     async def call_worker(self, method: str, ref: dict[str, Any], **kw) -> Any:
         return await asyncio.to_thread(self.worker.call, method, ref, **kw)
 
@@ -138,6 +177,8 @@ class Hub:
             self.known[str(path)] = params["code"]
             await self.broadcast({"event": "file_changed", "path": str(path), "by": source})
             return {"path": str(path), "bytes": len(params["code"])}
+        if method == "import_file":
+            return await self._import_file(params, source)
         if method in ("history", "history_read", "restore"):
             from .. import history
 

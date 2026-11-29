@@ -388,7 +388,28 @@ export default function App() {
           <button id="save-proxy" hidden onClick={save} />
         </section>
 
-        <section className="view">
+        <section
+          className="view"
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={async (e) => {
+            e.preventDefault();
+            const f = e.dataTransfer.files[0];
+            if (!f) return;
+            flash(`Importing ${f.name}…`);
+            const buf = new Uint8Array(await f.arrayBuffer());
+            let bin = "";
+            for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+            try {
+              const r = await engine.call<{ model: string }>("import_file", { filename: f.name, data_base64: btoa(bin) });
+              const m = await engine.call<string[]>("list_models");
+              setModels(m);
+              setPath(r.model);
+              flash(`Imported as ${r.model}. Edit the code to remix it.`);
+            } catch (err) {
+              flash(String(err));
+            }
+          }}
+        >
           <div className="view-tools">
             <div className="seg">
               <button className={pickMode === "face" ? "on" : ""} onClick={() => setPickMode("face")}>
@@ -407,6 +428,7 @@ export default function App() {
               </button>
             </div>
             {busy && <span className="busy">building…</span>}
+            <span className="muted drop-hint">Drop an STL, 3MF or STEP here to remix it</span>
           </div>
           <Viewer
             bodies={meshes}

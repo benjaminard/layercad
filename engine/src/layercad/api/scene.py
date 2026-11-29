@@ -43,6 +43,8 @@ class Body:
     orientation: tuple[float, float, float] | None = None
 
     def __post_init__(self) -> None:
+        if type(self.shape).__name__ == "MeshPart":  # imported mesh -> plain trimesh
+            self.shape = self.shape.mesh
         self.orientation = _orient(self.orientation)
         if self.filament < 1:
             raise ValueError(f"body '{self.name}': filament slots start at 1")
@@ -88,7 +90,8 @@ class Scene:
             return Scene(*value)
         if value is None:
             raise TypeError("model() returned None; return a shape, a Body or a Scene")
-        if hasattr(value, "wrapped") or hasattr(value, "vertices"):
+        if hasattr(value, "wrapped") or hasattr(value, "vertices") or \
+                type(value).__name__ == "MeshPart":
             return Scene(Body(value, name="body"))
         raise TypeError(
             f"model() returned {type(value).__name__}; return a build123d shape, a Body or a Scene"

@@ -32,6 +32,7 @@ Relative paths resolve against the workspace, and a bare name means a `.py` file
 | `read_model` | `path` | `{path, code}` |
 | `write_model` | `path, code` | `{path, bytes}`; confined to the workspace; emits `file_changed` |
 | `focus` | `model` | tells the app to show a model |
+| `import_file` | `filename, data_base64, name?` | `{model, file}`: saves to `imports/` and creates `<name>.py` that loads it with `remix()` |
 | `history` | `path` | `{versions: [{id, time, by, note, lines}]}`, newest first |
 | `history_read` | `path, version` | `{code}` of a saved version |
 | `restore` | `path, version` | puts a version back (saving the current one first); emits `file_changed` |

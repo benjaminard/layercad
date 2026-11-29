@@ -33,6 +33,7 @@ Models are referred to by name: `"hook"` means `hook.py` in the models folder.
 | `list_faces(name, body?)` / `list_edges(...)` | Geometry with ready-to-paste selectors |
 | `check_print(name, params?, printer?, material?)` | Print checks only |
 | `export_model(name, format=3mf, out?, ...)` | 3MF / STL / STEP into `exports/`; checks first |
+| `import_model(file_path, name?)` | Copy an STL/3MF/OBJ/STEP into the models folder and create a remix model |
 | `list_history(name)` | Earlier versions (saved before every change by you, Claude, a fix, or an outside editor) |
 | `restore_version(name, version?)` | Undo: restore a version (default: undo the last change); the current one is kept |
 | `open_in_app(name)` | Show the model in the app (starts the app if needed) |

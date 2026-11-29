@@ -89,6 +89,20 @@ holes coming out small. Calibrate your own printer with `examples/fit_test.py`.
 Text smaller than about 4 mm (bold) has strokes thinner than the nozzle; LayerCAD warns
 with the line number. `examples/nameplate.py` shows a two-colour inlay.
 
+## Importing and remixing
+
+Drop an STL, 3MF, OBJ or STEP file onto the app (or ask Claude to `import_model` a path).
+LayerCAD copies it into `imports/` and creates a model that loads it with `remix()`:
+
+- **STEP** becomes a normal solid: fillets, selectors, `on(face)`, everything works.
+- **Meshes** (STL/3MF/OBJ) become a `MeshPart`: add, cut and intersect with solids (put
+  the mesh on the left: `m - hole(...)`), move with `Pos`/`Rot`, `scaled()`, `resized(z=40)`,
+  `cut_below(z)`, and place things on its bounding box with `m.at("+Z", at=(x, y))`.
+  Meshes that aren't closed solids are refused with a hint to repair them in the slicer.
+
+MakerWorld and Printables don't offer downloads to other apps, so download the file
+yourself; keep the license and credit the author when you share a remix.
+
 ## Magnets and sealed inserts
 
 - `magnet_pocket("6x3")`: open pocket (cut from a face with `on()`), press fit;

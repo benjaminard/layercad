@@ -72,7 +72,7 @@ from Ben's wishlist on 2026-11-29.
 
 ### Tier 2: what people actually print
 
-4. **Import, remix and edit.** STL / 3MF / STEP in (drag and drop, `import_model` tool),
+4. DONE (drag-and-drop, `import_model`, `remix()`): **Import, remix and edit.** STL / 3MF / STEP in (drag and drop, `import_model` tool),
    then modify: cut, add holes/features, resize, combine. MakerWorld: no public API and
    its terms don't allow bulk downloading, so the user downloads the file and drops it in
    (we can open the page); keep license and attribution from the 3MF. (wishlist: import

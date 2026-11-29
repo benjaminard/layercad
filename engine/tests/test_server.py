@@ -78,3 +78,21 @@ def test_history_undo_and_outside_edits(client):
         vers = rpc(ws, 8, "history", path="h")["result"]["versions"]
         assert len(vers) == 3 and "outside" in vers[0]["by"]
     hub.worker.close()
+
+
+def test_import_file_creates_remix_model(client):
+    import base64
+
+    import trimesh
+
+    c, hub, ws_dir = client
+    data = trimesh.creation.box((20, 20, 5)).export(file_type="stl")
+    with c.websocket_connect("/ws?token=t0k") as ws:
+        r = rpc(ws, 1, "import_file", filename="My Part.stl",
+                data_base64=base64.b64encode(data).decode())["result"]
+        assert r["model"] == "my_part.py" and (ws_dir / "imports" / "my_part.stl").exists()
+        b = rpc(ws, 2, "build", model={"path": "my_part"})["result"]
+        assert b["ok"] and b["bodies"][0]["size_mm"] == [20.0, 20.0, 5.0]
+        bad = rpc(ws, 3, "import_file", filename="x.exe", data_base64="AA==")
+        assert "can't import" in bad["error"]["message"]
+    hub.worker.close()

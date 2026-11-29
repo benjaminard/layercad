@@ -94,3 +94,28 @@ def test_captive_magnets_pause_and_open_pockets(tmp_path):
     out = e.export(ref, str(tmp_path / "tag.3mf"))
     xml = zipfile.ZipFile(out["exported"]).read("Metadata/custom_gcode_per_layer.xml").decode()
     assert 'top_z="3" type="1"' in xml and "M400 U1" in xml
+
+
+def test_remix_mesh_and_step(tmp_path):
+    import trimesh as tm_
+
+    from layercad import Axis, MeshPart, fillet, hole, remix, text
+    from layercad.export import export_step_file, export_stl
+
+    b = Box(40, 30, 10, align=(Align.CENTER, Align.CENTER, Align.MIN))
+    export_stl(Scene(Body(b, name="b")), tmp_path / "b.stl")
+    export_step_file(Scene(Body(b, name="b")), tmp_path / "b.step")
+    m = remix(tmp_path / "b.stl")
+    assert isinstance(m, MeshPart) and m.size.Z == pytest.approx(10, abs=1e-3)
+    cut = m - m.at("+Z", at=(10, 0)) * hole(d=5, through=True)
+    assert cut.volume == pytest.approx(m.volume - 3.14159 * (2.5 + 0.075) ** 2 * 10, rel=0.02)
+    assert (m + m.at("+Z") * text("HI", size=8, height=1)).size.Z == pytest.approx(11, abs=0.01)
+    assert m.resized(z=20).size.X == pytest.approx(80, abs=0.01)
+    assert m.cut_below(4).size.Z == pytest.approx(6, abs=0.01)
+    s = remix(tmp_path / "b.step")  # STEP stays an editable solid
+    s = fillet(s.edges().group_by(Axis.Z)[-1], 1)
+    assert s.is_valid
+    open_mesh = tm_.Trimesh(vertices=[[0, 0, 0], [1, 0, 0], [0, 1, 0]], faces=[[0, 1, 2]])
+    open_mesh.export(tmp_path / "bad.stl")
+    with pytest.raises(ValueError, match="closed solid"):
+        remix(tmp_path / "bad.stl")

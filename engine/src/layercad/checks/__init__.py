@@ -106,8 +106,13 @@ def _faces(ctx: Ctx, tri_mask: np.ndarray) -> list[int]:
 
 
 def _manifold(tm: trimesh.Trimesh) -> m3.Manifold:
-    return m3.Manifold(m3.Mesh(vert_properties=np.asarray(tm.vertices, np.float32),
-                               tri_verts=np.asarray(tm.faces, np.uint32)))
+    """Manifold of a mesh; raises if the mesh isn't a valid closed solid (Manifold reports
+    that through status(), not an exception)."""
+    mf = m3.Manifold(m3.Mesh(vert_properties=np.asarray(tm.vertices, np.float32),
+                             tri_verts=np.asarray(tm.faces, np.uint32)))
+    if mf.status() != m3.Error.NoError:
+        raise ValueError(f"not a valid solid: {mf.status()}")
+    return mf
 
 
 @check("watertight")
