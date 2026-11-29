@@ -1,0 +1,16 @@
+# examples/
+
+Example models. They double as test fixtures (`engine/tests/test_core.py` builds them
+and expects clean print checks), so keep them printable.
+
+| File | Shows |
+|---|---|
+| `bracket.py` | L-bracket: `face()` selection, `on()` placement, countersunk `hole()`, fillet on a selected edge |
+| `coaster.py` | two-colour inlay: two Bodies on filaments 1 and 2, `extrude(..., dir=(0,0,1))` |
+| `hinge.py` | print-in-place `pin_hinge` with countersunk screw holes |
+| `jar.py` | coarse custom threads with `threaded_rod` and `tap`; jar and lid as separate objects (groups) |
+| `fit_test.py` | calibration coupon: one hole per named fit plus a test peg |
+
+Run one: `cd engine && uv run printwright build ../examples/jar.py`, or open the folder
+in the app: `uv run printwright serve ../examples`.
+New examples should have `params`, a docstring saying what they teach, and pass checks.

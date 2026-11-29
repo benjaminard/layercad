@@ -1,0 +1,31 @@
+# Runs the engine tests and typechecks/builds the app on every push and pull request.
+name: CI
+on: [push, pull_request]
+
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: System libraries for OpenCascade
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libgl1 libglu1-mesa libxrender1 libxi6
+      - name: Test
+        working-directory: engine
+        run: |
+          uv sync --frozen
+          uv run pytest -q
+
+  app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Typecheck and build
+        working-directory: app
+        run: |
+          npm ci
+          npx tsc -b
+          npx vite build

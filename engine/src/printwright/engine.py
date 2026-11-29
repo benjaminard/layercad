@@ -1,0 +1,217 @@
+"""The engine's operations: everything the app and the AI can ask of a model.
+
+Every operation takes the same model reference (a file path, optional unsaved code,
+parameter overrides, and a profile) and builds through one cache, so building, checking,
+rendering and exporting the same model only evaluates it once.
+"""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import json
+import time
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+from .api import Scene
+from .backends import EvalResult, ModelError, evaluate
+from .checks import run_checks
+from .export import FORMATS, export
+from .lib.selectors import describe_edges, describe_faces
+from .profiles import Profile, make_profile, use_profile
+
+
+@dataclass
+class ModelRef:
+    path: str
+    code: str | None = None
+    params: dict[str, Any] = field(default_factory=dict)
+    printer: str = "bambu_p1s"
+    material: str = "pla"
+    nozzle: float | None = None
+
+    @classmethod
+    def from_dict(cls, d: dict[str, Any]) -> "ModelRef":
+        return cls(path=str(Path(d["path"]).expanduser().resolve()), code=d.get("code"),
+                   params=d.get("params") or {}, printer=d.get("printer", "bambu_p1s"),
+                   material=d.get("material", "pla"), nozzle=d.get("nozzle"))
+
+    def profile(self) -> Profile:
+        return make_profile(self.printer, self.material, self.nozzle)
+
+    def key(self) -> str:
+        src = self.code if self.code is not None else Path(self.path).read_text()
+        blob = json.dumps([self.path, src, self.params, self.printer, self.material,
+                           self.nozzle], sort_keys=True, default=str)
+        return hashlib.sha256(blob.encode()).hexdigest()
+
+
+class Engine:
+    def __init__(self, cache_size: int = 8):
+        self._cache: OrderedDict[str, EvalResult] = OrderedDict()
+        self._size = cache_size
+
+    # --- building ------------------------------------------------------------------------
+    def _build(self, ref: ModelRef) -> EvalResult:
+        k = ref.key()
+        if k in self._cache:
+            self._cache.move_to_end(k)
+            return self._cache[k]
+        use_profile(ref.profile())
+        res = evaluate(ref.path, code=ref.code, overrides=ref.params)
+        self._cache[k] = res
+        while len(self._cache) > self._size:
+            self._cache.popitem(last=False)
+        return res
+
+    def build(self, ref: ModelRef, *, checks: bool = True) -> dict[str, Any]:
+        """Build a model and summarise it: parameters, bodies, sizes, warnings, checks."""
+        t0 = time.perf_counter()
+        try:
+            r = self._build(ref)
+        except ModelError as e:
+            return {"ok": False, "error": e.to_dict(), "summary": str(e)}
+        out = {
+            "ok": True,
+            "params": r.params,
+            "values": r.values,
+            "bodies": [_body_info(b) for b in r.scene.bodies],
+            "warnings": r.warnings,
+            "logs": r.logs[-4000:],
+            "build_seconds": round(r.seconds, 3),
+        }
+        if checks:
+            rep = run_checks(r.scene, ref.profile())
+            out["checks"] = rep.to_dict()
+            out["checks_summary"] = rep.summary()
+        out["seconds"] = round(time.perf_counter() - t0, 3)
+        out["summary"] = _summary(out)
+        return out
+
+    def scene(self, ref: ModelRef) -> Scene:
+        return self._build(ref).scene
+
+    # --- for the viewer ----------------------------------------------------------------
+    def meshes(self, ref: ModelRef, quality: str = "preview") -> dict[str, Any]:
+        from .scene import display_mesh
+
+        scene = self.scene(ref)
+        bodies = []
+        for b in scene.bodies:
+            m = display_mesh(b, quality)
+            bodies.append({
+                "name": b.name, "color": b.color, "filament": b.filament, "role": b.role,
+                "positions": _b64(m.positions.astype(np.float32)),
+                "indices": _b64(m.indices.astype(np.uint32)),
+                "face_ids": _b64(m.face_ids.astype(np.uint32)),
+                "edges": [_b64(e.astype(np.float32)) for e in m.edges],
+            })
+        return {"bodies": bodies}
+
+    # --- for the AI --------------------------------------------------------------------
+    def render(self, ref: ModelRef, views: list[str] | None = None, size: int = 420,
+               highlight_checks: bool = True) -> bytes:
+        from .scene.render import render_sheet
+
+        scene = self.scene(ref)
+        hl = None
+        if highlight_checks:
+            rep = run_checks(scene, ref.profile())
+            hl = {}
+            for f in rep.findings:
+                if f.severity in ("error", "warning"):
+                    hl.setdefault(f.body, set()).update(f.faces)
+        return render_sheet(scene, tuple(views or ("iso", "front", "right", "top")), size, hl)
+
+    def check(self, ref: ModelRef) -> dict[str, Any]:
+        rep = run_checks(self.scene(ref), ref.profile())
+        return {**rep.to_dict(), "summary": rep.summary()}
+
+    def topology(self, ref: ModelRef, body: str | None = None, kind: str = "faces",
+                 var: str = "part") -> dict[str, Any]:
+        scene = self.scene(ref)
+        b = scene.body(body) if body else scene.bodies[0]
+        if not b.is_brep:
+            return {"body": b.name, "error": "mesh bodies have no faces or edges to select"}
+        items = describe_faces(b.shape, var) if kind == "faces" else describe_edges(b.shape, var)
+        return {"body": b.name, kind: items}
+
+    def selector(self, ref: ModelRef, body: str | None, kind: str, index: int,
+                 var: str = "part") -> dict[str, Any]:
+        """Selector code for one picked face or edge."""
+        from .lib.selectors import edge_selector, face_selector
+
+        scene = self.scene(ref)
+        b = scene.body(body) if body else scene.bodies[0]
+        fn = face_selector if kind == "face" else edge_selector
+        items = b.shape.faces() if kind == "face" else b.shape.edges()
+        item = items[index]
+        info: dict[str, Any] = {"body": b.name, "kind": kind, "index": index,
+                                "selector": fn(b.shape, index, var),
+                                "type": item.geom_type.name.lower()}
+        if kind == "face":
+            info["area"] = round(item.area, 2)
+            info["flat"] = item.geom_type.name == "PLANE"
+        else:
+            info["length"] = round(item.length, 2)
+        return info
+
+    def export(self, ref: ModelRef, out: str, fmt: str | None = None,
+               force: bool = False) -> dict[str, Any]:
+        """Export, running print checks first. Errors block the export unless force=True."""
+        scene = self.scene(ref)
+        prof = ref.profile()
+        rep = run_checks(scene, prof)
+        if rep.verdict == "errors" and not force:
+            return {"ok": False, "exported": None, "checks": rep.to_dict(),
+                    "summary": "Not exported: print checks found errors.\n" + rep.summary()}
+        kw = {}
+        fmt = (fmt or Path(out).suffix.lstrip(".")).lower()
+        if fmt == "3mf":
+            from .scene.render import render_view
+            import io
+
+            buf = io.BytesIO()
+            render_view(scene, "iso", 512).save(buf, "PNG")
+            kw = {"thumbnail": buf.getvalue(), "title": Path(ref.path).stem}
+        path = export(scene, Path(out).expanduser(), prof, fmt, **kw)
+        return {"ok": True, "exported": str(path), "format": fmt, "checks": rep.to_dict(),
+                "summary": f"Exported {path}.\n{rep.summary()}"}
+
+
+def _b64(a: np.ndarray) -> str:
+    return base64.b64encode(np.ascontiguousarray(a).tobytes()).decode()
+
+
+def _body_info(b) -> dict[str, Any]:
+    from .scene import print_mesh
+
+    tm = print_mesh(b, "preview")
+    lo, hi = tm.bounds
+    return {"name": b.name, "color": b.color, "filament": b.filament, "role": b.role,
+            "group": b.object_name, "volume_mm3": round(float(tm.volume), 2),
+            "size_mm": [round(float(x), 2) for x in hi - lo],
+            "bbox_min": [round(float(x), 2) for x in lo],
+            "bbox_max": [round(float(x), 2) for x in hi],
+            "faces": len(b.shape.faces()) if b.is_brep else None}
+
+
+def _summary(out: dict[str, Any]) -> str:
+    lines = []
+    for b in out["bodies"]:
+        s = b["size_mm"]
+        lines.append(f"- {b['name']} (filament {b['filament']}, {b['color']}): "
+                     f"{s[0]} x {s[1]} x {s[2]} mm, {b['volume_mm3'] / 1000:.2f} cm^3")
+    if out["warnings"]:
+        lines += [f"warning: {w}" for w in out["warnings"]]
+    if "checks_summary" in out:
+        lines.append(out["checks_summary"])
+    return "Built OK in %.2fs.\n" % out["build_seconds"] + "\n".join(lines)
+
+
+__all__ = ["Engine", "ModelRef", "FORMATS"]

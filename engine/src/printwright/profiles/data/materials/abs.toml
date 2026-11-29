@@ -1,0 +1,15 @@
+id = "abs"
+name = "ABS / ASA"
+max_overhang_deg = 45
+max_bridge_mm = 20
+hole_shrink_mm = 0.20
+
+slicer_filament = "Bambu ABS"   # filament preset name in Bambu Studio / OrcaSlicer
+slicer_type = "ABS"
+
+[fits]
+press = 0.05
+snug = 0.12
+sliding = 0.22
+loose = 0.32
+print_in_place = 0.38

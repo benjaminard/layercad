@@ -1,0 +1,15 @@
+id = "tpu"
+name = "TPU (flexible)"
+max_overhang_deg = 35
+max_bridge_mm = 8
+hole_shrink_mm = 0.25
+
+slicer_filament = "Bambu TPU 95A"   # filament preset name in Bambu Studio / OrcaSlicer
+slicer_type = "TPU"
+
+[fits]
+press = 0.00
+snug = 0.10
+sliding = 0.30
+loose = 0.40
+print_in_place = 0.50

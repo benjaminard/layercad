@@ -1,0 +1,27 @@
+"""Printwright: CAD for 3D printing, written as code, built to work with AI.
+
+A model file is plain Python:
+
+    from printwright import *
+
+    params = Params(width=Param(40, min=10, max=120))
+
+    def model(p):
+        part = Box(p.width, 20, 5)
+        part = fillet(part.edges().filter_by(Axis.Z), 3)
+        part -= on(top(part)) * hole(screw="M3", through=True)
+        return Scene(Body(part, name="base", color="#d33", filament=1))
+
+`from printwright import *` gives you all of build123d plus the print layer below.
+"""
+
+from build123d import *  # noqa: F401,F403  (the modeling language)
+
+from .api import API_VERSION, Body, Param, Params, Scene
+from .lib import (
+    ISO_COARSE, SCREWS, THROUGH, bottom, face, hole, insert_hole, nut_trap, on, peg,
+    pin_hinge, snap_hook, tap, threaded_rod, top,
+)
+from .profiles import fit, profile
+
+__version__ = "0.1.0"

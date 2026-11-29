@@ -1,0 +1,9 @@
+id = "bambu_x1c"
+name = "Bambu Lab X1 Carbon"
+vendor = "Bambu Lab"
+build_volume = [256, 256, 256]
+nozzles = [0.2, 0.4, 0.6, 0.8]
+default_nozzle = 0.4
+slicer = "bambu"
+slicer_printer = "Bambu Lab X1 Carbon"
+slicer_suffix = "X1C"   # Bambu preset family: 'Bambu PLA Basic @BBL X1C'

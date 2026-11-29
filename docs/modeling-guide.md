@@ -1,0 +1,115 @@
+# Modeling guide
+
+Models are Python files. Units are millimetres, Z is up, the print bed is the XY plane.
+This guide is for people; the compact version the AI reads is
+[`engine/src/printwright/docs/llms.txt`](../engine/src/printwright/docs/llms.txt).
+
+## Shape of a model file
+
+```python
+from printwright import *          # build123d + Printwright's print layer
+
+params = Params(                   # optional: sliders in the app, overridable by AI/CLI
+    width=Param(40, min=10, max=120, help="overall width"),
+    rounded=Param(True),
+    screw=Param("M3", options=["M3", "M4"]),
+)
+
+def model(p):                      # p.width, p.rounded, p.screw
+    part = Box(p.width, 20, 5, align=(Align.CENTER, Align.CENTER, Align.MIN))
+    ...
+    return Scene(Body(part, name="base", color="#2C6FD3", filament=1))
+```
+
+`model()` may return a Scene, a single Body, or a bare shape.
+
+## Building shapes (build123d algebra mode)
+
+- Solids: `Box`, `Cylinder`, `Sphere`, `Cone`, `Torus`, `Wedge`. They are **centred** by
+  default; use `align=(Align.CENTER, Align.CENTER, Align.MIN)` to sit on the bed.
+- 2D: `Rectangle`, `Circle`, `Polygon(*pts, align=None)`, `RegularPolygon`, `SlotOverall`,
+  `Text`. Then `extrude(face, h, dir=(0, 0, 1))`, `revolve`, `loft`, `sweep`.
+  **Always pass `dir=(0, 0, 1)` when extruding a Polygon** — clockwise points extrude
+  downward otherwise.
+- Combine: `a + b`, `a - b`, `a & b`. Move: `Pos(x, y, z) * shape`. Rotate: `Rot(x, y, z) * shape`.
+- Full reference: [build123d docs](https://build123d.readthedocs.io/).
+
+## Selecting faces and edges
+
+```python
+face(part, "+Z", "largest")      # facing +X -X +Y -Y +Z -Z; pick largest/smallest/outermost/innermost
+top(part), bottom(part)
+part.edges().filter_by(Axis.Z)               # vertical edges
+part.edges().group_by(Axis.Z)[-1]            # edges on the highest level
+part.edges().sort_by_distance((x, y, z))[0]  # the edge nearest a point
+```
+
+In the app, click a face or edge to get a verified selector for it.
+
+## Fillets and chamfers
+
+`part = fillet(edges, r)`, `part = chamfer(edges, d)`. On edges that touch the bed prefer
+a chamfer: a 45° chamfer prints cleanly, a fillet overhangs.
+
+## Placing features on faces
+
+`on(face, at=(right, up), spin=deg)` is a location on a flat face with +Z pointing out.
+`at` is measured from the face centre as you'd see it looking at the face; on side faces
+"up" is world +Z, on top/bottom faces "right" is world +X. Cut tools point into the face:
+
+```python
+part -= on(face(part, "-X", "largest"), at=(0, 10)) * hole(screw="M4", through=True)
+```
+
+## Hardware and fits
+
+| Call | Makes |
+|---|---|
+| `hole(screw="M3", through=True)` | clearance hole (ISO 273) |
+| `hole(screw="M3", fit="close" / "tap", depth=8)` | locating hole / pilot for self-tapping |
+| `hole(screw="M4", head="socket" / "countersunk", through=True)` | counterbore / 90° countersink |
+| `hole(d=5, depth=6, fit="snug")` | hole a 5 mm peg fits with that clearance |
+| `insert_hole("M3")` | heat-set insert pocket |
+| `nut_trap("M3")` | hex nut pocket |
+| `peg(d=5, h=6)` | chamfered peg |
+| `fit("sliding")` | radial clearance (mm) for press / snug / sliding / loose / print_in_place |
+
+All sizes adapt to the active printer and material, including compensation for printed
+holes coming out small. Calibrate your own printer with `examples/fit_test.py`.
+
+## Threads
+
+```python
+bolt = threaded_rod("M8", length=20)
+nut = tap(Box(14, 14, 8, align=(Align.CENTER, Align.CENTER, Align.MIN)), on(top(...)), "M8", depth=8)
+lid_thread = threaded_rod(d=60, pitch=4, length=10)   # big coarse threads print best
+```
+
+Pitches under ~0.7 mm don't print well on a 0.4 mm nozzle; use inserts instead.
+
+## Joints
+
+- `pin_hinge(length, d, leaf, thickness, knuckles, gap)` — prints flat in one piece.
+- `snap_hook(length, width, thickness, catch)` — cantilever latch.
+- Print-in-place parts must keep at least `fit("print_in_place")` of gap; the
+  `fused_gaps` check enforces it.
+
+## Colours and multiple parts
+
+```python
+return Scene(
+    Body(base, name="coaster", color="#222222", filament=1),
+    Body(inlay, name="star", color="#F2B705", filament=2),
+)
+```
+
+- Cut the inlay out of the base so bodies don't overlap (the `overlap` check warns).
+- Bodies share one slicer object unless given different `group=`; use groups for pieces
+  printed separately (a jar and its lid).
+- `role="modifier" | "support_blocker" | "support_enforcer"` for slicer helper volumes.
+
+## Print checks
+
+Builds report: watertight, sealed cavities, build volume, overhangs (bridges and tiny
+ones are info), wall/layer thickness, print-in-place gaps, bed contact, overlapping
+colours. Exports refuse on errors unless forced.

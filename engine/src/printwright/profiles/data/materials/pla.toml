@@ -1,0 +1,17 @@
+id = "pla"
+name = "PLA"
+max_overhang_deg = 45      # steeper than this from vertical needs support
+max_bridge_mm = 25         # longest unsupported horizontal span that prints cleanly
+hole_shrink_mm = 0.15      # printed holes come out this much smaller in diameter
+
+# Radial clearance (gap per side, mm) for each fit, at a 0.4 mm nozzle.
+# Starting points only: print the calibration coupon to tune them for your printer.
+slicer_filament = "Bambu PLA Basic"   # filament preset name in Bambu Studio / OrcaSlicer
+slicer_type = "PLA"
+
+[fits]
+press = 0.05
+snug = 0.10
+sliding = 0.20
+loose = 0.30
+print_in_place = 0.35

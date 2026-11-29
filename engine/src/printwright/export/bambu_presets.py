@@ -1,0 +1,81 @@
+"""Read Bambu Studio's own system presets from an installed copy, so a project file can
+carry complete filament settings per slot. Nothing from Bambu is bundled with Printwright:
+if Bambu Studio isn't installed, exports fall back to preset names only."""
+
+from __future__ import annotations
+
+import json
+import os
+from functools import lru_cache
+from pathlib import Path
+
+CANDIDATES = [
+    os.environ.get("PRINTWRIGHT_BAMBU_PROFILES", ""),
+    "/Applications/BambuStudio.app/Contents/Resources/profiles/BBL",
+    "/Applications/OrcaSlicer.app/Contents/Resources/profiles/BBL",
+    str(Path.home() / "AppData/Roaming/BambuStudio/system/BBL"),
+    "/usr/share/bambu-studio/profiles/BBL",
+]
+
+
+def profiles_dir() -> Path | None:
+    for c in CANDIDATES:
+        if c and Path(c).is_dir():
+            return Path(c)
+    return None
+
+
+@lru_cache(maxsize=None)
+def _index(kind: str) -> dict[str, Path]:
+    root = profiles_dir()
+    out: dict[str, Path] = {}
+    if root is None or not (root / kind).is_dir():
+        return out
+    for f in (root / kind).rglob("*.json"):
+        try:
+            name = json.loads(f.read_text()).get("name")
+        except (OSError, ValueError):
+            continue
+        if name:
+            out[name] = f
+    return out
+
+
+@lru_cache(maxsize=None)
+def flattened(kind: str, name: str) -> dict | None:
+    """A system preset with its whole `inherits` chain merged in, or None."""
+    idx = _index(kind)
+    if name not in idx:
+        return None
+    data = json.loads(idx[name].read_text())
+    parent = data.get("inherits")
+    base = flattened(kind, parent) if parent else {}
+    if parent and base is None:
+        return None
+    merged = {**(base or {}), **data}
+    return merged
+
+
+# Only plain material values: copying a whole preset drags in printer-specific keys that
+# make Bambu Studio switch printers and flag the project as "customized".
+KEEP = (
+    "filament_density", "filament_cost", "filament_flow_ratio",
+    "filament_max_volumetric_speed", "nozzle_temperature",
+    "nozzle_temperature_initial_layer", "hot_plate_temp", "hot_plate_temp_initial_layer",
+    "textured_plate_temp", "textured_plate_temp_initial_layer", "cool_plate_temp",
+    "cool_plate_temp_initial_layer", "eng_plate_temp", "eng_plate_temp_initial_layer",
+)
+
+
+def filament_arrays(name: str, slots: int) -> dict[str, list[str]] | None:
+    """Per-slot values of the essential filament settings (first value of each)."""
+    flat = flattened("filament", name)
+    if flat is None:
+        return None
+    out = {}
+    for k in KEEP:
+        if k in flat:
+            v = flat[k]
+            first = v[0] if isinstance(v, list) and v else v
+            out[k] = [str(first)] * slots
+    return out

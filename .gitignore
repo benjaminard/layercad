@@ -1,0 +1,12 @@
+out/
+**/node_modules/
+app/dist/
+*.tsbuildinfo
+.venv/
+__pycache__/
+.pytest_cache/
+result.json
+*.3mf
+*.stl
+*.step
+.DS_Store

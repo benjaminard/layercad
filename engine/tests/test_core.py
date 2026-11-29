@@ -1,0 +1,84 @@
+"""Engine tests: examples build, checks flag known-bad shapes, exports keep their structure.
+None of these need a slicer installed."""
+import json
+import zipfile
+from pathlib import Path
+
+import pytest
+from printwright import Align, Body, Box, Polygon, Pos, Scene, extrude
+from printwright.backends import ModelError, evaluate
+from printwright.checks import run_checks
+from printwright.export import export
+from printwright.profiles import make_profile
+from printwright.scene import print_mesh
+
+EX = Path(__file__).parents[2] / "examples"
+P = make_profile()
+
+
+@pytest.mark.parametrize("name", ["bracket", "coaster"])
+def test_examples_build_watertight(name):
+    r = evaluate(EX / f"{name}.py")
+    for b in r.scene.bodies:
+        tm = print_mesh(b)
+        assert tm.is_watertight
+        assert tm.volume == pytest.approx(b.shape.volume, rel=1e-2)
+
+
+def test_params_override_and_errors():
+    r = evaluate(EX / "bracket.py", overrides={"width": 50})
+    assert r.values["width"] == 50
+    with pytest.raises(ModelError, match="above the maximum"):
+        evaluate(EX / "bracket.py", overrides={"width": 999})
+
+
+def test_runtime_error_points_at_model_line(tmp_path):
+    f = tmp_path / "bad.py"
+    f.write_text("from printwright import *\n\ndef model():\n    return Sphere(r=)\n")
+    with pytest.raises(ModelError) as e:
+        evaluate(f)
+    assert e.value.kind == "syntax" and e.value.line == 4
+
+
+def _checks(shape):
+    return {(f.check, f.severity) for f in run_checks(Scene(Body(shape, name="t")), P).findings}
+
+
+def test_check_flags_known_bad_shapes():
+    assert ("build_volume", "error") in _checks(Box(300, 20, 10))
+    assert ("wall_thickness", "warning") in _checks(Box(20, 20, 0.6) + Box(0.5, 20, 20))
+    shelf = Pos(0, 0, 20) * Box(40, 40, 3) + Pos(18, 0, 10) * Box(4, 4, 20)
+    assert ("overhang", "warning") in _checks(shelf)
+    # Clockwise polygon extrudes downward -> the cut leaves a sealed cavity.
+    tool = Pos(0, 0, 5) * extrude(Polygon((0, 0), (0, 5), (5, 5), (5, 0), align=None), 1)
+    block = Box(20, 20, 5.5, align=(Align.CENTER, Align.CENTER, Align.MIN))
+    assert ("cavity", "warning") in _checks(block - tool)
+
+
+def test_clean_examples_have_no_warnings():
+    for name in ("bracket", "coaster", "hinge", "fit_test"):
+        rep = run_checks(evaluate(EX / f"{name}.py").scene, P)
+        assert rep.verdict == "ok", rep.summary()
+
+
+def test_3mf_is_bambu_project(tmp_path):
+    scene = evaluate(EX / "coaster.py").scene
+    f = export(scene, tmp_path / "c.3mf", P)
+    z = zipfile.ZipFile(f)
+    names = set(z.namelist())
+    assert {"3D/3dmodel.model", "3D/Objects/object_1.model", "Metadata/model_settings.config",
+            "Metadata/project_settings.config", "[Content_Types].xml"} <= names
+    root = z.read("3D/3dmodel.model").decode()
+    assert "BambuStudio-" in root and "<components>" in root
+    ms = z.read("Metadata/model_settings.config").decode()
+    assert 'key="name" value="star"' in ms and 'key="extruder" value="2"' in ms
+    cfg = json.loads(z.read("Metadata/project_settings.config"))
+    assert cfg["printer_settings_id"] == "Bambu Lab P1S 0.4 nozzle"
+    assert cfg["filament_colour"] == ["#222222", "#F2B705"]
+    assert not any(k.endswith("_gcode") for k in cfg)  # G-code makes Bambu warn
+
+
+def test_stl_and_step(tmp_path):
+    scene = evaluate(EX / "coaster.py").scene
+    assert export(scene, tmp_path / "c.stl", P).stat().st_size > 1000
+    assert b"ISO-10303-21" in export(scene, tmp_path / "c.step", P).read_bytes()[:100]

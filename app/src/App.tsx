@@ -1,0 +1,489 @@
+import Editor, { loader, type OnMount } from "@monaco-editor/react";
+import * as monaco from "monaco-editor";
+import EditorWorker from "monaco-editor/esm/vs/editor/editor.worker?worker";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  engine,
+  type BuildResult,
+  type Finding,
+  type MeshBody,
+  type ModelRef,
+  type ParamSpec,
+} from "./engine";
+import { Viewer, type ColorMode, type Pick } from "./Viewer";
+
+// Bundle Monaco locally (no CDN): the app must work offline.
+self.MonacoEnvironment = { getWorker: () => new EditorWorker() };
+loader.config({ monaco });
+
+type Profiles = {
+  printers: Record<string, { name: string; build_volume: [number, number, number] }>;
+  materials: Record<string, { name: string; max_overhang_deg: number }>;
+};
+
+type SelInfo = {
+  body: string;
+  kind: "face" | "edge";
+  index: number;
+  selector: string;
+  type: string;
+  area?: number;
+  length?: number;
+  flat?: boolean;
+};
+
+export default function App() {
+  const [connected, setConnected] = useState(false);
+  const [models, setModels] = useState<string[]>([]);
+  const [profiles, setProfiles] = useState<Profiles | null>(null);
+  const [path, setPath] = useState<string>("");
+  const [code, setCode] = useState("");
+  const [saved, setSaved] = useState("");
+  const [params, setParams] = useState<Record<string, unknown>>({});
+  const [printer, setPrinter] = useState("bambu_p1s");
+  const [material, setMaterial] = useState("pla");
+  const [result, setResult] = useState<BuildResult | null>(null);
+  const [meshes, setMeshes] = useState<MeshBody[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [pick, setPick] = useState<Pick>(null);
+  const [sel, setSel] = useState<SelInfo | null>(null);
+  const [pickMode, setPickMode] = useState<"face" | "edge">("face");
+  const [colorMode, setColorMode] = useState<ColorMode>("body");
+  const [focusFinding, setFocusFinding] = useState<Finding | null>(null);
+  const [toast, setToast] = useState<string>("");
+  const [aiNote, setAiNote] = useState<string>("");
+  const [workspace, setWorkspace] = useState("");
+  const pendingParams = useRef<Record<string, unknown> | null>(null);
+  const editorRef = useRef<Parameters<OnMount>[0] | null>(null);
+  const buildSeq = useRef(0);
+  const dirty = code !== saved;
+
+  const ref = useCallback(
+    (withCode: boolean): ModelRef => ({
+      path,
+      params,
+      printer,
+      material,
+      ...(withCode && dirty ? { code } : {}),
+    }),
+    [path, params, printer, material, code, dirty],
+  );
+
+  // --- connection, model list, profiles ---------------------------------------------
+  useEffect(() => engine.onStatus(setConnected), []);
+  useEffect(() => {
+    if (!connected) return;
+    engine.call<string[]>("list_models").then((m) => {
+      setModels(m);
+      setPath((p) => p || m[0] || "");
+    });
+    engine.call<Profiles>("profiles").then(setProfiles);
+    engine.call<{ workspace: string }>("info").then((i) => setWorkspace(i.workspace));
+  }, [connected]);
+
+  const flash = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(""), 3500);
+  };
+
+  // --- load a model's code ---------------------------------------------------------------
+  const load = useCallback(async (p: string) => {
+    const r = await engine.call<{ code: string }>("read_model", { path: p });
+    setCode(r.code);
+    setSaved(r.code);
+  }, []);
+  useEffect(() => {
+    if (!path) return;
+    setParams(pendingParams.current ?? {});
+    pendingParams.current = null;
+    setPick(null);
+    load(path);
+  }, [path, load]);
+
+  // --- build (debounced; uses unsaved code so the preview is live while typing) -------
+  useEffect(() => {
+    if (!path || !code) return;
+    const seq = ++buildSeq.current;
+    const t = setTimeout(async () => {
+      setBusy(true);
+      try {
+        const r = await engine.call<BuildResult>("build", { model: ref(true) });
+        if (seq !== buildSeq.current) return;
+        setResult(r);
+        if (r.ok) {
+          const m = await engine.call<{ bodies: MeshBody[] }>("meshes", { model: ref(true) });
+          if (seq === buildSeq.current) setMeshes(m.bodies);
+        }
+      } catch (e) {
+        if (seq === buildSeq.current) flash(String(e));
+      } finally {
+        if (seq === buildSeq.current) setBusy(false);
+      }
+    }, 450);
+    return () => clearTimeout(t);
+  }, [path, code, params, printer, material, ref]);
+
+  // --- live updates from disk and from the AI -----------------------------------------
+  useEffect(
+    () =>
+      engine.on(async (ev) => {
+        if (ev.event === "file_changed") {
+          engine.call<string[]>("list_models").then(setModels);
+          if (pathMatches(ev.path, path)) {
+            const r = await engine.call<{ code: string }>("read_model", { path: ev.path });
+            setSaved(r.code);
+            setCode((cur) => (cur === saved ? r.code : cur)); // don't clobber unsaved edits
+            if (ev.by === "mcp") setAiNote("Claude updated this model");
+          }
+        } else if (ev.event === "focus" && ev.by === "mcp") {
+          const abs = ev.model.path;
+          const rel = workspace && abs.startsWith(workspace + "/") ? abs.slice(workspace.length + 1) : abs;
+          const p = ev.model.params && Object.keys(ev.model.params).length ? ev.model.params : null;
+          if (!pathMatches(abs, path)) {
+            pendingParams.current = p; // applied once the new model has loaded
+            setModels((ms) => (ms.includes(rel) ? ms : [...ms, rel].sort()));
+            setPath(rel);
+          } else if (p) setParams(p);
+          setAiNote("Claude is working on this model");
+        }
+      }),
+    [path, saved, workspace],
+  );
+  useEffect(() => {
+    if (!aiNote) return;
+    const t = setTimeout(() => setAiNote(""), 4000);
+    return () => clearTimeout(t);
+  }, [aiNote]);
+
+  // --- error markers in the editor ------------------------------------------------------
+  useEffect(() => {
+    const ed = editorRef.current;
+    const model = ed?.getModel();
+    if (!model) return;
+    const marks: monaco.editor.IMarkerData[] = [];
+    if (result && !result.ok && result.error.line) {
+      marks.push({
+        severity: monaco.MarkerSeverity.Error,
+        message: result.error.message + (result.error.hint ? `\n${result.error.hint}` : ""),
+        startLineNumber: result.error.line,
+        endLineNumber: result.error.line,
+        startColumn: 1,
+        endColumn: model.getLineMaxColumn(result.error.line),
+      });
+    }
+    monaco.editor.setModelMarkers(model, "printwright", marks);
+  }, [result]);
+
+  // --- picking -> selector -----------------------------------------------------------------
+  useEffect(() => {
+    if (!pick) {
+      setSel(null);
+      return;
+    }
+    engine
+      .call<SelInfo>("selector", { model: ref(true), ...pick })
+      .then(setSel)
+      .catch((e) => flash(String(e)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pick]);
+
+  const save = useCallback(async () => {
+    if (!path) return;
+    await engine.call("write_model", { path, code });
+    setSaved(code);
+    flash("Saved");
+  }, [path, code]);
+
+  // Feature lines (fillet, hole...) go just above model()'s `return`; a bare selector goes
+  // at the cursor.
+  const insert = (text: string, beforeReturn = false) => {
+    const ed = editorRef.current;
+    if (!ed) return;
+    const model = ed.getModel()!;
+    let line = ed.getPosition()?.lineNumber ?? model.getLineCount();
+    if (beforeReturn) {
+      for (let i = model.getLineCount(); i >= 1; i--) {
+        if (/^\s+return\b/.test(model.getLineContent(i))) {
+          line = i;
+          break;
+        }
+      }
+    }
+    const indent = model.getLineContent(line).match(/^\s*/)?.[0] || "    ";
+    ed.executeEdits("printwright", [
+      { range: new monaco.Range(line, 1, line, 1), text: `${indent}${text}\n` },
+    ]);
+    ed.focus();
+  };
+
+  const doExport = async (fmt: "3mf" | "stl" | "step") => {
+    const out = path.replace(/\.(py|scad)$/, `.${fmt}`);
+    const r = await engine.call<{ ok: boolean; summary: string }>("export", {
+      model: ref(true),
+      out: out.split("/").pop(),
+      format: fmt,
+    });
+    flash(r.summary.split("\n")[0]);
+  };
+
+  const highlight = useMemo(() => {
+    const h: Record<string, number[]> = {};
+    if (!result?.ok) return h;
+    const list = focusFinding ? [focusFinding] : result.checks.findings;
+    for (const f of list) {
+      if (f.severity === "info" && !focusFinding) continue;
+      (h[f.body] ??= []).push(...f.faces);
+    }
+    return h;
+  }, [result, focusFinding]);
+
+  const bv = profiles?.printers[printer]?.build_volume ?? [256, 256, 256];
+  const maxOverhang = profiles?.materials[material]?.max_overhang_deg ?? 45;
+  const paramSpecs: ParamSpec[] = result?.ok ? result.params : [];
+  const values = result?.ok ? result.values : {};
+
+  return (
+    <div className="app">
+      <header>
+        <div className="brand">Printwright</div>
+        <select value={path} onChange={(e) => setPath(e.target.value)}>
+          {models.map((m) => (
+            <option key={m}>{m}</option>
+          ))}
+        </select>
+        <select value={printer} onChange={(e) => setPrinter(e.target.value)} title="Printer">
+          {profiles &&
+            Object.entries(profiles.printers).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v.name}
+              </option>
+            ))}
+        </select>
+        <select value={material} onChange={(e) => setMaterial(e.target.value)} title="Material">
+          {profiles &&
+            Object.entries(profiles.materials).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v.name}
+              </option>
+            ))}
+        </select>
+        <div className="spacer" />
+        {aiNote && <span className="ai-note">● {aiNote}</span>}
+        <button onClick={() => doExport("3mf")} className="primary">
+          Export 3MF
+        </button>
+        <button onClick={() => doExport("stl")}>STL</button>
+        <button onClick={() => doExport("step")}>STEP</button>
+        <span className={`dot ${connected ? "up" : "down"}`} title={connected ? "Engine connected" : "Engine offline"} />
+      </header>
+
+      <main>
+        <section className="code">
+          <div className="pane-title">
+            {path || "no model"} {dirty && <span className="dirty">● unsaved</span>}
+            <button onClick={save} disabled={!dirty}>
+              Save ⌘S
+            </button>
+          </div>
+          <Editor
+            language="python"
+            theme="vs-dark"
+            value={code}
+            onChange={(v) => setCode(v ?? "")}
+            onMount={(ed) => {
+              editorRef.current = ed;
+              ed.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () =>
+                document.getElementById("save-proxy")?.click(),
+              );
+            }}
+            options={{ fontSize: 13, minimap: { enabled: false }, scrollBeyondLastLine: false, tabSize: 4 }}
+          />
+          <button id="save-proxy" hidden onClick={save} />
+        </section>
+
+        <section className="view">
+          <div className="view-tools">
+            <div className="seg">
+              <button className={pickMode === "face" ? "on" : ""} onClick={() => setPickMode("face")}>
+                Pick faces
+              </button>
+              <button className={pickMode === "edge" ? "on" : ""} onClick={() => setPickMode("edge")}>
+                Pick edges
+              </button>
+            </div>
+            <div className="seg">
+              <button className={colorMode === "body" ? "on" : ""} onClick={() => setColorMode("body")}>
+                Colours
+              </button>
+              <button className={colorMode === "overhang" ? "on" : ""} onClick={() => setColorMode("overhang")}>
+                Overhangs
+              </button>
+            </div>
+            {busy && <span className="busy">building…</span>}
+          </div>
+          <Viewer
+            bodies={meshes}
+            buildVolume={bv}
+            highlight={highlight}
+            selection={pick}
+            pickMode={pickMode}
+            colorMode={colorMode}
+            maxOverhang={maxOverhang}
+            onPick={setPick}
+            frameKey={path}
+          />
+          {result && !result.ok && (
+            <div className="error-banner">
+              <b>{result.error.kind} error{result.error.line ? ` on line ${result.error.line}` : ""}:</b>{" "}
+              {result.error.message}
+              {result.error.hint && <div className="hint">{result.error.hint}</div>}
+            </div>
+          )}
+        </section>
+
+        <aside>
+          {sel && (
+            <div className="card selection">
+              <h3>
+                Selected {sel.kind} <small>{sel.type}{sel.area ? ` · ${sel.area} mm²` : ""}{sel.length ? ` · ${sel.length} mm` : ""}</small>
+              </h3>
+              <code>{sel.selector}</code>
+              <div className="row">
+                <button onClick={() => navigator.clipboard.writeText(sel.selector)}>Copy</button>
+                <button onClick={() => insert(sel.selector)}>Insert</button>
+                {sel.kind === "edge" && (
+                  <>
+                    <button className="primary" onClick={() => insert(`part = fillet(${sel.selector}, 2)`, true)}>
+                      Fillet
+                    </button>
+                    <button onClick={() => insert(`part = chamfer(${sel.selector}, 1)`, true)}>Chamfer</button>
+                  </>
+                )}
+                {sel.kind === "face" && sel.flat && (
+                  <button
+                    className="primary"
+                    onClick={() => insert(`part -= on(${sel.selector}) * hole(screw="M3", depth=6)`, true)}
+                  >
+                    Hole here
+                  </button>
+                )}
+              </div>
+              <p className="muted">Features go just above <i>return</i> and assume your shape is named <i>part</i>.</p>
+            </div>
+          )}
+
+          {paramSpecs.length > 0 && (
+            <div className="card">
+              <h3>Parameters</h3>
+              {paramSpecs.map((p) => (
+                <ParamInput
+                  key={p.name}
+                  spec={p}
+                  value={params[p.name] ?? values[p.name] ?? p.default}
+                  onChange={(v) => setParams((s) => ({ ...s, [p.name]: v }))}
+                />
+              ))}
+              {Object.keys(params).length > 0 && (
+                <button className="link" onClick={() => setParams({})}>
+                  Reset to defaults
+                </button>
+              )}
+            </div>
+          )}
+
+          {result?.ok && (
+            <div className="card">
+              <h3>
+                Print checks <span className={`verdict ${result.checks.verdict}`}>{result.checks.verdict}</span>
+              </h3>
+              {result.checks.findings.length === 0 && <p className="muted">Nothing found.</p>}
+              {result.checks.findings.map((f, i) => (
+                <div
+                  key={i}
+                  className={`finding ${f.severity} ${focusFinding === f ? "focus" : ""}`}
+                  onMouseEnter={() => setFocusFinding(f)}
+                  onMouseLeave={() => setFocusFinding(null)}
+                >
+                  <div>
+                    <b>{f.body}</b> {f.message}
+                  </div>
+                  {f.hint && <div className="hint">{f.hint}</div>}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {result?.ok && (
+            <div className="card">
+              <h3>Bodies</h3>
+              {result.bodies.map((b) => (
+                <div key={b.name} className="body-row">
+                  <span className="swatch" style={{ background: b.color }} />
+                  <span>{b.name}</span>
+                  <span className="muted">
+                    F{b.filament} · {b.size_mm.map((x) => x.toFixed(1)).join("×")} mm
+                  </span>
+                </div>
+              ))}
+              <p className="muted">Built in {result.build_seconds.toFixed(2)} s</p>
+            </div>
+          )}
+        </aside>
+      </main>
+      {toast && <div className="toast">{toast}</div>}
+    </div>
+  );
+}
+
+function pathMatches(a: string, b: string) {
+  return !!a && !!b && (a === b || a.endsWith("/" + b) || b.endsWith("/" + a));
+}
+
+function ParamInput({ spec, value, onChange }: { spec: ParamSpec; value: unknown; onChange: (v: unknown) => void }) {
+  if (spec.kind === "bool")
+    return (
+      <label className="param">
+        <span>{spec.label}</span>
+        <input type="checkbox" checked={!!value} onChange={(e) => onChange(e.target.checked)} />
+      </label>
+    );
+  if (spec.kind === "choice")
+    return (
+      <label className="param">
+        <span>{spec.label}</span>
+        <select value={String(value)} onChange={(e) => onChange(spec.options!.find((o) => String(o) === e.target.value))}>
+          {spec.options!.map((o) => (
+            <option key={String(o)}>{String(o)}</option>
+          ))}
+        </select>
+      </label>
+    );
+  if (spec.kind === "number") {
+    const step = spec.step ?? (spec.max != null && spec.min != null && spec.max - spec.min <= 10 ? 0.1 : 1);
+    return (
+      <label className="param" title={spec.help ?? ""}>
+        <span>
+          {spec.label} <b>{String(value)}</b> {spec.unit}
+        </span>
+        {spec.min != null && spec.max != null ? (
+          <input
+            type="range"
+            min={spec.min}
+            max={spec.max}
+            step={step}
+            value={Number(value)}
+            onChange={(e) => onChange(Number(e.target.value))}
+          />
+        ) : (
+          <input type="number" value={Number(value)} onChange={(e) => onChange(Number(e.target.value))} />
+        )}
+      </label>
+    );
+  }
+  return (
+    <label className="param">
+      <span>{spec.label}</span>
+      <input value={String(value)} onChange={(e) => onChange(e.target.value)} />
+    </label>
+  );
+}

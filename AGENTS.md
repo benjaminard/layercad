@@ -1,0 +1,103 @@
+# AGENTS.md — working on Printwright
+
+Read this first if you are an AI coding agent (Claude Code, Codex, Cursor, …) or a human
+who wants to make a change quickly and correctly. `CLAUDE.md` points here.
+
+## The 60-second map
+
+```
+engine/                     Python package `printwright` (uv project, Python 3.12)
+  src/printwright/
+    api/        Params, Scene, Body           — what every model returns
+    backends/   run model files -> Scene      — build123d today; OpenSCAD next
+    scene/      tessellation + PNG renderer   — B-rep -> triangles, pictures for the AI
+    checks/     print checks -> Findings      — overhang, walls, cavity, gaps, ...
+    export/     3MF (Bambu/Orca), STL, STEP
+    lib/        the print layer for model authors: holes, fits, threads, joints, placement, selectors
+    profiles/   printer + material data (TOML) and the active-profile context
+    engine.py   every operation (build, render, check, topology, selector, export) behind one cache
+    server/     WebSocket JSON-RPC server + sandboxed worker process
+    mcp/        MCP server for Claude (wraps the same API)
+    cli.py      `printwright serve | mcp | build | export`
+    docs/llms.txt  the modeling guide the AI reads (served by the get_api_docs tool)
+  tests/        pytest
+app/                        React + TypeScript + Vite UI (Monaco editor, three.js viewer)
+examples/                   example models; also used by the tests
+docs/                       guides, API reference, decisions (ADRs), recipes
+```
+
+Every source folder has a `README.md` explaining its files and how to extend it. Read the
+one for the folder you're changing.
+
+## Commands
+
+```bash
+cd engine && uv sync                       # install
+cd engine && uv run pytest -q              # all engine tests (must pass)
+cd engine && uv run printwright build ../examples/bracket.py     # build + checks summary
+cd engine && uv run printwright serve ../examples                # app at :8765
+cd app && npm install && npx tsc -b && npx vite build            # typecheck + build UI
+```
+
+## How a request flows
+
+model file (.py) -> `backends.evaluate()` -> `EvalResult(scene, params...)` ->
+`Engine` caches it -> `checks.run_checks(scene, profile)` / `scene.render` /
+`export.export` -> returned to the app over WebSocket or to Claude over MCP.
+Model code always runs in the **worker process** (`server/pool.py`), never in the server.
+
+## Invariants — don't break these
+
+1. **The Scene is the contract.** Every backend returns a `Scene` of `Body`s; every check,
+   exporter, renderer and tool consumes only `Scene`. New backends and features plug in there.
+2. **One API, two clients.** Anything the app can do goes through `server/app.py`'s
+   `Hub.handle`, and the MCP tools call the same methods. Add a capability once, in
+   `engine.py` + `Hub.handle`, then expose it in `mcp/server.py` and the app.
+3. **Profiles, not constants.** Print-related numbers (overhang limits, walls, fits,
+   build volume) come from `profiles.profile()`. Never hard-code 0.4 mm or 45°.
+4. **Selectors, not IDs.** Code we generate refers to faces/edges by selector expressions
+   (`lib/selectors.py`), verified by evaluation. Never emit `faces()[17]` unless no
+   selector exists.
+5. **Errors are for the AI.** Raise `ModelError` / `ValueError` with what went wrong,
+   where (line), and what to try. Check findings carry a `hint`.
+6. **Model files stay plain Python** and work without the app (`printwright build`).
+7. **Never bundle slicer data.** Bambu/Orca presets are read from the user's install
+   (`export/bambu_presets.py`).
+8. **Units are millimetres, Z is up, the bed is XY.**
+
+## Recipes (step-by-step, with the exact files to touch)
+
+| Task | Recipe |
+|---|---|
+| New print check | [docs/recipes/add-a-print-check.md](docs/recipes/add-a-print-check.md) |
+| New library feature (hole type, joint, thread…) | [docs/recipes/add-a-library-feature.md](docs/recipes/add-a-library-feature.md) |
+| New model language / backend (OpenSCAD, CadQuery, STL import) | [docs/recipes/add-a-backend.md](docs/recipes/add-a-backend.md) |
+| New export format or slicer dialect | [docs/recipes/add-an-exporter.md](docs/recipes/add-an-exporter.md) |
+| New MCP tool / engine operation | [docs/recipes/add-an-mcp-tool.md](docs/recipes/add-an-mcp-tool.md) |
+| New printer or material | [docs/recipes/add-a-printer-or-material.md](docs/recipes/add-a-printer-or-material.md) |
+| New app panel or viewer feature | [docs/recipes/add-an-app-feature.md](docs/recipes/add-an-app-feature.md) |
+
+## Definition of done for any change
+
+- `uv run pytest -q` passes; new behaviour has a test (a known-good and a known-bad case
+  for checks).
+- If the change is visible to model authors: update `engine/src/printwright/docs/llms.txt`
+  (the AI's guide) and `docs/modeling-guide.md`.
+- If it adds an engine operation: document it in `docs/engine-api.md` and, if exposed to
+  Claude, `docs/mcp.md`.
+- Update the folder's `README.md` and [ROADMAP.md](ROADMAP.md) (move items to Done, add
+  known issues you found).
+- UI changes: `npx tsc -b` passes and you looked at it running.
+
+## Gotchas we already hit (save yourself the time)
+
+- **Polygon winding:** `extrude(Polygon(...clockwise...), h)` goes *down*. Always pass
+  `dir=(0, 0, 1)`. The `cavity` check exists because of this.
+- **build123d primitives are centred** by default; use `align=(Align.CENTER, Align.CENTER, Align.MIN)` to sit on the bed.
+- **Starlette is 1.x**: use `lifespan`, not `on_startup`.
+- **MCP SDK is 2.x**: `from mcp.server.mcpserver import MCPServer, Image` (FastMCP was renamed).
+- **multiprocessing uses spawn**: scripts that start the server need an `if __name__ == "__main__":` guard.
+- **Bambu Studio** opens our 3MF as "geometry only" unless `Metadata/project_settings.config`
+  exists; copying whole presets into it switches the printer and triggers a G-code warning.
+  See [docs/3mf-and-slicers.md](docs/3mf-and-slicers.md).
+- **Bambu Studio CLI** `--slice` segfaults on our 3MF (unsolved; GUI is fine).

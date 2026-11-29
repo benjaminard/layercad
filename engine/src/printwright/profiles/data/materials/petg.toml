@@ -1,0 +1,15 @@
+id = "petg"
+name = "PETG"
+max_overhang_deg = 40
+max_bridge_mm = 15
+hole_shrink_mm = 0.20
+
+slicer_filament = "Bambu PETG HF"   # filament preset name in Bambu Studio / OrcaSlicer
+slicer_type = "PETG"
+
+[fits]
+press = 0.08
+snug = 0.15
+sliding = 0.25
+loose = 0.35
+print_in_place = 0.40

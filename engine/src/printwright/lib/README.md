@@ -1,0 +1,23 @@
+# lib/ — the print layer for model authors
+
+Everything here is exported from `printwright/__init__.py` and documented for the AI in
+`docs/llms.txt`. Cut tools have their top at z=0 and point down -Z so
+`part -= on(face) * tool` cuts into a face.
+
+| File | Provides |
+|---|---|
+| `place.py` | `on(face, at=(right, up), spin=)` → Location with +Z out of the face; `face(part, facing, pick)`; `top()`, `bottom()` |
+| `holes.py` | `hole(d=… or screw="M3", fit=, depth=/through=, head="socket"/"countersunk")`, `insert_hole()`, `nut_trap()`, `SCREWS` table (ISO 273/4762/10642/4032 + common inserts) |
+| `threads.py` | `threaded_rod(size or d+pitch, length)`, `tap(part, at, size, depth)`, `ISO_COARSE` (bd_warehouse IsoThread with FDM compensation) |
+| `joints.py` | `pin_hinge(...)` (print-in-place), `snap_hook(...)`, `peg(...)` |
+| `selectors.py` | `face_selector`, `edge_selector`, `describe_faces/edges` — verified selector code for picked geometry |
+
+## Conventions
+
+- All sizes in mm; clearances come from `profiles.profile()` (`fit("sliding")` etc.), and
+  printed-hole shrink from `profile().material.hole_shrink_mm`.
+- Validate inputs and raise `ValueError` with the allowed values.
+- Docstrings start with usage lines; the AI reads them through `llms.txt` updates you make.
+- New features need a test in `engine/tests/test_lib.py` proving parts fit together.
+
+Recipe: [docs/recipes/add-a-library-feature.md](../../../../docs/recipes/add-a-library-feature.md).

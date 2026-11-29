@@ -1,0 +1,426 @@
+"""Print checks. Each check reads the active profile and returns structured Findings
+that the viewer highlights and the AI reads.
+
+A finding names the body, the B-rep faces involved (so the viewer can paint them and the
+AI can select them), the measured value, the limit it broke, and what to do about it.
+
+Bodies in the same group print as one object, so they support each other: an inlay
+resting in a pocket is not an overhang, and only the object as a whole needs bed contact.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import asdict, dataclass, field
+from typing import Any, Callable
+
+import manifold3d as m3
+import numpy as np
+import trimesh
+
+from ..api import Body, Scene
+from ..profiles import Profile
+from ..scene import print_mesh_with_ids
+
+SEVERITIES = ("error", "warning", "info")  # won't print / may print badly / worth knowing
+
+
+@dataclass
+class Finding:
+    check: str
+    severity: str
+    body: str
+    message: str
+    value: float | None = None
+    limit: float | None = None
+    faces: list[int] = field(default_factory=list)
+    hint: str | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass
+class Report:
+    findings: list[Finding]
+    profile: dict[str, Any]
+
+    @property
+    def verdict(self) -> str:
+        sev = {f.severity for f in self.findings}
+        return "errors" if "error" in sev else "warnings" if "warning" in sev else "ok"
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"verdict": self.verdict, "profile": self.profile,
+                "findings": [f.to_dict() for f in self.findings]}
+
+    def summary(self) -> str:
+        if not self.findings:
+            return "Print checks: ok, nothing found."
+        lines = [f"Print checks: {self.verdict}"]
+        for f in self.findings:
+            faces = f" faces {f.faces}" if f.faces else ""
+            lines.append(f"- [{f.severity}] {f.body}{faces}: {f.message}"
+                         + (f" -> {f.hint}" if f.hint else ""))
+        return "\n".join(lines)
+
+
+@dataclass
+class Ctx:
+    body: Body
+    mesh: trimesh.Trimesh
+    face_ids: np.ndarray
+    profile: Profile
+    bed_z: float
+    neighbours: trimesh.Trimesh | None  # other printed bodies in the same object
+
+
+CHECKS: dict[str, Callable[[Ctx], list[Finding]]] = {}
+
+
+def check(name: str):
+    def deco(fn):
+        CHECKS[name] = fn
+        return fn
+    return deco
+
+
+def _faces(ctx: Ctx, tri_mask: np.ndarray) -> list[int]:
+    return sorted({int(i) for i in ctx.face_ids[tri_mask]})
+
+
+def _manifold(tm: trimesh.Trimesh) -> m3.Manifold:
+    return m3.Manifold(m3.Mesh(vert_properties=np.asarray(tm.vertices, np.float32),
+                               tri_verts=np.asarray(tm.faces, np.uint32)))
+
+
+@check("watertight")
+def _watertight(ctx: Ctx) -> list[Finding]:
+    tm = ctx.mesh
+    ok = tm.is_watertight and tm.is_winding_consistent
+    if ok:
+        try:
+            _manifold(tm)
+        except Exception:
+            ok = False
+    if ok:
+        return []
+    return [Finding("watertight", "error", ctx.body.name,
+                    "the mesh has holes or bad edges, so slicers may fail or guess",
+                    hint="usually a kernel problem: simplify the last boolean or fillet")]
+
+
+@check("cavity")
+def _cavity(ctx: Ctx) -> list[Finding]:
+    """A sealed hollow inside a solid. Almost always a mistake: a cut that went the
+    wrong way, or a tool that didn't reach the surface."""
+    out = []
+    for comp in ctx.mesh.split(only_watertight=False):
+        if comp.is_watertight and comp.volume < -1e-6:
+            c = comp.centroid
+            out.append(Finding(
+                "cavity", "warning", ctx.body.name,
+                f"sealed internal cavity of {-comp.volume:.1f} mm^3 around "
+                f"({c[0]:.1f}, {c[1]:.1f}, {c[2]:.1f})",
+                value=float(-comp.volume),
+                hint="a cut didn't reach the surface. Check the cut tool's position and "
+                     "direction; a polygon listed clockwise extrudes downward "
+                     "(use extrude(..., dir=(0, 0, 1)))"))
+    return out
+
+
+@check("build_volume")
+def _build_volume(ctx: Ctx) -> list[Finding]:
+    size = ctx.mesh.extents
+    vol = np.array(ctx.profile.printer.build_volume, dtype=float)
+    fits_xy = all(a <= b for a, b in zip(sorted(size[:2]), sorted(vol[:2])))
+    if fits_xy and size[2] <= vol[2]:
+        return []
+    return [Finding(
+        "build_volume", "error", ctx.body.name,
+        f"{size[0]:.0f} x {size[1]:.0f} x {size[2]:.0f} mm doesn't fit the "
+        f"{ctx.profile.printer.name} ({vol[0]:.0f} x {vol[1]:.0f} x {vol[2]:.0f} mm)",
+        value=float(max(size)), limit=float(max(vol)),
+        hint="scale it down, reorient it, or split it into pieces")]
+
+
+def _supported_by_neighbours(ctx: Ctx, centers: np.ndarray) -> np.ndarray:
+    """True where another body of the same object sits directly underneath."""
+    if ctx.neighbours is None or len(centers) == 0:
+        return np.zeros(len(centers), bool)
+    down = np.tile([0.0, 0.0, -1.0], (len(centers), 1))
+    locs, idx, _ = ctx.neighbours.ray.intersects_location(centers + [0, 0, 0.02], down,
+                                                          multiple_hits=False)
+    ok = np.zeros(len(centers), bool)
+    if len(idx):
+        dist = centers[idx, 2] - locs[:, 2]
+        ok[idx[dist < 0.15]] = True
+    return ok
+
+
+@check("overhang")
+def _overhang(ctx: Ctx) -> list[Finding]:
+    tm, prof = ctx.mesh, ctx.profile
+    n = tm.face_normals
+    tri_z = tm.triangles[:, :, 2]
+    on_bed = np.all(np.abs(tri_z - ctx.bed_z) < 0.05, axis=1)
+    # Overhang angle from vertical: 0 = vertical wall, 90 = flat ceiling.
+    ang = np.degrees(np.arcsin(np.clip(-n[:, 2], -1, 1)))
+    bad = (ang > prof.material.max_overhang_deg + 0.5) & ~on_bed
+    if bad.any():
+        idx = np.where(bad)[0]
+        bad[idx[_supported_by_neighbours(ctx, tm.triangles_center[idx])]] = False
+    if not bad.any():
+        return []
+    out = []
+    areas = tm.area_faces
+    for fid in _faces(ctx, bad):
+        sel = bad & (ctx.face_ids == fid)
+        area = float(areas[sel].sum())
+        if area < 0.5:
+            continue
+        worst = float(ang[sel].max())
+        if worst > 89:  # flat ceiling: a bridge if held at both ends
+            span = _short_span(tm, sel)
+            if span <= prof.material.max_bridge_mm:
+                out.append(Finding(
+                    "overhang", "info", ctx.body.name,
+                    f"flat ceiling {span:.1f} mm across; bridges fine if held up at both ends",
+                    value=span, limit=prof.material.max_bridge_mm, faces=[fid]))
+                continue
+            reach = span
+        else:
+            reach = _reach(tm, sel)
+        if reach <= 3:
+            out.append(Finding(
+                "overhang", "info", ctx.body.name,
+                f"small overhang ({worst:.0f} deg, reaching {reach:.1f} mm) usually prints "
+                "without support", value=worst, limit=prof.material.max_overhang_deg,
+                faces=[fid],
+                hint="a 45 deg chamfer instead of a fillet on bottom edges avoids it; "
+                     "for horizontal holes use a teardrop"))
+        else:
+            out.append(Finding(
+                "overhang", "warning", ctx.body.name,
+                f"{area:.0f} mm^2 overhangs up to {worst:.0f} deg (limit "
+                f"{prof.material.max_overhang_deg:.0f} deg), reaching {reach:.1f} mm; "
+                "needs support", value=worst, limit=prof.material.max_overhang_deg,
+                faces=[fid],
+                hint="add a 45 deg chamfer underneath, reorient the part, or enable supports"))
+    return out
+
+
+def _reach(tm: trimesh.Trimesh, sel: np.ndarray) -> float:
+    """How far an overhanging region sticks out: its projected area over half its
+    outline length (a strip's width; half the side of a square ceiling)."""
+    a_xy = float((tm.area_faces[sel] * np.abs(tm.face_normals[sel][:, 2])).sum())
+    e = np.sort(tm.faces[sel][:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2), axis=1)
+    uniq, counts = np.unique(e, axis=0, return_counts=True)
+    boundary = uniq[counts == 1]
+    length = float(np.linalg.norm(tm.vertices[boundary[:, 0]] - tm.vertices[boundary[:, 1]],
+                                  axis=1).sum())
+    return 2 * a_xy / length if length > 0 else 0.0
+
+
+def _short_span(tm: trimesh.Trimesh, sel: np.ndarray) -> float:
+    """Smallest width of the selected triangles' XY footprint."""
+    pts = tm.triangles[sel].reshape(-1, 3)[:, :2]
+    if len(pts) < 3:
+        return 0.0
+    pts = pts - pts.mean(0)
+    return min(float(np.ptp(pts @ np.array([math.cos(a), math.sin(a)])))
+               for a in np.radians(np.arange(0, 180, 5)))
+
+
+@check("wall_thickness")
+def _wall_thickness(ctx: Ctx) -> list[Finding]:
+    """Cast a ray inward from each surface point; the distance to the far side is the
+    local thickness. Thin *vertical* walls are limited by the nozzle (perimeters); thin
+    *horizontal* layers by the layer height."""
+    tm, prof = ctx.mesh, ctx.profile
+    if len(tm.faces) == 0:
+        return []
+    idx = np.arange(len(tm.faces))
+    if len(idx) > 20000:
+        p = tm.area_faces / tm.area_faces.sum()
+        idx = np.random.default_rng(0).choice(idx, 20000, replace=False, p=p)
+    origins = tm.triangles_center[idx]
+    dirs = -tm.face_normals[idx]
+    locs, ray_i, tri_i = tm.ray.intersects_location(origins + dirs * 1e-3, dirs,
+                                                    multiple_hits=False)
+    thick = np.full(len(idx), np.inf)
+    # Only count a hit on a roughly parallel opposite wall. Near sharp crests (thread tips,
+    # letter corners) a ray exits through the neighbouring flank after a tiny distance,
+    # which is a wedge, not a thin wall.
+    opposite = (tm.face_normals[idx[ray_i]] * tm.face_normals[tri_i]).sum(1) < -0.85
+    thick[ray_i[opposite]] = np.linalg.norm(locs[opposite] - origins[ray_i[opposite]], axis=1)
+    vertical_ray = np.abs(dirs[:, 2]) > 0.7  # measuring a horizontal layer's thickness
+
+    lh = prof.layer_height
+    out = []
+    for horiz in (False, True):
+        sel = vertical_ray if horiz else ~vertical_ray
+        if horiz:
+            classes = ((lh, "error", "thinner than one layer, so it won't print",
+                        f"make it at least {lh:.2f} mm (one layer)"),
+                       (2 * lh, "info", "only one layer thick, so it will be fragile",
+                        f"{2 * lh:.2f} mm or more gives at least two layers"))
+        else:
+            classes = ((prof.min_feature, "error", "too thin to print at all",
+                        f"make it at least {prof.min_feature:.2f} mm (one line width)"),
+                       (prof.min_wall, "warning",
+                        "thinner than two perimeters, so it will be weak",
+                        f"make walls at least {prof.min_wall:.2f} mm for a "
+                        f"{prof.nozzle} mm nozzle"))
+        for limit, sev, what, hint in classes:
+            thin = sel & (thick < limit - 1e-3)
+            if not thin.any():
+                continue
+            mask = np.zeros(len(tm.faces), bool)
+            mask[idx[thin]] = True
+            if tm.area_faces[mask].sum() < 1.0:  # slivers right at edges
+                continue
+            kind = "layers" if horiz else "walls"
+            frac = float(tm.area_faces[mask].sum() / tm.area)
+            if frac < 0.03:  # small details (thread run-outs, fine lettering): the
+                # slicer just drops them, the part still prints
+                sev = {"error": "warning", "warning": "info"}.get(sev, sev)
+                kind = "small details"
+                what = "too fine to print; the slicer will drop or simplify them"
+            out.append(Finding(
+                "wall_thickness", sev, ctx.body.name,
+                f"{kind} down to {float(thick[thin].min()):.2f} mm are {what}",
+                value=float(thick[thin].min()), limit=limit, faces=_faces(ctx, mask),
+                hint=hint))
+            break
+    return out
+
+
+@check("fused_gaps")
+def _fused_gaps(ctx: Ctx) -> list[Finding]:
+    """Print-in-place parts (several solids in one body) must keep a printable gap, or
+    they fuse into one lump."""
+    if not ctx.body.is_brep:
+        return []
+    solids = ctx.body.shape.solids()
+    if len(solids) < 2 or len(solids) > 40:
+        return []
+    prof = ctx.profile
+    fuse = 0.15  # below this, extrusion squish bridges the gap
+    want = prof.fit("print_in_place")
+    worst = min(solids[i].distance_to(solids[j])
+                for i in range(len(solids)) for j in range(i + 1, len(solids)))
+    worst = round(worst, 3)
+    if worst < fuse:
+        return [Finding("fused_gaps", "error", ctx.body.name,
+                        f"moving parts are only {worst:.2f} mm apart and will fuse together",
+                        value=worst, limit=fuse,
+                        hint=f"use a gap of at least {want:.2f} mm (fit('print_in_place'))")]
+    if worst < want * 0.8:
+        return [Finding("fused_gaps", "warning", ctx.body.name,
+                        f"moving parts are {worst:.2f} mm apart; they may stick",
+                        value=worst, limit=want,
+                        hint=f"{want:.2f} mm (fit('print_in_place')) frees reliably on this "
+                             "printer and material")]
+    return []
+
+
+def _bed_contact(name: str, tm: trimesh.Trimesh, bed_z: float) -> list[Finding]:
+    n = tm.face_normals
+    tri_z = tm.triangles[:, :, 2]
+    flat = (n[:, 2] < -0.999) & np.all(np.abs(tri_z - bed_z) < 0.05, axis=1)
+    contact = float(tm.area_faces[flat].sum())
+    footprint = float(np.prod(tm.extents[:2]))
+    height = float(tm.extents[2])
+    if contact < 1.0:
+        return [Finding("bed_contact", "warning", name,
+                        "nothing flat touches the bed, so the first layer has nothing to "
+                        "stick to", value=contact,
+                        hint="add a flat base or rotate so a flat face is down")]
+    if height > 3 * math.sqrt(contact) and contact < 0.15 * footprint:
+        return [Finding("bed_contact", "info", name,
+                        f"tall part on a small base ({contact:.0f} mm^2); it may tip or let go",
+                        value=contact, hint="add a brim in the slicer or widen the base")]
+    return []
+
+
+def _overlaps(scene: Scene, meshes: dict[str, trimesh.Trimesh]) -> list[Finding]:
+    out = []
+    mf = {}
+    for b in scene.bodies:
+        if b.role != "part":
+            continue
+        try:
+            mf[b.name] = _manifold(meshes[b.name])
+        except Exception:
+            continue
+    names = list(mf)
+    for i in range(len(names)):
+        for j in range(i + 1, len(names)):
+            v = (mf[names[i]] ^ mf[names[j]]).volume()
+            if v > 0.01:
+                out.append(Finding(
+                    "overlap", "warning", names[i],
+                    f"overlaps '{names[j]}' by {v:.1f} mm^3; the slicer prints the shared "
+                    "volume in only one colour", value=v,
+                    hint="subtract one body from the other so they meet exactly"))
+    return out
+
+
+def run_checks(scene: Scene, profile: Profile, only: list[str] | None = None) -> Report:
+    findings: list[Finding] = []
+    meshes: dict[str, trimesh.Trimesh] = {}
+    ids: dict[str, np.ndarray] = {}
+    for body in scene.bodies:
+        meshes[body.name], ids[body.name] = print_mesh_with_ids(body, "preview")
+
+    groups: dict[str, list[Body]] = {}
+    for body in scene.bodies:
+        if body.role == "part":
+            groups.setdefault(body.object_name, []).append(body)
+
+    for gname, bodies in groups.items():
+        group_mesh = trimesh.util.concatenate([meshes[b.name] for b in bodies])
+        bed_z = float(group_mesh.bounds[0][2])
+        for body in bodies:
+            others = [meshes[b.name] for b in bodies if b is not body]
+            ctx = Ctx(body=body, mesh=meshes[body.name], face_ids=ids[body.name],
+                      profile=profile, bed_z=bed_z,
+                      neighbours=trimesh.util.concatenate(others) if others else None)
+            for name, fn in CHECKS.items():
+                if not only or name in only:
+                    findings.extend(fn(ctx))
+        if not only or "bed_contact" in only:
+            label = bodies[0].name if len(bodies) == 1 else gname
+            findings.extend(_bed_contact(label, group_mesh, bed_z))
+    if not only or "overlap" in only:
+        findings.extend(_overlaps(scene, meshes))
+    findings = _merge_small_overhangs(findings)
+    order = {s: i for i, s in enumerate(SEVERITIES)}
+    findings.sort(key=lambda f: order[f.severity])
+    return Report(findings=findings, profile=profile.describe())
+
+
+def _merge_small_overhangs(findings: list[Finding]) -> list[Finding]:
+    """One line per body for harmless overhangs, so real problems stand out."""
+    keep, small = [], {}
+    for f in findings:
+        if f.check == "overhang" and f.severity == "info":
+            small.setdefault(f.body, []).append(f)
+        else:
+            keep.append(f)
+    for body, fs in small.items():
+        if len(fs) == 1:
+            keep.append(fs[0])
+            continue
+        faces = sorted({x for f in fs for x in f.faces})
+        keep.append(Finding("overhang", "info", body,
+                            f"{len(fs)} small overhangs and short bridges; these usually print "
+                            "without support", faces=faces,
+                            hint="hover to see them; chamfers and teardrops remove them"))
+    return keep
+
+
+ALL_CHECKS = [*CHECKS, "bed_contact", "overlap"]
+
+__all__ = ["ALL_CHECKS", "CHECKS", "Finding", "Report", "run_checks"]

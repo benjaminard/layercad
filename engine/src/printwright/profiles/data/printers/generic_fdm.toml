@@ -1,0 +1,9 @@
+id = "generic_fdm"
+name = "Generic FDM printer"
+vendor = "Generic"
+build_volume = [220, 220, 250]
+nozzles = [0.4]
+default_nozzle = 0.4
+slicer = "orca"
+slicer_printer = ""
+slicer_suffix = ""
