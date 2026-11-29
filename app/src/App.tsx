@@ -372,7 +372,9 @@ export default function App() {
               ))}
             </div>
           )}
+          <div className="editor-wrap">
           <Editor
+            height="100%"
             language="python"
             theme="vs-dark"
             value={code}
@@ -385,6 +387,7 @@ export default function App() {
             }}
             options={{ fontSize: 13, minimap: { enabled: false }, scrollBeyondLastLine: false, tabSize: 4 }}
           />
+          </div>
           <button id="save-proxy" hidden onClick={save} />
         </section>
 
@@ -428,7 +431,6 @@ export default function App() {
               </button>
             </div>
             {busy && <span className="busy">building…</span>}
-            <span className="muted drop-hint">Drop an STL, 3MF or STEP here to remix it</span>
           </div>
           <Viewer
             bodies={meshes}
@@ -441,6 +443,9 @@ export default function App() {
             onPick={setPick}
             frameKey={path}
           />
+          {!(result && !result.ok) && (
+            <span className="drop-hint">Drop an STL, 3MF or STEP file here to remix it</span>
+          )}
           {result && !result.ok && (
             <div className="error-banner">
               <b>{result.error.kind} error{result.error.line ? ` on line ${result.error.line}` : ""}:</b>{" "}

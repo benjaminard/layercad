@@ -39,8 +39,9 @@ header {
 .dot.down { background: var(--err); }
 .ai-note { color: var(--accent-2); font-size: 12px; }
 
-main { flex: 1; display: grid; grid-template-columns: minmax(320px, 38%) 1fr 300px; min-height: 0; }
-.code { display: flex; flex-direction: column; border-right: 1px solid var(--line); min-width: 0; }
+main { flex: 1; display: grid; grid-template-columns: minmax(320px, 38%) 1fr 300px; grid-template-rows: minmax(0, 1fr); min-height: 0; overflow: hidden; }
+.code { display: flex; flex-direction: column; border-right: 1px solid var(--line); min-width: 0; min-height: 0; overflow: hidden; }
+.editor-wrap { flex: 1; min-height: 0; }
 .pane-title {
   display: flex; align-items: center; gap: 8px; padding: 6px 10px; color: var(--muted);
   border-bottom: 1px solid var(--line);
@@ -106,7 +107,7 @@ aside { border-left: 1px solid var(--line); overflow-y: auto; padding: 10px; bac
 .fix.advice { border-left-color: #4a6f92; }
 .fix code { margin-top: 4px; }
 
-.history { max-height: 40%; overflow-y: auto; border-bottom: 1px solid var(--line); padding: 6px 10px; background: var(--panel); }
+.history { flex: 0 0 auto; max-height: 35%; overflow-y: auto; border-bottom: 1px solid var(--line); padding: 6px 10px; background: var(--panel); }
 .version { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 0; border-bottom: 1px solid #2a2e35; font-size: 12px; }
 .version .row { margin: 0; }
-.drop-hint { margin-left: 8px; font-size: 11px; }
+.drop-hint { position: absolute; left: 12px; bottom: 10px; font-size: 11px; color: var(--muted); pointer-events: none; }
