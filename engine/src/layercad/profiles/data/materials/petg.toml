@@ -6,6 +6,7 @@ hole_shrink_mm = 0.20
 
 slicer_filament = "Bambu PETG HF"   # filament preset name in Bambu Studio / OrcaSlicer
 slicer_type = "PETG"
+max_flex_strain = 0.04   # repeated bending a thin strip survives (roll-up doors)
 
 [fits]
 press = 0.08

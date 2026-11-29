@@ -519,6 +519,44 @@ def _overlaps(scene: Scene, meshes: dict[str, trimesh.Trimesh]) -> list[Finding]
     return out
 
 
+def assembly_collisions(scene: Scene) -> list[Finding]:
+    """Separate pieces (different objects) that overlap where the model puts them, i.e.
+    parts that collide when assembled. Run on the scene as designed, not as printed.
+    (Found by hand on the two-story garage: the ramp pressed into window frames.)"""
+    from ..scene import print_mesh
+
+    groups: dict[str, list] = {}
+    for b in scene.bodies:
+        if b.role == "part":
+            groups.setdefault(b.object_name, []).append(b)
+    if len(groups) < 2:
+        return []
+    mf, box = {}, {}
+    for g, bodies in groups.items():
+        try:
+            meshes = [print_mesh(b, "preview") for b in bodies]
+            mf[g] = _manifold(trimesh.util.concatenate(meshes))
+            box[g] = (np.min([m.bounds[0] for m in meshes], 0), np.max([m.bounds[1] for m in meshes], 0))
+        except Exception:
+            continue
+    out = []
+    names = list(mf)
+    for i in range(len(names)):
+        for j in range(i + 1, len(names)):
+            a, b = names[i], names[j]
+            if (box[a][1] <= box[b][0]).any() or (box[b][1] <= box[a][0]).any():
+                continue
+            v = (mf[a] ^ mf[b]).volume()
+            if v > 0.5:
+                out.append(Finding(
+                    "assembly", "warning", a,
+                    f"collides with '{b}' where the model puts them ({v:.1f} mm^3 overlap): "
+                    "they won't fit together", value=v,
+                    hint="move or trim one piece; for a laid-out design this means two "
+                         "pieces sit on top of each other"))
+    return out
+
+
 def run_checks(scene: Scene, profile: Profile, only: list[str] | None = None) -> Report:
     findings: list[Finding] = []
     meshes: dict[str, trimesh.Trimesh] = {}
@@ -601,6 +639,6 @@ def _merge_small_overhangs(findings: list[Finding]) -> list[Finding]:
     return keep
 
 
-ALL_CHECKS = [*CHECKS, "bed_contact", "overlap"]
+ALL_CHECKS = [*CHECKS, "bed_contact", "overlap", "assembly"]
 
-__all__ = ["ALL_CHECKS", "CHECKS", "Finding", "Report", "run_checks"]
+__all__ = ["ALL_CHECKS", "CHECKS", "Finding", "Report", "assembly_collisions", "run_checks"]

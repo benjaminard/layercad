@@ -8,6 +8,7 @@ hole_shrink_mm = 0.15      # printed holes come out this much smaller in diamete
 # Starting points only: print the calibration coupon to tune them for your printer.
 slicer_filament = "Bambu PLA Basic"   # filament preset name in Bambu Studio / OrcaSlicer
 slicer_type = "PLA"
+max_flex_strain = 0.025   # repeated bending a thin strip survives (roll-up doors)
 
 [fits]
 press = 0.05

@@ -5,6 +5,7 @@ max_bridge_mm = 20
 hole_shrink_mm = 0.20
 slicer_filament = "Bambu ASA"
 slicer_type = "ASA"
+max_flex_strain = 0.04   # repeated bending a thin strip survives (roll-up doors)
 
 [fits]
 press = 0.05

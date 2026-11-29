@@ -6,6 +6,7 @@ hole_shrink_mm = 0.20
 
 slicer_filament = "Bambu ABS"   # filament preset name in Bambu Studio / OrcaSlicer
 slicer_type = "ABS"
+max_flex_strain = 0.04   # repeated bending a thin strip survives (roll-up doors)
 
 [fits]
 press = 0.05

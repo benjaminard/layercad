@@ -5,6 +5,7 @@ max_bridge_mm = 15
 hole_shrink_mm = 0.20
 slicer_filament = "Generic PCTG"
 slicer_type = "PCTG"
+max_flex_strain = 0.045   # repeated bending a thin strip survives (roll-up doors)
 
 [fits]
 press = 0.08

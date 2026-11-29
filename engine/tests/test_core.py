@@ -190,3 +190,27 @@ def test_3mf_spreads_objects_over_plates_when_one_is_full(tmp_path):
         assert lo[0] - px >= 0 and hi[0] - px <= 256 and lo[1] >= 0 and hi[1] <= 256
         for lo2, hi2 in boxes[k + 1:]:
             assert (hi[:2] <= lo2[:2]).any() or (hi2[:2] <= lo[:2]).any()   # no overlap
+        # nothing in (or within 5 mm of) the P1S purge corner, x 0-18, y 0-28
+        assert lo[0] - px >= 23 or lo[1] >= 33
+
+
+def test_assembly_collisions_between_separate_pieces(tmp_path):
+    """Pieces that are printed apart but overlap where the model assembles them."""
+    from layercad.engine import Engine, ModelRef
+
+    f = tmp_path / "kit.py"
+    f.write_text('''from layercad import *
+
+params = Params(gap=Param(-2.0, min=-5, max=5))
+
+
+def model(p):
+    wall = Box(40, 4, 30, align=(Align.CENTER, Align.MIN, Align.MIN))
+    shelf = Pos(0, 4 + p.gap, 10) * Box(30, 20, 3, align=(Align.CENTER, Align.MIN, Align.MIN))
+    return Scene(Body(wall, name="wall", group="wall"), Body(shelf, name="shelf", group="shelf"))
+''')
+    e = Engine()
+    hit = e.build(ModelRef.from_dict({"path": str(f)}))
+    assert any(x["check"] == "assembly" for x in hit["checks"]["findings"])
+    ok = e.build(ModelRef.from_dict({"path": str(f), "params": {"gap": 0.2}}))
+    assert not any(x["check"] == "assembly" for x in ok["checks"]["findings"])

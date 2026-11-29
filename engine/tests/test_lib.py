@@ -180,3 +180,33 @@ def test_split_to_fit_with_pins():
     assert len(t.pieces) == 3 and len(t.pins) == 4
     with pytest.raises(ValueError, match="doesn't go through"):
         split_part(tall, "Z", at=[900])
+
+
+def test_rollup_door_and_track():
+    """The roll-up door from the garage: fits its track, and warns when it would bend too far."""
+    import math
+    import warnings
+
+    from layercad import Vector, rollup_door, rollup_strain, rollup_track, rollup_width
+
+    assert rollup_strain(0.5, 3.0, 1.2, 20) == pytest.approx(0.0208, abs=1e-3)
+    with warnings.catch_warnings(record=True) as w:
+        warnings.simplefilter("always")
+        door = rollup_door(rollup_width(25), 43)
+        assert not w
+        rollup_door(50, 40, web=1.0, radius=10)
+        assert any("bends" in str(x.message) for x in w)
+    bb = door.bounding_box()
+    assert bb.size.X == pytest.approx(52.8) and bb.size.Y == pytest.approx(43)
+    walls = Box(58, 100, 66, align=(Align.CENTER, Align.MIN, Align.MIN)) - Pos(0, 4, 2) * Box(
+        50, 92, 70, align=(Align.CENTER, Align.MIN, Align.MIN))
+    walls -= rollup_track(door_y=8.5, floor_z=2, bend_z=42, run_end_y=96, inner_half=25, open_top=66)
+    for s in range(1, 100, 4):  # the groove is open all along the door's path
+        if s <= 40:
+            y, z = 8.5, 2 + s
+        elif s - 40 <= math.pi * 10:
+            a = math.pi - (s - 40) / 20
+            y, z = 28.5 + 20 * math.cos(a), 42 + 20 * math.sin(a)
+        else:
+            y, z = 28.5 + (s - 40 - math.pi * 10), 62
+        assert not walls.is_inside(Vector(25.9, y, z)), (s, y, z)

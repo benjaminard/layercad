@@ -7,3 +7,4 @@ default_nozzle = 0.4
 slicer = "bambu"
 slicer_printer = "Bambu Lab P1S"
 slicer_suffix = "X1C"   # Bambu preset family: 'Bambu PLA Basic @BBL X1C'
+bed_exclude = [[0, 0, 18, 28]]   # x0, y0, x1, y1: corner kept clear for the purge chute and cutter

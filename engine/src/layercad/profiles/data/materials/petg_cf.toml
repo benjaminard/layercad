@@ -5,6 +5,7 @@ max_bridge_mm = 12
 hole_shrink_mm = 0.20
 slicer_filament = "Bambu PETG-CF"
 slicer_type = "PETG-CF"
+max_flex_strain = 0.02   # repeated bending a thin strip survives (roll-up doors)
 
 [fits]
 press = 0.08

@@ -9,6 +9,7 @@ export type ColorMode = "body" | "overhang";
 type Props = {
   bodies: MeshBody[];
   buildVolume: [number, number, number];
+  plates?: [number, number][]; // print-plate view: lower-left corner of each plate
   highlight: Record<string, number[]>; // body -> faces flagged by checks
   selection: Pick;
   pickMode: "face" | "edge";
@@ -192,16 +193,43 @@ export function Viewer(props: Props) {
   useEffect(() => {
     updateBed();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [props.buildVolume]);
+  }, [props.buildVolume, props.plates]);
 
   function modelBox(): THREE.Box3 {
     return new THREE.Box3().setFromObject(three.current!.model);
+  }
+
+  function makeBed(bx: number, by: number) {
+    const g = new THREE.Group();
+    const plate = new THREE.Mesh(
+      new THREE.PlaneGeometry(bx, by),
+      new THREE.MeshStandardMaterial({ color: "#2a2d33", roughness: 0.9 }),
+    );
+    const grid = new THREE.GridHelper(Math.max(bx, by), Math.max(bx, by) / 10, "#3d414a", "#33363d");
+    grid.rotation.x = Math.PI / 2;
+    grid.position.z = 0.02;
+    const outline = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.PlaneGeometry(bx, by)),
+      new THREE.LineBasicMaterial({ color: "#5b616d" }),
+    );
+    g.add(plate, grid, outline);
+    return g;
   }
 
   function updateBed() {
     const t = three.current!;
     t.bed.clear();
     const [bx, by] = props.buildVolume;
+    if (props.plates && props.plates.length) {
+      // one bed per plate, where the 3MF puts them
+      for (const [x, y] of props.plates) {
+        const b = makeBed(bx, by);
+        b.position.set(x + bx / 2, y + by / 2, 0);
+        t.bed.add(b);
+      }
+      t.bed.position.set(0, 0, -0.05);
+      return;
+    }
     const box = modelBox();
     const c = box.isEmpty() ? new THREE.Vector3() : box.getCenter(new THREE.Vector3());
     const z = box.isEmpty() ? 0 : box.min.z;

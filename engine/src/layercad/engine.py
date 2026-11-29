@@ -20,7 +20,7 @@ import numpy as np
 
 from .api import Scene
 from .backends import EvalResult, ModelError, evaluate
-from .checks import run_checks
+from .checks import assembly_collisions, run_checks
 from .export import FORMATS, export
 from .lib.selectors import describe_edges, describe_faces
 from .profiles import Profile, make_profile, use_profile
@@ -119,6 +119,7 @@ class Engine:
         }
         if checks:
             rep = run_checks(self.printed(ref), ref.profile())
+            rep.findings.extend(assembly_collisions(r.scene))
             out["checks"] = rep.to_dict()
             out["checks_summary"] = rep.summary()
             out["print_settings"] = self._settings(r.scene, rep)
@@ -155,22 +156,39 @@ class Engine:
     # --- for the viewer ----------------------------------------------------------------
     def meshes(self, ref: ModelRef, quality: str = "preview",
                layout: str = "printed") -> dict[str, Any]:
-        """layout "printed": each object as it lies on the bed (for overhangs);
-        "designed": the model's own coordinates (assemblies look assembled)."""
+        """layout "designed": the model's own coordinates (assemblies look assembled);
+        "plate": exactly as the 3MF export lays it out, each object in print orientation,
+        packed over as many plates as needed (also returns the plates' corners);
+        "printed": print orientation, each object kept at its own XY."""
         from .scene import display_mesh
 
-        scene = self.printed(ref) if layout == "printed" else self._build(ref).scene
+        shift: dict[str, np.ndarray] = {}
+        plates: list[list[float]] = []
+        if layout == "designed":
+            scene = self._build(ref).scene
+        else:
+            scene = self.printed(ref)
+            if layout == "plate":
+                from .export.threemf import _layout
+
+                objs = _layout(scene, ref.profile(), "preview")
+                for o in objs:
+                    for part in o.parts:
+                        shift[part.body.name] = (o.offset - o.origin).astype(np.float32)
+                corners = {o.plate: o.plate_origin for o in objs}
+                plates = [list(corners[k]) for k in sorted(corners)]
         bodies = []
         for b in scene.bodies:
             m = display_mesh(b, quality)
+            d = shift.get(b.name, np.zeros(3, np.float32))
             bodies.append({
                 "name": b.name, "color": b.color, "filament": b.filament, "role": b.role,
-                "positions": _b64(m.positions.astype(np.float32)),
+                "positions": _b64((m.positions + d).astype(np.float32)),
                 "indices": _b64(m.indices.astype(np.uint32)),
                 "face_ids": _b64(m.face_ids.astype(np.uint32)),
-                "edges": [_b64(e.astype(np.float32)) for e in m.edges],
+                "edges": [_b64((e + d).astype(np.float32)) for e in m.edges],
             })
-        return {"bodies": bodies}
+        return {"bodies": bodies, "plates": plates}
 
     # --- for the AI --------------------------------------------------------------------
     def render(self, ref: ModelRef, views: list[str] | None = None, size: int = 420,
@@ -193,6 +211,7 @@ class Engine:
 
     def check(self, ref: ModelRef) -> dict[str, Any]:
         rep = run_checks(self.printed(ref), ref.profile())
+        rep.findings.extend(assembly_collisions(self._build(ref).scene))
         return {**rep.to_dict(), "summary": rep.summary()}
 
     def topology(self, ref: ModelRef, body: str | None = None, kind: str = "faces",

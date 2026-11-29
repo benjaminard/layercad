@@ -24,6 +24,8 @@ class Printer:
     slicer: str
     slicer_printer: str
     slicer_suffix: str = ""
+    # areas of the bed nothing may be placed on (x0, y0, x1, y1), as the slicer defines them
+    bed_exclude: tuple[tuple[float, float, float, float], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -38,6 +40,8 @@ class Material:
     slicer_type: str = ""
     # other preset names to try when a printer has no `slicer_filament` preset
     slicer_filament_alt: tuple[str, ...] = ()
+    # how far a thin printed strip can bend again and again (living hinges, roll-up doors)
+    max_flex_strain: float = 0.025
 
 
 @dataclass(frozen=True)
@@ -112,6 +116,7 @@ def printers() -> dict[str, Printer]:
             default_nozzle=d["default_nozzle"], slicer=d.get("slicer", "orca"),
             slicer_printer=d.get("slicer_printer", ""),
             slicer_suffix=d.get("slicer_suffix", ""),
+            bed_exclude=tuple(tuple(r) for r in d.get("bed_exclude", ())),
         )
         for k, d in _load_dir("printers").items()
     }
@@ -125,6 +130,7 @@ def materials() -> dict[str, Material]:
             fits=dict(d["fits"]),
             slicer_filament=d.get("slicer_filament", ""), slicer_type=d.get("slicer_type", ""),
             slicer_filament_alt=tuple(d.get("slicer_filament_alt", ())),
+            max_flex_strain=d.get("max_flex_strain", 0.025),
         )
         for k, d in _load_dir("materials").items()
     }

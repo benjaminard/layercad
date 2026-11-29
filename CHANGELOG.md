@@ -5,7 +5,12 @@
 - LayerCAD.app for macOS: a .dmg with its own Python; starts and stops the engine,
   offers to connect Claude, menus for the models folder and engine log. `layercad open`
   and `open_in_app` bring the app forward instead of opening a browser.
-- 3MF export packs objects over as many plates as needed (a multi-plate Bambu project).
+- 3MF export packs objects over as many plates as needed (a multi-plate Bambu project),
+  clear of the printer's bed exclusion zone (P1S/P1P/X1C purge corner).
+- Viewer: Assembled | Print plate switch (the plate view is exactly the export layout).
+- Assembly check: separate pieces that collide where the model puts them.
+- `rollup_door()` / `rollup_track()`: roll-up doors with a bend-strain check per material
+  (`max_flex_strain`).
 - Watertight check also runs on the export-resolution mesh.
 - `app_snapshot` MCP tool (see the app without screen control); `render_views(layout=)`.
 - Viewer: Colours shows the model as designed (assemblies look assembled); Overhangs

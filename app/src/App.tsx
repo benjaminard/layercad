@@ -68,6 +68,10 @@ export default function App() {
   const [planBusy, setPlanBusy] = useState(false);
   const [result, setResult] = useState<BuildResult | null>(null);
   const [meshes, setMeshes] = useState<MeshBody[]>([]);
+  const [plates, setPlates] = useState<[number, number][]>([]);
+  // Assembled: the model as designed. Print plate: exactly what the 3MF export holds,
+  // each piece lying as it prints, packed over as many plates as needed.
+  const [viewMode, setViewMode] = useState<"assembled" | "plate">("assembled");
   const [busy, setBusy] = useState(false);
   const [pick, setPick] = useState<Pick>(null);
   const [sel, setSel] = useState<SelInfo | null>(null);
@@ -150,10 +154,15 @@ export default function App() {
         if (seq !== buildSeq.current) return;
         setResult(r);
         if (r.ok) {
-          // Colours: the model as designed; Overhangs: each part as it lies on the bed
-          const layout = colorMode === "overhang" ? "printed" : "designed";
-          const m = await engine.call<{ bodies: MeshBody[] }>("meshes", { model: ref(true), layout });
-          if (seq === buildSeq.current) setMeshes(m.bodies);
+          const layout = viewMode === "plate" ? "plate" : "designed";
+          const m = await engine.call<{ bodies: MeshBody[]; plates?: [number, number][] }>("meshes", {
+            model: ref(true),
+            layout,
+          });
+          if (seq === buildSeq.current) {
+            setMeshes(m.bodies);
+            setPlates(m.plates ?? []);
+          }
         }
       } catch (e) {
         if (seq === buildSeq.current) flash(String(e));
@@ -162,7 +171,7 @@ export default function App() {
       }
     }, 450);
     return () => clearTimeout(t);
-  }, [path, code, params, printer, material, supportFree, ref, colorMode]);
+  }, [path, code, params, printer, material, supportFree, ref, viewMode]);
 
   useEffect(() => {
     setPlan(null);
@@ -188,7 +197,7 @@ export default function App() {
     printer,
     material,
     support_free: supportFree,
-    view: colorMode === "overhang" ? "overhangs (each part as printed)" : "colours (as designed)",
+    view: `${viewMode === "plate" ? `print plate (${plates.length} plate(s))` : "assembled"}, ${colorMode === "overhang" ? "overhang colours" : "body colours"}`,
     connected,
     building: busy,
     unsaved_edits: code !== saved,
@@ -477,10 +486,36 @@ export default function App() {
               </button>
             </div>
             <div className="seg">
+              <button
+                className={viewMode === "assembled" ? "on" : ""}
+                title="The model as designed"
+                onClick={() => {
+                  setViewMode("assembled");
+                  if (colorMode === "overhang") setColorMode("body");
+                }}
+              >
+                Assembled
+              </button>
+              <button
+                className={viewMode === "plate" ? "on" : ""}
+                title="What goes to the printer: each piece as it prints, on as many plates as needed"
+                onClick={() => setViewMode("plate")}
+              >
+                Print plate{plates.length > 1 ? `s (${plates.length})` : ""}
+              </button>
+            </div>
+            <div className="seg">
               <button className={colorMode === "body" ? "on" : ""} onClick={() => setColorMode("body")}>
                 Colours
               </button>
-              <button className={colorMode === "overhang" ? "on" : ""} onClick={() => setColorMode("overhang")}>
+              <button
+                className={colorMode === "overhang" ? "on" : ""}
+                title="Overhangs only make sense as printed, so this shows the print plate"
+                onClick={() => {
+                  setColorMode("overhang");
+                  setViewMode("plate");
+                }}
+              >
                 Overhangs
               </button>
             </div>
@@ -489,13 +524,14 @@ export default function App() {
           <Viewer
             bodies={meshes}
             buildVolume={bv}
+            plates={viewMode === "plate" ? plates : []}
             highlight={highlight}
             selection={pick}
             pickMode={pickMode}
             colorMode={colorMode}
             maxOverhang={maxOverhang}
             onPick={setPick}
-            frameKey={path}
+            frameKey={`${path}|${viewMode}`}
           />
           {!(result && !result.ok) && (
             <span className="drop-hint">Drop an STL, 3MF or STEP file here to remix it</span>

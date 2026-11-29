@@ -3,6 +3,7 @@ from .frameworks import (GF_PITCH, GF_UNIT_H, gridfinity_baseplate, gridfinity_b
 from .holes import SCREWS, THROUGH, hole, insert_hole, nut_trap, teardrop
 from .joints import peg, pin_hinge, snap_hook
 from .magnets import MAGNETS, captive_nut, magnet_pocket
+from .mechanisms import rollup_door, rollup_strain, rollup_track, rollup_width
 from .place import bottom, face, on, top
 from .split import Split, split_to_fit
 from .split import split as split_part
@@ -15,6 +16,7 @@ __all__ = [
     "GF_PITCH", "GF_UNIT_H", "gridfinity_baseplate", "gridfinity_bin", "skadis_mount",
     "MeshPart", "remix", "remix_parts",
     "MAGNETS", "captive_nut", "magnet_pocket",
+    "rollup_door", "rollup_strain", "rollup_track", "rollup_width",
     "engrave", "inlay", "logo", "text",
     "teardrop",
     "peg", "pin_hinge", "snap_hook", "ISO_COARSE", "tap", "threaded_rod","SCREWS", "THROUGH", "hole", "insert_hole", "nut_trap", "on", "face", "top", "bottom"]
