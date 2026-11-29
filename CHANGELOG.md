@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.3
 
 - Split parts join with sliding dovetails (vertical cuts): locked sideways, slide in from the
   top, print without supports, no pins to glue. Cuts across Z keep pins. `joint=` chooses.
