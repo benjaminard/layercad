@@ -45,26 +45,83 @@ Last updated: 2026-11-29.
   ends; tessellated cylinders no longer count as flat ceilings.
 - Tests: 35 pytest tests (incl. support-free: verdict, bridges, orientation, teardrops, code patching, end to end) (engine, checks, export structure, server security, threads/joints fit).
 
-## Next (in rough order)
+## Next, in order of importance
 
-0. **Real-user trial** — install from GitHub, `layercad setup claude`, design and print
-   something through Claude from an unrelated folder; fix every rough edge found.
-1. **Constraint 2D sketcher** — planegcs (PyPI `planegcs` for headless, npm `@salusoft89/planegcs`
-   in the app); sketches saved as readable code (points + constraints); extrude/revolve.
-2. **OpenSCAD backend** — `.scad` files via the OpenSCAD CLI (nightly, Manifold) with BOSL2
-   bundled; produces mesh Bodies; params from the OpenSCAD customizer syntax.
-3. **Python autocomplete in the editor** — basedpyright language server proxied by the engine.
-4. **Slicer in the loop** — headless slicing for real time/filament/support numbers
-   (Bambu CLI currently segfaults on our files; try OrcaSlicer CLI, or full flattened presets).
-5. **OrcaSlicer and PrusaSlicer** 3MF verification; Orca dialect check.
-6. **Evals** — `evals/`: plain-language part requests scored automatically (builds,
-   watertight, passes checks, dimensions); run against CADGenBench too; track over time in CI.
-7. **Desktop app** — Tauri shell with bundled Python (uv / python-build-standalone);
-   signed + notarized on macOS; Windows/Linux from the same build.
-8. More library: text/emboss helpers, teardrop holes, ball joints, living hinges, gears
-   (bd_warehouse), Gridfinity, magnets; auto-orient; plate layout; splitting big parts.
-9. Import STL/3MF/STEP for remixing (mesh Bodies via a backend).
-10. Browser-only demo (OCP compiled to WebAssembly) — no foundation changes needed.
+Goal: the best tool for designing printable parts with AI. Items marked (wishlist) came
+from Ben's wishlist on 2026-11-29.
+
+### Tier 1: quality foundation (makes everything after it measurably better)
+
+1. **AI evals + requirement briefs.** `evals/`: ~30 plain-language requests scored
+   automatically (builds, watertight, checks pass, dimensions, no supports), run in CI.
+   Plus an MCP prompt `design_part` that asks the right questions (what it attaches to,
+   key dimensions, load, printer, material, colours) so requests produce great results.
+   (wishlist: easy way to input requirements)
+2. **Quality gate every time.** Slicer in the loop (OrcaSlicer CLI or fixed Bambu CLI) for
+   real time/filament/support/slicer errors; a one-page preflight report; strength-aware
+   orientation (layers not split by the load, e.g. hooks). (wishlist: check system,
+   best prints possible)
+3. **Print recipe embedded in the 3MF.** Model states intent (strong / flexible /
+   cosmetic / fast); LayerCAD picks infill %, pattern, walls, layer height, brim and writes
+   them into the project. More materials (PCTG, ASA, PC, PLA-CF, PETG-CF, PA-CF, TPU
+   grades) and per-part materials with compatibility checks. (wishlist: embedded infill,
+   embedded materials)
+
+### Tier 2: what people actually print
+
+4. **Import, remix and edit.** STL / 3MF / STEP in (drag and drop, `import_model` tool),
+   then modify: cut, add holes/features, resize, combine. MakerWorld: no public API and
+   its terms don't allow bulk downloading, so the user downloads the file and drops it in
+   (we can open the page); keep license and attribution from the 3MF. (wishlist: import
+   from file / MakerWorld, edit existing files)
+5. **Text, labels and designs.** Emboss/deboss/multi-colour text helpers with stroke
+   checks; SVG logos. (wishlist)
+6. **Frameworks and real-world sizes.** Gridfinity, openGrid / Multiboard-style wall grids,
+   IKEA Skadis pegboard: helpers that make custom pieces fit the system. A reference
+   library of measurements (IKEA Kallax/Alex/Skadis, common devices, batteries, hardware).
+   Built from published specs, respecting each project's license. (wishlist)
+7. **Magnets and embedded hardware.** `magnet_pocket("6x2")` with press-fit sizes for
+   common magnets, captive pockets sealed over during printing, and an automatic
+   pause-at-height written into the 3MF so you can drop them in. Same for nuts and
+   inserts. (wishlist)
+8. **Big parts.** Automatic splitting of anything too big, with strong connectors
+   (dovetails, pins, keyed puzzle joints) that work whatever the shapes; plate layout and
+   copies. (wishlist: joints to connect multiple pieces)
+9. **Print-in-place perfection and tolerances.** More mechanisms (ball joints, chains,
+   articulated parts); a checker that every moving part is free; a calibration wizard
+   that learns your printer's real fits from the fit test and stores them in your
+   profile. (wishlist: print in place, tolerances)
+10. **Undo and history for AI edits.** Every change Claude makes is snapshotted; one
+    click to compare or roll back. A safety net for "make edits to existing files".
+
+### Tier 3: sharing and reach
+
+11. **Export anywhere.** MakerWorld-ready package (multi-plate 3MF, cover images,
+    print profile, description, license) plus opening their upload page; OrcaSlicer and
+    PrusaSlicer exports verified. (wishlist)
+12. **Public release.** Block network access from model code, publish to PyPI, docs site,
+    gallery; then flip the repo public.
+13. **Desktop app** (Tauri; signed and notarized on macOS).
+14. **OpenSCAD backend** (`.scad` with BOSL2).
+15. **Constraint 2D sketcher** (planegcs; sketches saved as code).
+16. **Polish.** Colour picker per body in the app (edits the code); Python autocomplete;
+    faster previews (parallel workers); browser demo; dimensioned and section views in
+    `render_views`. (wishlist: preview colour)
+
+### Research (small, alongside)
+
+- **Study MakerWorld's most-liked models**: categories, what makes them popular (no
+  supports, print-in-place, multi-colour, clear instructions, print profiles), to decide
+  which templates and library parts to build first. Browse public pages by hand; no
+  scraping. (wishlist)
+
+### Already done from the wishlist
+
+- Screenshots in Claude without the app: `render_views` returns images to Claude, and
+  you can paste photos or screenshots into Claude directly.
+- Easy export to Bambu Studio: `open_in_slicer`, and 3MF opens as a project.
+- Embedded colours: body colours land on filament slots.
+- Tolerances: named fits per printer and material, plus `examples/fit_test.py`.
 
 ## Known issues
 
