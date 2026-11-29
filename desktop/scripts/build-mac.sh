@@ -42,6 +42,9 @@ else
   codesign --force --sign - "$APP"
 fi
 codesign --verify --strict "$APP"
+# Don't let Spotlight / "open -a LayerCAD" pick this build copy over the installed app.
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister \
+  -u "$APP" 2>/dev/null || true
 
 if [ -n "${SKIP_DMG:-}" ]; then echo "built $APP"; exit 0; fi
 mkdir -p "$DESK/dist"
