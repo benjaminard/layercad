@@ -53,7 +53,15 @@ Claude writes the model into ~/LayerCAD, looks at rendered views, fixes problems
 checks find, and can open it in the app (`open_in_app`) or in Bambu Studio
 (`open_in_slicer`). Keep the app open to watch it work live.
 
-## 4. Set your printer
+## 4. Measure your printer's fits (once)
+
+Lids, pegs, hinges and snap fits depend on how your printer prints small gaps. Print the
+fit gauge (`fit_test` in your models folder), try the peg in each hole, and tell LayerCAD
+three hole numbers: in the app click **Fits** next to the material, or run
+`layercad calibrate --press N --sliding N --loose N`, or tell Claude. Every model then uses
+your printer's real fits for that printer, material and nozzle.
+
+## 5. Set your printer
 
 ```bash
 layercad config printer bambu_a1     # bambu_p1s, bambu_x1c, bambu_a1, bambu_a1_mini, generic_fdm

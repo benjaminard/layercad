@@ -325,6 +325,34 @@ async def export_model(name: str, format: str = "3mf", out: str | None = None,
 
 
 @mcp.tool()
+async def calibrate_fits(press: float | None = None, sliding: float | None = None,
+                         loose: float | None = None, printer: str | None = None,
+                         material: str | None = None) -> str:
+    """The user's printer's real fits. With no readings: shows the current fits (measured
+    or default) and how to measure them with the fit gauge model. With the three gauge
+    readings (the numbers printed by the holes, hundredths of a mm): press = first hole the
+    peg goes into at all, sliding = first it slides into smoothly by hand, loose = first
+    where it wobbles. Saved per printer + material + nozzle; every model then uses them.
+    Suggest this when fits matter (lids, pegs, print-in-place) and fits aren't measured."""
+    p = {"printer": printer, "material": material}
+    if any(v is not None for v in (press, sliding, loose)):
+        if any(v is None for v in (press, sliding, loose)):
+            raise ToolError("give all three readings: press, sliding and loose")
+        r = await _call("calibrate", {**p, "press": press, "sliding": sliding, "loose": loose})
+        head = f"Saved measured fits for {r['printer']}, {r['material']}, {r['nozzle']:g} mm:"
+    else:
+        r = await _call("calibration", p)
+        head = (f"Fits for {r['printer']}, {r['material']}, {r['nozzle']:g} mm: "
+                + (f"measured {r['measured']}." if r["measured"] else "defaults, not measured."))
+    lines = [head] + [f"  {k}: {v:.2f} mm gap per side" for k, v in r["fits"].items()]
+    if not r["measured"]:
+        lines.append(f"To measure: print the '{r['gauge_model']}' model (open_in_app / "
+                     "export_model), try the peg in each hole, then call calibrate_fits with "
+                     "the three hole numbers.")
+    return "\n".join(lines)
+
+
+@mcp.tool()
 async def slice_check(name: str, params: dict | None = None, printer: str | None = None,
                       material: str | None = None) -> str:
     """Slice the model with a real slicer (OrcaSlicer) and report print time, filament

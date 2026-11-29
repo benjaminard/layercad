@@ -184,6 +184,50 @@ def serve(workspace: Path, port: int | None = None, open_browser: bool = False,
     return 0
 
 
+def _calibrate(a, config) -> int:
+    from . import calibration
+    from .profiles import make_profile
+
+    cfg = config.load()
+    printer, material = a.printer or cfg["printer"], a.material or cfg["material"]
+    prof = make_profile(printer, material, a.nozzle)
+    where = f"{prof.printer.name}, {prof.material.name}, {prof.nozzle:g} mm nozzle"
+    if a.reset:
+        done = calibration.reset(printer, material, prof.nozzle)
+        print(f"{'Back to the default fits' if done else 'Nothing to reset'} for {where}.")
+        return 0
+    given = [a.press, a.sliding, a.loose]
+    if any(v is not None for v in given):
+        if any(v is None for v in given):
+            print("Give all three: --press N --sliding N --loose N (the numbers on the gauge).",
+                  file=sys.stderr)
+            return 1
+        try:
+            e = calibration.save(printer, material, prof.nozzle, *given)
+        except ValueError as err:
+            print(err, file=sys.stderr)
+            return 1
+        print(f"Saved your fits for {where}:")
+        for k in ("press", "snug", "sliding", "loose", "print_in_place"):
+            print(f"  {k:15s} {e[k]:.2f} mm gap per side")
+        print("Every model now uses these for this printer, material and nozzle.")
+        return 0
+    name = calibration.gauge_model(config.workspace())
+    print(f"Fits for {where}: " + (f"measured on {prof.calibrated_on}." if prof.calibrated_on
+                                    else "the defaults (not measured yet)."))
+    for k in ("press", "snug", "sliding", "loose", "print_in_place"):
+        print(f"  {k:15s} {prof.fit(k):.2f} mm")
+    print(f"""
+To measure them:
+  1. Print the fit gauge: layercad export {name}   (it's {name}.py in your models folder)
+  2. Try the peg in each hole. The numbers are the gap in hundredths of a mm.
+  3. layercad calibrate --press N --sliding N --loose N
+       press:   the first hole the peg goes into at all (pushed hard)
+       sliding: the first hole it slides into by hand, smoothly
+       loose:   the first hole where it wobbles or drops through""")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     from . import __version__
 
@@ -205,6 +249,14 @@ def main(argv: list[str] | None = None) -> int:
     ev = sub.add_parser("eval", help="score a model against an eval task")
     ev.add_argument("task", help="evals/tasks/<id>.toml")
     ev.add_argument("model", help="the model file to score")
+    cal = sub.add_parser("calibrate", help="measure your printer's real fits with the fit gauge")
+    cal.add_argument("--press", type=float, help="first hole the peg goes into at all")
+    cal.add_argument("--sliding", type=float, help="first hole it slides into smoothly")
+    cal.add_argument("--loose", type=float, help="first hole where it wobbles")
+    cal.add_argument("--printer")
+    cal.add_argument("--material")
+    cal.add_argument("--nozzle", type=float)
+    cal.add_argument("--reset", action="store_true", help="go back to the default fits")
     c = sub.add_parser("config", help="show or change settings")
     c.add_argument("key", nargs="?")
     c.add_argument("value", nargs="?")
@@ -257,6 +309,8 @@ def main(argv: list[str] | None = None) -> int:
         r = score(load_task(a.task), a.model)
         print(r.summary())
         return 0 if not r.failed else 1
+    if a.cmd == "calibrate":
+        return _calibrate(a, config)
     if a.cmd == "config":
         if a.key and a.value is not None:
             try:

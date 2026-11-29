@@ -77,8 +77,11 @@ class ModelRef:
 
     def key(self) -> str:
         src = self.code if self.code is not None else Path(self.path).read_text()
+        from .calibration import get as calibration
+
+        cal = calibration(self.printer, self.material, self.profile().nozzle)
         blob = json.dumps([self.path, src, self.params, self.printer, self.material,
-                           self.nozzle, self.support_free], sort_keys=True, default=str)
+                           self.nozzle, self.support_free, cal], sort_keys=True, default=str)
         return hashlib.sha256(blob.encode()).hexdigest()
 
 

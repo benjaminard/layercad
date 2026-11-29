@@ -7,6 +7,10 @@
   and `open_in_app` bring the app forward instead of opening a browser.
 - 3MF export packs objects over as many plates as needed (a multi-plate Bambu project),
   clear of the printer's bed exclusion zone (P1S/P1P/X1C purge corner).
+- Fit calibration: the fit gauge (examples/fit_test.py, `fit_gauge()`), `layercad calibrate`,
+  the app's Fits panel and the `calibrate_fits` MCP tool. Three readings set all five fits,
+  stored per printer + material + nozzle and used by every model. `hole(fit=0.15)` takes an
+  exact gap.
 - Slicer in the loop: `slice_check` MCP tool, `Engine.slice`, export summaries with real
   print time, grams, cost and support material per piece (OrcaSlicer CLI + Bambu presets).
 - Island check (regions starting in mid-air), part of the supports verdict; 3MF export turns

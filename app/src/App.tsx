@@ -59,6 +59,13 @@ export default function App() {
   const [slice, setSlice] = useState<{ summary: string; time_s: number; weight_g: number; cost: number;
     support_g: number } | null>(null);
   const [slicing, setSlicing] = useState(false);
+  // fit calibration (the fit gauge): measured fits per printer + material + nozzle
+  type Cal = { printer: string; material: string; nozzle: number; measured: string | null;
+    fits: Record<string, number>; gauge_model: string; gauge_labels: number[] };
+  const [cal, setCal] = useState<Cal | null>(null);
+  const [calOpen, setCalOpen] = useState(false);
+  const [calVersion, setCalVersion] = useState(0);
+  const [reading, setReading] = useState({ press: 5, sliding: 20, loose: 30 });
   const planRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (plan) planRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -182,13 +189,36 @@ export default function App() {
       }
     }, 450);
     return () => clearTimeout(t);
-  }, [path, code, params, printer, material, supportFree, ref, viewMode]);
+  }, [path, code, params, printer, material, supportFree, ref, viewMode, calVersion]);
 
   useEffect(() => {
     setPlan(null);
     setHistory(null);
   }, [path]);
   useEffect(() => setSlice(null), [path, code, params, printer, material]);
+  useEffect(() => {
+    if (!connected) return;
+    engine.call<Cal>("calibration", { printer, material }).then(setCal).catch(() => {});
+  }, [connected, printer, material, calVersion]);
+  useEffect(
+    () =>
+      engine.on((ev: any) => {
+        if (ev.event === "calibration_changed") setCalVersion((v) => v + 1);
+      }),
+    [],
+  );
+  const saveCal = async (reset = false) => {
+    try {
+      const r = await engine.call<Cal>(reset ? "calibration_reset" : "calibrate", {
+        printer, material, ...(reset ? {} : reading),
+      });
+      setCal(r);
+      setCalVersion((v) => v + 1);
+      flash(reset ? "Back to the default fits." : "Saved. Every model now uses your printer's real fits.");
+    } catch (e) {
+      flash(String(e).replace("Error: ", "").replace("ValueError: ", ""));
+    }
+  };
   const runSlice = async () => {
     setSlicing(true);
     try {
@@ -409,6 +439,13 @@ export default function App() {
               </option>
             ))}
         </select>
+        <button
+          className={`fits-chip ${cal?.measured ? "measured" : ""}`}
+          title={cal?.measured ? `Fits measured on ${cal.measured}` : "Fits are the defaults: measure yours with the fit gauge"}
+          onClick={() => setCalOpen((o) => !o)}
+        >
+          {cal?.measured ? "Fits ✓" : "Fits: default"}
+        </button>
         <label className="toggle" title="Treat overhangs that need support as errors">
           <input type="checkbox" checked={supportFree} onChange={(e) => setSupportFree(e.target.checked)} />
           Support-free
@@ -610,6 +647,54 @@ export default function App() {
                 )}
               </div>
               <p className="muted">Features go just above <i>return</i>, applied to <i>{sel.var}</i>.</p>
+            </div>
+          )}
+
+          {calOpen && cal && (
+            <div className="card cal">
+              <h3>
+                Fits <span className="muted">{cal.printer} · {cal.material} · {cal.nozzle} mm</span>
+              </h3>
+              <p className="muted">
+                {cal.measured ? `Measured on ${cal.measured}.` : "These are the defaults. Measure your printer's real fits once:"}
+              </p>
+              <table className="fits">
+                <tbody>
+                  {Object.entries(cal.fits).map(([k, v]) => (
+                    <tr key={k}>
+                      <td>{k.replace("_", " ")}</td>
+                      <td>{v.toFixed(2)} mm</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <ol className="steps">
+                <li>
+                  Print the fit gauge{" "}
+                  <button className="link" onClick={() => { setPath(`${cal.gauge_model}.py`); }}>
+                    (open it)
+                  </button>
+                </li>
+                <li>Try the peg in each hole. The numbers are the gap in hundredths of a mm.</li>
+                <li>Pick the holes:</li>
+              </ol>
+              {(["press", "sliding", "loose"] as const).map((k) => (
+                <label key={k} className="cal-row">
+                  <span>
+                    {k === "press" ? "First hole it goes into at all" : k === "sliding" ? "First it slides into smoothly" : "First where it wobbles"}
+                  </span>
+                  <select value={reading[k]} onChange={(e) => setReading((r) => ({ ...r, [k]: Number(e.target.value) }))}>
+                    {cal.gauge_labels.map((n) => (
+                      <option key={n} value={n}>{n}</option>
+                    ))}
+                  </select>
+                </label>
+              ))}
+              <div className="row">
+                <button className="primary" onClick={() => saveCal(false)}>Save my fits</button>
+                {cal.measured && <button onClick={() => saveCal(true)}>Use defaults</button>}
+                <button onClick={() => setCalOpen(false)}>Close</button>
+              </div>
             </div>
           )}
 

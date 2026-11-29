@@ -51,6 +51,9 @@ class Profile:
     nozzle: float
     layer_height: float = 0.2
     support_free: bool = False  # overhangs that need support become errors
+    # this printer's measured fits (layercad calibrate), used instead of the defaults
+    calibrated: dict[str, float] | None = None
+    calibrated_on: str = ""
 
     @property
     def line_width(self) -> float:
@@ -69,6 +72,8 @@ class Profile:
 
     def fit(self, name: str) -> float:
         """Radial clearance (gap per side, mm) for a named fit, scaled to the nozzle."""
+        if self.calibrated and name in self.calibrated:
+            return round(float(self.calibrated[name]), 3)   # measured on this printer
         if name not in self.material.fits:
             raise ValueError(f"unknown fit '{name}'; choose one of {list(self.material.fits)}")
         # Presets are measured at a 0.4 mm nozzle; bigger nozzles need a bit more room.
@@ -87,6 +92,7 @@ class Profile:
             "max_overhang_deg": self.material.max_overhang_deg,
             "max_bridge_mm": self.material.max_bridge_mm,
             "fits": {k: self.fit(k) for k in self.material.fits},
+            "fits_calibrated": self.calibrated_on or None,
             "support_free": self.support_free,
         }
 
@@ -149,8 +155,13 @@ def make_profile(
     n = nozzle if nozzle is not None else p.default_nozzle
     if n not in p.nozzles:
         raise ValueError(f"{p.name} takes nozzles {list(p.nozzles)}, not {n}")
+    from ..calibration import get as calibration
+
+    cal = calibration(printer, material, n)
     return Profile(printer=p, material=ms[material], nozzle=n, layer_height=layer_height,
-                   support_free=support_free)
+                   support_free=support_free,
+                   calibrated={k: cal[k] for k in FITS if k in cal} if cal else None,
+                   calibrated_on=cal.get("measured", "") if cal else "")
 
 
 _active: contextvars.ContextVar[Profile | None] = contextvars.ContextVar("profile", default=None)

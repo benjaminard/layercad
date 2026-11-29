@@ -161,6 +161,30 @@ def model():
         await self.broadcast({"event": "file_changed", "path": str(model), "by": source})
         return {"model": str(model.relative_to(self.workspace)), "file": str(dest)}
 
+    async def _calibration(self, method: str, params: dict[str, Any], source: str) -> dict:
+        """Fit calibration: status (+ the gauge model), save three gauge readings, reset."""
+        from .. import calibration
+        from ..profiles import make_profile
+
+        cfg = load_config()
+        printer = params.get("printer") or cfg["printer"]
+        material = params.get("material") or cfg["material"]
+        nozzle = make_profile(printer, material, params.get("nozzle")).nozzle
+        if method == "calibrate":
+            calibration.save(printer, material, nozzle, params["press"], params["sliding"],
+                             params["loose"])
+        elif method == "calibration_reset":
+            calibration.reset(printer, material, nozzle)
+        if method != "calibration":
+            await self.broadcast({"event": "calibration_changed", "by": source})
+        prof = make_profile(printer, material, nozzle)
+        return {"printer": prof.printer.name, "material": prof.material.name,
+                "nozzle": prof.nozzle, "measured": prof.calibrated_on or None,
+                "fits": {k: prof.fit(k) for k in ("press", "snug", "sliding", "loose",
+                                                  "print_in_place")},
+                "gauge_model": calibration.gauge_model(self.workspace),
+                "gauge_labels": [round(g * 100) for g in calibration.GAUGE_GAPS]}
+
     async def call_worker(self, method: str, ref: dict[str, Any], **kw) -> Any:
         return await asyncio.to_thread(self.worker.call, method, ref, **kw)
 
@@ -215,6 +239,8 @@ def model():
             self.known[str(path)] = code
             await self.broadcast({"event": "file_changed", "path": str(path), "by": source})
             return {"path": str(path), "restored": params["version"], "bytes": len(code)}
+        if method in ("calibration", "calibrate", "calibration_reset"):
+            return await self._calibration(method, params, source)
         if method == "app_snapshot":  # what the app shows right now (picture + state)
             if not self.app_clients:
                 raise RuntimeError("The LayerCAD app isn't open, so there's nothing to look at. "

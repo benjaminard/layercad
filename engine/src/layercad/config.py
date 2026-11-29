@@ -39,7 +39,7 @@ The starter models show the main features:
 - fridge_magnet.py  magnets sealed inside; the print pauses to drop them in
 - gridfinity_bin.py  a Gridfinity bin with a battery pocket
 - big_sign.py  a sign too big for the printer, split into pinned pieces
-- fit_test.py  print this to tune how tight parts fit on your printer
+- fit_test.py  the fit gauge: print it once so LayerCAD learns your printer's real fits
 
 Exports (3MF, STL, STEP) are saved in `exports/`.
 """

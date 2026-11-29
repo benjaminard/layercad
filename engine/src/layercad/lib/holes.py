@@ -46,7 +46,7 @@ def hole(
     d: float | None = None,
     *,
     screw: str | None = None,
-    fit: str | None = None,
+    fit: str | float | None = None,
     depth: float | None = None,
     through: bool = False,
     head: str = "none",
@@ -66,7 +66,8 @@ def hole(
     For screws, fit is "clearance" (default; screw slides through), "close" (locates the
     screw) or "tap" (screw cuts its own thread in plastic).
     For plain diameters, fit names a profile fit so a d mm peg goes in:
-    hole(d=5, depth=6, fit="press" | "snug" | "sliding" | "loose" | "print_in_place").
+    hole(d=5, depth=6, fit="press" | "snug" | "sliding" | "loose" | "print_in_place"),
+    or fit=0.15 for an exact radial gap in mm (the fit gauge uses this).
     """
     if (d is None) == (screw is None):
         raise ValueError("give exactly one of d= (diameter in mm) or screw= (e.g. 'M3')")
@@ -82,7 +83,9 @@ def hole(
             raise ValueError("screw holes take fit='clearance', 'close' or 'tap'")
         dia = _comp(s[fit])
     else:
-        dia = _comp(d + (2 * profile().fit(fit) if fit else 0.0))
+        gap = fit if isinstance(fit, (int, float)) and not isinstance(fit, bool) else (
+            profile().fit(fit) if fit else 0.0)            # a number = radial gap in mm
+        dia = _comp(d + 2 * gap)
     tool = Pos(0, 0, _EPS) * Cylinder(dia / 2, depth + _EPS, align=_TOP)
     if teardrop:
         from build123d import extrude
