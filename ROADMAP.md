@@ -4,7 +4,7 @@
 problem you don't fix, add it to Known issues. It's how the next person (or AI session)
 picks up where you stopped.
 
-Last updated: 2026-11-28.
+Last updated: 2026-11-29.
 
 ## Done
 
@@ -43,7 +43,7 @@ Last updated: 2026-11-28.
   MCP `make_support_free`, app badge + "Make support-free" panel + Teardrop button;
   selector code uses each body's real variable name. Bridges now require support at both
   ends; tessellated cylinders no longer count as flat ceilings.
-- Tests: 19 pytest tests (support-free tests still TODO) (engine, checks, export structure, server security, threads/joints fit).
+- Tests: 35 pytest tests (incl. support-free: verdict, bridges, orientation, teardrops, code patching, end to end) (engine, checks, export structure, server security, threads/joints fit).
 
 ## Next (in rough order)
 
@@ -68,9 +68,8 @@ Last updated: 2026-11-28.
 
 ## Known issues
 
-- Support-free: no pytest coverage yet (verified manually: app flow + MCP flow); a
-  teardrop where two holes cross leaves a sub-0.1 mm sliver (reported as small details);
-  gusset fix only for straight inside corners.
+- Support-free: a teardrop where two holes cross leaves a sub-0.1 mm sliver (reported as
+  a small-details warning); gusset fix only for straight inside corners.
 
 - Bambu filament slot 2+ shows as "(file.3mf)" instead of the preset name; values are correct.
 - Bambu Studio CLI `--slice` segfaults on our 3MF (GUI fine).
