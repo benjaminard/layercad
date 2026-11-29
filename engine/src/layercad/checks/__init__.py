@@ -126,11 +126,26 @@ def _watertight(ctx: Ctx) -> list[Finding]:
             _manifold(tm)
         except Exception:
             ok = False
+    where = ""
+    if ok and ctx.body.is_brep:
+        # The preview mesh can be fine while the finer export mesh has a hole (seen where a
+        # ramp met a 1 mm notch): check what the slicer will actually get.
+        from ..scene import print_mesh
+
+        try:
+            ex = print_mesh(ctx.body, "export")
+            ok = ex.is_watertight and ex.is_winding_consistent
+            if ok:
+                _manifold(ex)
+        except Exception:
+            ok = False
+        where = " at export resolution"
     if ok:
         return []
     return [Finding("watertight", "error", ctx.body.name,
-                    "the mesh has holes or bad edges, so slicers may fail or guess",
-                    hint="usually a kernel problem: simplify the last boolean or fillet")]
+                    f"the mesh has holes or bad edges{where}, so slicers may fail or guess",
+                    hint="usually where two features meet in a thin edge or a 0-1 mm step: "
+                         "overlap them a little or line them up exactly")]
 
 
 @check("cavity")
