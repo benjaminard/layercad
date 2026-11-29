@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2
+
+- First update delivered through the app's own updater (tests the update path).
+
 ## 0.1.1
 
 - The desktop app updates itself: signed releases from benjaminard/layercad-releases,
