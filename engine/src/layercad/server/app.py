@@ -36,6 +36,8 @@ class Hub:
         self.token = token
         self.worker = Worker()
         self.clients: set[WebSocket] = set()
+        self.app_clients: set[WebSocket] = set()  # the app's own windows (for app_snapshot)
+        self.snapshots: dict[str, asyncio.Future] = {}
         self.watched: dict[str, float] = {}
         self.known: dict[str, str] = {}  # last contents seen, to version outside edits
 
@@ -213,6 +215,30 @@ def model():
             self.known[str(path)] = code
             await self.broadcast({"event": "file_changed", "path": str(path), "by": source})
             return {"path": str(path), "restored": params["version"], "bytes": len(code)}
+        if method == "app_snapshot":  # what the app shows right now (picture + state)
+            if not self.app_clients:
+                raise RuntimeError("The LayerCAD app isn't open, so there's nothing to look at. "
+                                   "Use render_views for pictures of a model, or open_in_app.")
+            rid = secrets.token_hex(6)
+            fut = asyncio.get_running_loop().create_future()
+            self.snapshots[rid] = fut
+            for ws in list(self.app_clients):
+                try:
+                    await ws.send_json({"event": "snapshot_request", "id": rid})
+                except Exception:
+                    self.app_clients.discard(ws)
+            try:
+                return await asyncio.wait_for(fut, 10)
+            except asyncio.TimeoutError:
+                raise RuntimeError("The app didn't answer in time (is its window minimized?)") from None
+            finally:
+                self.snapshots.pop(rid, None)
+        if method == "snapshot_reply":
+            fut = self.snapshots.get(params.get("id", ""))
+            if fut is not None and not fut.done():
+                fut.set_result({"png_base64": params.get("png_base64", ""),
+                                "state": params.get("state", {})})
+            return {"ok": True}
         if method == "focus":  # the AI says which model it's working on; the app follows
             ref = self.ref(params)
             await self.broadcast({"event": "focus", "model": ref, "by": source})
@@ -228,7 +254,8 @@ def model():
                                           layout=params.get("layout", "printed"))
         if method == "render":
             png = await self.call_worker("render", ref, views=params.get("views"),
-                                         size=params.get("size", 420))
+                                         size=params.get("size", 420),
+                                         layout=params.get("layout", "designed"))
             return {"png_base64": base64.b64encode(png).decode()}
         if method == "check":
             return await self.call_worker("check", ref)
@@ -280,6 +307,8 @@ def create_app(workspace: Path, token: str | None = None) -> tuple[Starlette, Hu
         source = ws.query_params.get("client", "app")
         await ws.accept()
         hub.clients.add(ws)
+        if source == "app":
+            hub.app_clients.add(ws)
         try:
             while True:
                 msg = await ws.receive_json()
@@ -288,6 +317,7 @@ def create_app(workspace: Path, token: str | None = None) -> tuple[Starlette, Hu
             pass
         finally:
             hub.clients.discard(ws)
+            hub.app_clients.discard(ws)
 
     async def _reply(ws: WebSocket, msg: dict[str, Any], source: str) -> None:
         mid = msg.get("id")

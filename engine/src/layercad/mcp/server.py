@@ -230,15 +230,31 @@ async def build_model(name: str, params: dict | None = None, printer: str | None
 
 @mcp.tool()
 async def render_views(name: str, params: dict | None = None,
-                       views: list[str] | None = None) -> list:
+                       views: list[str] | None = None, layout: str = "designed") -> list:
     """Render the model from several angles (default iso, front, right, top) so you can see
-    it. Faces with print problems are orange. Other views: back, left, bottom, iso_back."""
+    it. Faces with print problems are orange. Other views: back, left, bottom, iso_back.
+    layout "designed" (default) shows the model as built, assemblies assembled;
+    "printed" shows each object as it will lie on the bed (print orientation)."""
     m = _model(name, params, None, None)
     b = await _call("build", {**m, "checks": False})
     if not b["ok"]:
         return [b["summary"]]
-    r = await _call("render", {**m, "views": views})
+    r = await _call("render", {**m, "views": views, "layout": layout})
     return [Image(data=base64.b64decode(r["png_base64"]), format="png"), b["summary"]]
+
+
+@mcp.tool()
+async def app_snapshot() -> list:
+    """What the LayerCAD app shows right now: a picture of its 3D view and its state (model,
+    parameters, printer, view mode, build result and print checks, any message on screen).
+    Use it to check the app itself, e.g. after open_in_app, without needing screen control.
+    For pictures of a model use render_views; this shows the app as the user sees it."""
+    r = await _call("app_snapshot", {})
+    out: list = []
+    if r.get("png_base64"):
+        out.append(Image(data=base64.b64decode(r["png_base64"]), format="png"))
+    out.append("App state:\n" + json.dumps(r.get("state", {}), indent=1))
+    return out
 
 
 @mcp.tool()

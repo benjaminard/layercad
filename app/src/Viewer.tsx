@@ -77,6 +77,14 @@ export function Viewer(props: Props) {
     ro.observe(el);
     resize();
 
+    // app_snapshot (MCP): a PNG of exactly what the 3D view shows, drawn fresh so it works
+    // even while the window is in the background.
+    (window as any).__layercadCapture = (): string => {
+      controls.update();
+      renderer.render(scene, camera);
+      return renderer.domElement.toDataURL("image/png");
+    };
+
     let raf = 0;
     const loop = () => {
       controls.update();

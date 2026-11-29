@@ -180,6 +180,49 @@ export default function App() {
     }
   };
 
+  // --- app_snapshot: let Claude see what the app shows, without screen control ----------
+  const snapState = useRef<Record<string, unknown>>({});
+  snapState.current = {
+    model: path || null,
+    params,
+    printer,
+    material,
+    support_free: supportFree,
+    view: colorMode === "overhang" ? "overhangs (each part as printed)" : "colours (as designed)",
+    connected,
+    building: busy,
+    unsaved_edits: code !== saved,
+    build: result
+      ? result.ok
+        ? {
+            ok: true,
+            verdict: result.checks.verdict,
+            supports_needed: result.checks.supports.needed,
+            findings: result.checks.findings.map((f) => `[${f.severity}] ${f.body}: ${f.message}`),
+            warnings: result.warnings,
+          }
+        : { ok: false, error: result.summary }
+      : null,
+    bodies_shown: meshes.map((m) => m.name),
+    support_plan_open: !!plan,
+    message: toast || null,
+    window: { width: window.innerWidth, height: window.innerHeight, visible: document.visibilityState },
+  };
+  useEffect(
+    () =>
+      engine.on((ev: any) => {
+        if (ev.event !== "snapshot_request") return;
+        let png = "";
+        try {
+          png = ((window as any).__layercadCapture?.() ?? "").replace(/^data:image\/png;base64,/, "");
+        } catch {
+          png = "";
+        }
+        engine.call("snapshot_reply", { id: ev.id, png_base64: png, state: snapState.current }).catch(() => {});
+      }),
+    [],
+  );
+
   // --- live updates from disk and from the AI -----------------------------------------
   useEffect(
     () =>

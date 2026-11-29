@@ -96,3 +96,21 @@ def test_import_file_creates_remix_model(client):
         bad = rpc(ws, 3, "import_file", filename="x.exe", data_base64="AA==")
         assert "can't import" in bad["error"]["message"]
     hub.worker.close()
+
+
+def test_app_snapshot_asks_the_open_app(client):
+    """The AI can see what the app shows (picture + state) without screen control."""
+    c, _, _ = client
+    with c.websocket_connect("/ws?token=t0k&client=mcp") as ai:
+        assert "isn't open" in rpc(ai, 1, "app_snapshot")["error"]["message"]
+        with c.websocket_connect("/ws?token=t0k&client=app") as app:
+            ai.send_json({"id": 2, "method": "app_snapshot", "params": {}})
+            ev = app.receive_json()
+            while ev.get("event") != "snapshot_request":
+                ev = app.receive_json()
+            rpc(app, 9, "snapshot_reply", id=ev["id"], png_base64="iVBOR", state={"model": "x.py"})
+            while True:
+                msg = ai.receive_json()
+                if msg.get("id") == 2:
+                    break
+            assert msg["result"] == {"png_base64": "iVBOR", "state": {"model": "x.py"}}

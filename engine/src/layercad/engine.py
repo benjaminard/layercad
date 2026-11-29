@@ -174,13 +174,17 @@ class Engine:
 
     # --- for the AI --------------------------------------------------------------------
     def render(self, ref: ModelRef, views: list[str] | None = None, size: int = 420,
-               highlight_checks: bool = True) -> bytes:
+               highlight_checks: bool = True, layout: str = "designed") -> bytes:
+        """Pictures of the model. layout "designed": as built (assemblies assembled);
+        "printed": each object as it lies on the bed. Print problems are found on the
+        printed scene either way and marked on the same faces."""
         from .scene.render import render_sheet
 
-        scene = self.printed(ref)
+        printed = self.printed(ref)
+        scene = printed if layout == "printed" else self._build(ref).scene
         hl = None
         if highlight_checks:
-            rep = run_checks(scene, ref.profile())
+            rep = run_checks(printed, ref.profile())
             hl = {}
             for f in rep.findings:
                 if f.severity in ("error", "warning"):
