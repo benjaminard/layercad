@@ -2,6 +2,20 @@
 
 ## 1. Install
 
+### Mac: the app
+
+Download `LayerCAD-<version>-mac-arm64.dmg` from the
+[releases page](https://github.com/benjaminard/layercad/releases), open it and drag
+**LayerCAD** onto **Applications**. Open LayerCAD from Applications (the first time,
+right-click > **Open** until releases are signed). It starts the engine itself, and the
+first time it asks to connect Claude: click **Connect**, then restart Claude. That's
+sections 2 and 3 below done; skip to section 4. Quitting the app stops the engine.
+
+The menus have **Connect to Claude…** and **Open Models Folder** (⇧⌘O). Claude's
+`open_in_app` brings the app forward, and starts it if it isn't running.
+
+### Any OS: with uv
+
 You need [uv](https://docs.astral.sh/uv/) (`brew install uv` on a Mac).
 
 ```bash

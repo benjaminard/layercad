@@ -2,6 +2,13 @@
 
 ## 0.1.0 — unreleased
 
+- LayerCAD.app for macOS: a .dmg with its own Python; starts and stops the engine,
+  offers to connect Claude, menus for the models folder and engine log. `layercad open`
+  and `open_in_app` bring the app forward instead of opening a browser.
+- Upgrades add new starter models to ~/LayerCAD (never overwriting or re-adding).
+- Fixes: the app page is never cached (stale token), the connection status no longer
+  misses an early connect, a page with an old token reloads itself.
+
 Overnight session 2026-11-29:
 - Evals (`evals/`, `layercad eval`, agent runner) and the `design_part` MCP prompt.
 - Text: `text()`, `engrave()`, `inlay()`, `logo()` (SVG); build warnings with line numbers.

@@ -154,9 +154,13 @@ def ui_dir() -> Path | None:
 
 def mcp_command() -> list[str]:
     """How a GUI app (which has no shell PATH) should launch our MCP server."""
+    import sys
+
+    if any(p.suffix == ".app" for p in Path(sys.executable).resolve().parents):
+        # running inside LayerCAD.app: use its bundled Python, which updates with the app
+        return [sys.executable, "-m", "layercad.cli", "mcp"]
     exe = shutil.which("layercad")
     if exe:
         return [str(Path(exe).absolute()), "mcp"]
-    import sys
 
     return [sys.executable, "-m", "layercad.cli", "mcp"]

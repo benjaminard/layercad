@@ -291,7 +291,8 @@ def create_app(workspace: Path, token: str | None = None) -> tuple[Starlette, Hu
                                 "built yet (cd app && npm run build).</p>")
         html = page.read_text().replace(
             "</head>", f"<script>window.LAYERCAD_TOKEN={json.dumps(hub.token)};</script></head>")
-        return HTMLResponse(html)
+        # never cached: the page carries this session's token, which changes every start
+        return HTMLResponse(html, headers={"Cache-Control": "no-store"})
 
     async def health(request) -> Any:
         return JSONResponse({"ok": True})
@@ -328,8 +329,10 @@ def state_file() -> Path:
 def write_state(port: int, token: str, workspace: Path) -> None:
     STATE_FILE = state_file()
     STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
-    STATE_FILE.write_text(json.dumps({"port": port, "token": token, "pid": os.getpid(),
-                                      "workspace": str(workspace)}))
+    st = {"port": port, "token": token, "pid": os.getpid(), "workspace": str(workspace)}
+    if os.environ.get("LAYERCAD_DESKTOP_APP"):  # started by LayerCAD.app: show its window
+        st["desktop_app"] = os.environ["LAYERCAD_DESKTOP_APP"]
+    STATE_FILE.write_text(json.dumps(st))
     os.chmod(STATE_FILE, 0o600)
 
 

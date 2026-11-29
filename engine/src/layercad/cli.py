@@ -13,7 +13,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import socket
+import subprocess
 import sys
 import threading
 import time
@@ -67,6 +69,73 @@ def app_url(port: int, model: str | None = None) -> str:
     return url
 
 
+def desktop_app() -> Path | None:
+    """The installed LayerCAD.app (macOS), if any: the one this Python runs inside, or
+    one in /Applications or ~/Applications."""
+    if sys.platform != "darwin" or os.environ.get("LAYERCAD_NO_DESKTOP"):
+        return None
+    exe = Path(sys.executable).resolve()
+    for parent in exe.parents:
+        if parent.suffix == ".app":
+            return parent
+    for d in (Path("/Applications"), Path.home() / "Applications"):
+        if (d / "LayerCAD.app").exists():
+            return d / "LayerCAD.app"
+    return None
+
+
+def app_contains_me(app: Path) -> bool:
+    return app in Path(sys.executable).resolve().parents
+
+
+def focus_model(st: dict, model: str) -> None:
+    """Tell the running app to show a model."""
+    import asyncio
+
+    from .mcp.server import _Remote
+
+    async def go() -> None:
+        r = _Remote(st, client="open")
+        await r.call("focus", {"model": {"path": model, "params": {}}})
+        await r.ws.close()
+
+    try:
+        asyncio.run(go())
+    except Exception:
+        pass
+
+
+def show(st: dict, model: str | None = None) -> None:
+    """Bring the running app forward: the desktop window, or a browser tab."""
+    app = st.get("desktop_app")
+    if app and Path(app).exists():
+        if model:
+            focus_model(st, model)
+        subprocess.Popen(["open", app])
+    else:
+        webbrowser.open(app_url(st["port"], model))
+
+
+def launch(model: str | None = None) -> dict | None:
+    """Start the app in the background (the desktop app if installed, else the engine
+    with a browser) and wait until it answers. Returns its state, or None if slow."""
+    app = desktop_app()
+    if app:
+        subprocess.Popen(["open", str(app)])
+    else:
+        cmd = [sys.executable, "-m", "layercad.cli", "open", *([model] if model else [])]
+        subprocess.Popen(cmd, start_new_session=True, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL)
+    for _ in range(120):
+        time.sleep(0.25)
+        st = running_server()
+        if st:
+            if app and model:
+                focus_model(st, model)
+            return st
+    return None
+
+
 def _free_port(start: int) -> int:
     for port in range(start, start + 50):
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
@@ -92,6 +161,17 @@ def serve(workspace: Path, port: int | None = None, open_browser: bool = False,
                 time.sleep(0.05)
             webbrowser.open(app_url(port, model))
         threading.Thread(target=_open, daemon=True).start()
+    parent = os.environ.get("LAYERCAD_PARENT_PID")
+    if parent:  # started by LayerCAD.app: stop if the app dies without stopping us
+        def _watch() -> None:
+            while True:
+                time.sleep(1)
+                try:
+                    os.kill(int(parent), 0)
+                except OSError:
+                    server.should_exit = True
+                    return
+        threading.Thread(target=_watch, daemon=True).start()
     print(f"LayerCAD is running at {app_url(port)}  (models in {workspace})")
     print("Press Ctrl-C to stop.")
     try:
@@ -143,8 +223,13 @@ def main(argv: list[str] | None = None) -> int:
         model = getattr(a, "model", None)
         st_ = running_server()
         if st_:
-            webbrowser.open(app_url(st_["port"], model))
+            show(st_, model)
             print(f"LayerCAD is already running: {app_url(st_['port'])}")
+            return 0
+        app = desktop_app()
+        if app and not app_contains_me(app):
+            launch(model)
+            print(f"Opened {app}")
             return 0
         return serve(config.workspace(), open_browser=True, model=model)
     if a.cmd == "serve":

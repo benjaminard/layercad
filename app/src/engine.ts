@@ -127,7 +127,9 @@ export class Engine {
     const token = encodeURIComponent(window.LAYERCAD_TOKEN ?? "");
     const ws = new WebSocket(`${proto}://${location.host}/ws?token=${token}&client=app`);
     this.ws = ws;
+    let opened = false;
     ws.onopen = () => {
+      opened = true;
       this.setConnected(true);
       for (const m of this.queue.splice(0)) ws.send(m);
     };
@@ -147,6 +149,19 @@ export class Engine {
       this.setConnected(false);
       this.pending.forEach((p) => p.reject(new Error("engine disconnected")));
       this.pending.clear();
+      // Refused although the engine is up: this page has an old session token (the engine
+      // was restarted). Reload to get the new one.
+      if (!opened) {
+        fetch("/health", { cache: "no-store" })
+          .then((r) => {
+            const last = Number(sessionStorage.getItem("layercad-reload") ?? 0);
+            if (r.ok && Date.now() - last > 30000) {  // at most once per 30 s: no loops
+              sessionStorage.setItem("layercad-reload", String(Date.now()));
+              location.reload();
+            }
+          })
+          .catch(() => {});
+      }
       setTimeout(() => this.connect(), 1000);
     };
   }
@@ -175,6 +190,7 @@ export class Engine {
 
   onStatus(l: (up: boolean) => void) {
     this.statusListeners.add(l);
+    l(this.connected); // the socket may have opened before this listener was added
     return () => {
       this.statusListeners.delete(l);
     };

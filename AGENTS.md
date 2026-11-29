@@ -32,6 +32,7 @@ engine/                     Python package `layercad` (uv project, Python 3.12)
     docs/llms.txt  the modeling guide the AI reads (served by the get_api_docs tool)
   tests/        pytest
 app/                        React + TypeScript + Vite UI (Monaco editor, three.js viewer)
+desktop/                    LayerCAD.app (Tauri 2 shell + bundled Python); desktop/README.md
 examples/                   example models; also used by the tests and shipped as starters
 evals/                      eval tasks (requests + checkable expectations), reference solutions, agent runner
 scripts/                    sync-package-assets.sh (build app, copy UI + starters into the package)
@@ -51,6 +52,7 @@ cd engine && uv run layercad serve ../examples                # app at :8765
 cd app && npm install && npx tsc -b && npx vite build            # typecheck + build UI
 ./scripts/sync-package-assets.sh   # after changing app/ or examples/ (a test enforces it)
 cd engine && uv build --wheel      # the installable package (UI, starters, profiles inside)
+desktop/scripts/build-mac.sh       # LayerCAD.app + .dmg (needs Rust); see desktop/README.md
 ```
 
 ## How a request flows
@@ -110,6 +112,11 @@ Model code always runs in the **worker process** (`server/pool.py`), never in th
   `layercad setup claude`), and update `docs/getting-started.md`.
 
 ## Gotchas we already hit (save yourself the time)
+
+- **Desktop app:** see desktop/README.md "Gotchas" (hidden WebKit windows don't paint;
+  never cache the page; "Connect to Claude" edits your real Claude settings).
+- **uv's Python folders are symlinks** (`cpython-3.12-macos-...` -> `cpython-3.12.16-...`):
+  copy with `cd "$dir" && pwd -P` first, or you'll modify uv's own Python.
 
 - **Polygon winding:** `extrude(Polygon(...clockwise...), h)` goes *down*. Always pass
   `dir=(0, 0, 1)`. The `cavity` check exists because of this.

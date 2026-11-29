@@ -110,7 +110,10 @@ from Ben's wishlist on 2026-11-29.
     PrusaSlicer exports verified. (wishlist)
 12. **Public release.** Block network access from model code, publish to PyPI, docs site,
     gallery; then flip the repo public.
-13. **Desktop app** (Tauri; signed and notarized on macOS).
+13. **Desktop app** — *partly done (2026-11-29)*: LayerCAD.app for macOS (Tauri 2 +
+    bundled Python, .dmg, Connect to Claude, engine lifecycle; desktop/README.md).
+    Left: an Apple Developer ID to sign and notarize, auto-update, Windows and Linux
+    builds, a smaller download (358 MB dmg; trim unused build123d dependencies).
 14. **OpenSCAD backend** (`.scad` with BOSL2).
 15. **Constraint 2D sketcher** (planegcs; sketches saved as code).
 16. **Polish.** Colour picker per body in the app (edits the code); Python autocomplete;

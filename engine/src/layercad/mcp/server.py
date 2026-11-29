@@ -37,9 +37,9 @@ When the user wants to see or print the result: open_in_app / open_in_slicer."""
 class _Remote:
     """Talks to a running LayerCAD app over its WebSocket API."""
 
-    def __init__(self, state: dict[str, Any]):
+    def __init__(self, state: dict[str, Any], client: str = "mcp"):
         self.state = state
-        self.url = f"ws://127.0.0.1:{state['port']}/ws?token={state['token']}&client=mcp"
+        self.url = f"ws://127.0.0.1:{state['port']}/ws?token={state['token']}&client={client}"
         self.ws = None
         self.ids = itertools.count(1)
         self.lock = asyncio.Lock()
@@ -369,27 +369,22 @@ async def restore_version(name: str, version: str | None = None) -> str:
 
 @mcp.tool()
 async def open_in_app(name: str) -> str:
-    """Show a model in the LayerCAD app (opens the user's browser; starts the app if it
-    isn't running). Use when the user wants to see, tweak or click around a model."""
-    from ..cli import app_url, running_server
+    """Show a model in the LayerCAD app (the desktop app or a browser tab; starts it if
+    it isn't running). Use when the user wants to see, tweak or click around a model."""
+    from ..cli import app_url, launch, running_server, show
 
     st = running_server()
     if st:
         await _engine(fresh=True)
         await _call("focus", _model(name, None, None, None))
-        _open(app_url(st["port"], name))
-        return f"Opened {name} in LayerCAD at {app_url(st['port'])}."
-    exe = shutil.which("layercad")
-    cmd = [exe, "open", name] if exe else [sys.executable, "-m", "layercad.cli", "open", name]
-    subprocess.Popen(cmd, start_new_session=True, stdout=subprocess.DEVNULL,
-                     stderr=subprocess.DEVNULL)
-    for _ in range(60):
-        await asyncio.sleep(0.25)
-        st = running_server()
-        if st:
-            await _engine(fresh=True)
-            return f"Started LayerCAD and opened {name} at {app_url(st['port'])}."
-    return "Started LayerCAD; it's taking a while to come up. It will open in the browser."
+        await asyncio.to_thread(show, st, None)
+        return f"Opened {name} in LayerCAD."
+    st = await asyncio.to_thread(launch, name)
+    if st:
+        await _engine(fresh=True)
+        await _call("focus", _model(name, None, None, None))
+        return f"Started LayerCAD and opened {name}."
+    return "Started LayerCAD; it's taking a while to come up. It will open on its own."
 
 
 SLICERS = {"bambu": "BambuStudio", "orca": "OrcaSlicer", "prusa": "PrusaSlicer"}

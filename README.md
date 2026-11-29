@@ -38,6 +38,13 @@ def model(p):
 
 ## Quick start
 
+**Mac app:** download `LayerCAD-<version>-mac-arm64.dmg` from
+[Releases](https://github.com/benjaminard/layercad/releases), drag LayerCAD to
+Applications and open it. It asks once whether to connect Claude. Nothing else to install.
+(Until releases are signed: right-click > Open the first time.)
+
+**Or with uv** (any OS; also gives you the `layercad` command):
+
 ```bash
 uv tool install git+https://github.com/benjaminard/layercad#subdirectory=engine
 layercad                  # opens the app; creates ~/LayerCAD with starter models

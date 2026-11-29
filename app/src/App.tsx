@@ -182,7 +182,7 @@ export default function App() {
             if (ev.by === "mcp") setAiNote("Claude updated this model");
             if (history) loadHistory();
           }
-        } else if (ev.event === "focus" && ev.by === "mcp") {
+        } else if (ev.event === "focus" && ev.by !== "app") {
           const abs = ev.model.path;
           const rel = workspace && abs.startsWith(workspace + "/") ? abs.slice(workspace.length + 1) : abs;
           const p = ev.model.params && Object.keys(ev.model.params).length ? ev.model.params : null;
@@ -191,7 +191,7 @@ export default function App() {
             setModels((ms) => (ms.includes(rel) ? ms : [...ms, rel].sort()));
             setPath(rel);
           } else if (p) setParams(p);
-          setAiNote("Claude is working on this model");
+          if (ev.by === "mcp") setAiNote("Claude is working on this model");
         }
       }),
     [path, saved, workspace, history, loadHistory],

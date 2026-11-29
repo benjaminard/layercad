@@ -1,0 +1,19 @@
+[package]
+name = "layercad-desktop"
+version = "0.1.0"
+description = "LayerCAD: CAD for 3D printing, built for AI"
+license = "Apache-2.0"
+edition = "2021"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+serde_json = "1"
+libc = "0.2"
+
+[profile.release]
+lto = true
+strip = true
