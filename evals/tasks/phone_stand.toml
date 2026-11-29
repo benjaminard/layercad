@@ -1,0 +1,5 @@
+prompt = "A desk phone stand that holds a phone up to 12 mm thick at about 65 degrees, with a slot at the bottom for a charging cable."
+[expect]
+max_errors = 0
+support_free = true
+size_max = [120, 120, 140]

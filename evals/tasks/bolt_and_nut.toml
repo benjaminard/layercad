@@ -1,0 +1,5 @@
+prompt = "A printable M10 bolt, 30 mm long with a hex head, and a matching nut, as two separate parts."
+[expect]
+max_errors = 0
+support_free = true
+bodies = 2

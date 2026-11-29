@@ -69,9 +69,11 @@ def tap(part: Part, at: Location, size: str | None = None, depth: float = 10, *,
     _warn_fine(p)
     th = IsoThread(major_diameter=dia, pitch=p, length=depth, external=False,
                    end_finishes=("fade", "fade"), manufacturing_compensation=_comp())
-    bore = Cylinder(th.root_radius, depth + 0.02, align=_BOTTOM)
+    # The bore runs a hair past both ends, so a tap as deep as the part goes cleanly
+    # through instead of leaving a paper-thin skin.
+    bore = Cylinder(th.root_radius, depth + 0.04, align=_BOTTOM)
     down = Pos(0, 0, -depth)  # the tool points into the face, like hole()
-    out = part - at * down * Pos(0, 0, 0.01) * bore
+    out = part - at * down * Pos(0, 0, -0.02) * bore
     return out + at * down * th
 
 

@@ -27,6 +27,7 @@ engine/                     Python package `layercad` (uv project, Python 3.12)
   tests/        pytest
 app/                        React + TypeScript + Vite UI (Monaco editor, three.js viewer)
 examples/                   example models; also used by the tests and shipped as starters
+evals/                      eval tasks (requests + checkable expectations), reference solutions, agent runner
 scripts/                    sync-package-assets.sh (build app, copy UI + starters into the package)
 docs/                       guides, API reference, decisions (ADRs), recipes
 ```

@@ -1,0 +1,7 @@
+prompt = "A wall hook for 8 mm thick towel loops, screwed to the wall with two M4 countersunk screws. Make the rod size a parameter."
+[expect]
+max_errors = 0
+support_free = true
+size_max = [60, 60, 120]
+holes = [{d_min = 4.3, d_max = 5.5, count = 2}]
+params = ["rod"]

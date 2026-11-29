@@ -1,0 +1,7 @@
+prompt = "A small box, 60 x 40 x 30 mm outside, with a sliding lid that fits with a sliding fit. Print the box and lid as separate pieces."
+[expect]
+max_errors = 0
+support_free = true
+bodies = 2
+size_max = [160, 120, 40]
+volume_max = 60000

@@ -1,0 +1,7 @@
+prompt = "A 90 mm round drink coaster with a raised rim and a star inlay in a second colour."
+[expect]
+max_errors = 0
+support_free = true
+filaments_min = 2
+size_min = [85, 85, 3]
+size_max = [100, 100, 12]

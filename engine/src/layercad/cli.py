@@ -119,6 +119,9 @@ def main(argv: list[str] | None = None) -> int:
     st.add_argument("what", choices=["claude"])
     st.add_argument("--remove", action="store_true", help="disconnect instead")
     st.add_argument("--dry-run", action="store_true", help="show what would change")
+    ev = sub.add_parser("eval", help="score a model against an eval task")
+    ev.add_argument("task", help="evals/tasks/<id>.toml")
+    ev.add_argument("model", help="the model file to score")
     c = sub.add_parser("config", help="show or change settings")
     c.add_argument("key", nargs="?")
     c.add_argument("value", nargs="?")
@@ -158,6 +161,12 @@ def main(argv: list[str] | None = None) -> int:
         changes = setup_claude.run(remove=a.remove, dry_run=a.dry_run)
         print(setup_claude.report(changes, a.remove, a.dry_run))
         return 0
+    if a.cmd == "eval":
+        from .evals import load_task, score
+
+        r = score(load_task(a.task), a.model)
+        print(r.summary())
+        return 0 if not r.failed else 1
     if a.cmd == "config":
         if a.key and a.value is not None:
             try:

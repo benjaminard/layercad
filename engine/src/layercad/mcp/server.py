@@ -148,6 +148,32 @@ def guide_resource() -> str:
     return _guide()
 
 
+DESIGN_BRIEF = """You're designing a 3D-printable part with LayerCAD. The request:
+
+{request}
+
+Before modeling, make sure you know (ask the user only for what's missing and matters):
+1. What it does and what it touches: what it attaches to, holds or fits around, and the
+   real measurements of those things (ask them to measure with calipers if it must fit).
+2. Key sizes and limits: overall size, wall/plate thickness, screw sizes, clearances.
+3. Forces: what loads it, from which direction (so layers aren't pulled apart).
+4. Printer and material (default: their profile; list_printers_and_materials), and
+   colours if it's multi-colour.
+5. What they'll want to tweak later: make those Params.
+
+Then: get_api_docs once; write_model; render_views and actually look; check_print; if
+supports are needed run make_support_free; fix every error and warning you can; then
+show it (open_in_app) and offer open_in_slicer. Finish with the part's size, what it
+fits, the parameters they can change, and anything that needs their judgement."""
+
+
+@mcp.prompt(name="design_part", title="Design a printable part",
+            description="Turns a plain-language request into a printable LayerCAD model, "
+                        "asking for missing requirements first.")
+def design_part(request: str) -> str:
+    return DESIGN_BRIEF.format(request=request)
+
+
 @mcp.tool()
 def get_api_docs() -> str:
     """The LayerCAD modeling guide: API, selectors, hardware holes, fits, threads, joints,

@@ -1,0 +1,6 @@
+prompt = "A desk-edge cable clip that holds three 6 mm cables side by side and screws on with one M3 screw."
+[expect]
+max_errors = 0
+support_free = true
+size_max = [70, 40, 40]
+holes = [{d_min = 3.2, d_max = 4.2, count = 1}]

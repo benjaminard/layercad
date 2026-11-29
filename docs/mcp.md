@@ -38,6 +38,12 @@ Models are referred to by name: `"hook"` means `hook.py` in the models folder.
 
 Errors come back as readable messages (e.g. "no model 'x' in ~/LayerCAD").
 
+## Prompt
+
+`design_part(request)`: an MCP prompt (in Claude Code: type `/` and pick it) that turns a
+plain-language request into a design brief: it asks for missing requirements (what it
+fits, sizes, loads, printer, colours, what to make adjustable), then runs the loop below.
+
 ## The loop that works
 
 1. `get_api_docs` once.

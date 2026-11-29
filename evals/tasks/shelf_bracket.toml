@@ -1,0 +1,6 @@
+prompt = "A shelf bracket that holds a 20 mm shelf 150 mm deep off the wall, with two M5 screw holes into the wall. It must print without supports."
+[expect]
+max_errors = 0
+support_free = true
+size_min = [100, 20, 100]
+holes = [{d_min = 5.2, d_max = 6.5, count = 2}]

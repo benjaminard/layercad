@@ -1,0 +1,5 @@
+prompt = "A print-in-place hinge 50 mm long that prints flat in one piece and folds off the bed."
+[expect]
+max_errors = 0
+support_free = true
+size_min = [45, 20, 3]

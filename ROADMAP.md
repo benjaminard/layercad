@@ -52,7 +52,10 @@ from Ben's wishlist on 2026-11-29.
 
 ### Tier 1: quality foundation (makes everything after it measurably better)
 
-1. **AI evals + requirement briefs.** `evals/`: ~30 plain-language requests scored
+1. **AI evals + requirement briefs.** PARTLY DONE: 8 tasks with reference solutions (CI
+   scores them 100%), `layercad eval`, `evals/run_agent.py`, MCP prompt `design_part`.
+   Next: grow to ~30 tasks; run the agent runner nightly and track the score.
+   Original plan: `evals/`: ~30 plain-language requests scored
    automatically (builds, watertight, checks pass, dimensions, no supports), run in CI.
    Plus an MCP prompt `design_part` that asks the right questions (what it attaches to,
    key dimensions, load, printer, material, colours) so requests produce great results.
