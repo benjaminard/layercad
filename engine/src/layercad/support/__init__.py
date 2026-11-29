@@ -45,7 +45,8 @@ class Plan:
             "after_orientation_area_mm2": round(self.after_orient_area, 1),
             "orientations": [{"group": o.group, "rotation": list(o.rotation),
                               "before_mm2": round(o.before_area, 1),
-                              "after_mm2": round(o.after_area, 1), "improved": o.improved}
+                              "after_mm2": round(o.after_area, 1), "improved": o.improved,
+                              "for_strength": bool(getattr(o, "for_strength", False))}
                              for o in self.orientations],
             "fixes": [f.to_dict() for f in self.fixes],
             "code": self.code,
@@ -68,7 +69,7 @@ class Plan:
             lines.append(f"- {f.body} face {f.face}: {f.description}")
         if self.after_orient_area <= 0.5 and self.before_area > 0.5:
             lines.append("Re-orienting alone makes it support-free.")
-        elif not coded:
+        elif not coded and self.after_orient_area > 0.5:
             lines.append("No automatic geometry fix found for the remaining overhangs.")
         return "\n".join(lines)
 

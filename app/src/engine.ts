@@ -53,7 +53,7 @@ export type SupportFix = {
 export type SupportPlan = {
   before_area_mm2: number;
   after_area_mm2: number;
-  orientations: { group: string; rotation: number[]; before_mm2: number; after_mm2: number; improved: boolean }[];
+  orientations: { group: string; rotation: number[]; before_mm2: number; after_mm2: number; improved: boolean; for_strength?: boolean }[];
   fixes: SupportFix[];
   code: string | null;
   summary: string;

@@ -49,6 +49,10 @@ export default function App() {
   const [material, setMaterial] = useState("pla");
   const [supportFree, setSupportFree] = useState(false);
   const [plan, setPlan] = useState<SupportPlan | null>(null);
+  const planRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (plan) planRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [plan]);
   const [history, setHistory] = useState<
     { id: string; time: string; by: string; note: string; lines: number }[] | null
   >(null);
@@ -491,48 +495,6 @@ export default function App() {
             </div>
           )}
 
-          {plan && (
-            <div className="card plan">
-              <h3>Make support-free</h3>
-              <p>
-                Support needed: <b>{Math.round(plan.before_area_mm2)} mm²</b> →{" "}
-                <b>{Math.round(plan.after_area_mm2)} mm²</b>
-              </p>
-              {plan.orientations
-                .filter((o) => o.improved)
-                .map((o) => (
-                  <div key={o.group} className="fix">
-                    <b>Lay it differently</b>: rotate ({o.rotation.join(", ")})
-                    {plan.orientations.length > 1 ? ` (${o.group})` : ""}. The design doesn't change.
-                  </div>
-                ))}
-              {plan.fixes.map((f, i) => (
-                <div key={i} className={`fix ${f.code ? "" : "advice"}`}>
-                  <b>{f.kind.replace("_", " ")}</b>: {f.description}
-                  {f.code && <code>{f.code}</code>}
-                </div>
-              ))}
-              {!plan.code && plan.before_area_mm2 > 0 && (
-                <p className="muted">No automatic change found; see the advice above.</p>
-              )}
-              <div className="row">
-                {plan.code && (
-                  <button
-                    className="primary"
-                    onClick={() => {
-                      setCode(plan.code!);
-                      setPlan(null);
-                      flash("Changes added to the editor. Save to keep them.");
-                    }}
-                  >
-                    Apply changes
-                  </button>
-                )}
-                <button onClick={() => setPlan(null)}>Dismiss</button>
-              </div>
-            </div>
-          )}
-
           {paramSpecs.length > 0 && (
             <div className="card">
               <h3>Parameters</h3>
@@ -572,6 +534,52 @@ export default function App() {
                   </button>
                 )}
               </div>
+          {plan && (
+            <div className="plan" ref={planRef}>
+              <h4>{plan.before_area_mm2 > 0.5 ? "Make support-free" : "Fix orientation"}</h4>
+              {plan.before_area_mm2 > 0.5 && (
+                <p>
+                  Support needed: <b>{Math.round(plan.before_area_mm2)} mm²</b> →{" "}
+                  <b>{Math.round(plan.after_area_mm2)} mm²</b>
+                </p>
+              )}
+              {plan.orientations
+                .filter((o) => o.improved)
+                .map((o) => (
+                  <div key={o.group} className="fix">
+                    <b>Lay it differently</b>
+                    {o.for_strength ? " so the load runs along the layers (much stronger)" : ""}: rotate (
+                    {o.rotation.join(", ")})
+                    {plan.orientations.length > 1 ? ` (${o.group})` : ""}. The design doesn't change.
+                  </div>
+                ))}
+              {plan.fixes.map((f, i) => (
+                <div key={i} className={`fix ${f.code ? "" : "advice"}`}>
+                  <b>{f.kind.replace("_", " ")}</b>: {f.description}
+                  {f.code && <code>{f.code}</code>}
+                </div>
+              ))}
+              {!plan.code && plan.before_area_mm2 > 0 && (
+                <p className="muted">No automatic change found; see the advice above.</p>
+              )}
+              <div className="row">
+                {plan.code && (
+                  <button
+                    className="primary"
+                    onClick={() => {
+                      setCode(plan.code!);
+                      setPlan(null);
+                      flash("Changes added to the editor. Save to keep them.");
+                    }}
+                  >
+                    Apply changes
+                  </button>
+                )}
+                <button onClick={() => setPlan(null)}>Dismiss</button>
+              </div>
+            </div>
+          )}
+
               {result.warnings.map((w, i) => (
                 <div key={`w${i}`} className="finding warning">
                   {w}
