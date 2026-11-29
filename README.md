@@ -42,7 +42,9 @@ cd engine && uv sync                                    # install the engine
 uv run layercad serve ../examples                    # open http://127.0.0.1:8765
 ```
 
-Connect Claude Code (the app shows what Claude is doing while it's open):
+Connect Claude Code: open this folder in Claude Code and approve the `layercad` MCP
+server (configured in `.mcp.json`). Or register it globally (the app shows what Claude is
+doing while it's open):
 
 ```bash
 claude mcp add layercad -- uv run --project /path/to/layercad/engine layercad mcp

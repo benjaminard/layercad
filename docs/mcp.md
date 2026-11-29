@@ -2,7 +2,11 @@
 
 ## Setup
 
-Claude Code:
+**Easiest:** open this repository in Claude Code. The checked-in `.mcp.json` registers
+the `layercad` server (approve it when asked); it works on `examples/` by default — change
+`LAYERCAD_WORKSPACE` in `.mcp.json` to point at your own models folder.
+
+Claude Code from anywhere (CLI):
 ```bash
 claude mcp add layercad -- uv run --project /path/to/layercad/engine layercad mcp
 ```

@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "layercad": {
+      "command": "uv",
+      "args": ["run", "--project", "engine", "layercad", "mcp"],
+      "env": {
+        "LAYERCAD_WORKSPACE": "examples"
+      }
+    }
+  }
+}
