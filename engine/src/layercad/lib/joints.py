@@ -1,6 +1,7 @@
 """Joints that print in place or snap together, sized from the active profile's fits.
 
     hinge = pin_hinge(length=40, d=8, leaf=18)          # prints flat, moves off the bed
+    Body(lid, swing=hinge_swing(d=8, range=(0, 110)))    # the swing check turns it
     hook = snap_hook(length=10, width=6)                 # cantilever snap-fit latch
     part += peg(d=5, h=6); other -= on(f) * hole(d=5, depth=7, fit="snug")
 """
@@ -9,6 +10,7 @@ from __future__ import annotations
 
 from build123d import Align, Axis, Box, Cylinder, Part, Plane, Polygon, Pos, Rot, extrude
 
+from ..api import Swing
 from ..profiles import profile
 
 _MIN = (Align.MIN, Align.MIN, Align.MIN)
@@ -62,6 +64,20 @@ def pin_hinge(length: float = 40, d: float = 8, leaf: float = 15, thickness: flo
     return _compound(a, b)
 
 
+def hinge_swing(d: float = 8, range: tuple[float, float] = (0, 180), step: float = 10) -> Swing:
+    """The Swing of a pin_hinge(d=d)'s leaf B (the y > 0 leaf, without the pin): it turns
+    about the knuckle axis (along X at z = d/2); positive angles lift it off the bed.
+
+    Give it the same moves as the hinge, then hand it to the Body that carries leaf B, so
+    the `swing` check can turn that body through `range` and find what it hits:
+
+        place = Pos(10, 0, 0) * Rot(0, 0, 90)
+        hinge = place * pin_hinge(d=8)
+        Body(lid, name="lid", swing=place * hinge_swing(d=8, range=(0, 110)))
+    """
+    return Swing((0.0, 0.0, d / 2), (1.0, 0.0, 0.0), range, step)
+
+
 def _compound(*parts: Part) -> Part:
     from build123d import Compound
 
@@ -95,4 +111,4 @@ def peg(d: float = 5, h: float = 6, chamfer: float = 0.4) -> Part:
     return p
 
 
-__all__ = ["pin_hinge", "snap_hook", "peg"]
+__all__ = ["hinge_swing", "pin_hinge", "snap_hook", "peg"]

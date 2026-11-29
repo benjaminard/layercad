@@ -194,5 +194,5 @@ def _with_orientation(scene: Scene, group: str, rot) -> Scene:
     for b in scene.bodies:
         o = rot if b.object_name == group else orients[b.object_name]
         bodies.append(Body(b.shape, name=b.name, color=b.color, filament=b.filament,
-                           role=b.role, group=b.group, orientation=o))
+                           role=b.role, group=b.group, orientation=o, swing=b.swing))
     return Scene(*bodies)

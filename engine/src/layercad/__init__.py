@@ -17,7 +17,7 @@ A model file is plain Python:
 
 from build123d import *  # noqa: F401,F403  (the modeling language)
 
-from .api import API_VERSION, Body, Param, Params, PrintSettings, Scene
+from .api import API_VERSION, Body, Param, Params, PrintSettings, Scene, Swing
 from .lib import (
     Split, split_part, split_to_fit,
     GF_PITCH, GF_UNIT_H, gridfinity_baseplate, gridfinity_bin, skadis_mount,
@@ -26,7 +26,7 @@ from .lib import (
     rollup_door, rollup_strain, rollup_track, rollup_width,
     engrave, inlay, logo, text,
     ISO_COARSE, SCREWS, THROUGH, bottom, face, hole, insert_hole, nut_trap, on, peg,
-    pin_hinge, snap_hook, tap, teardrop, threaded_rod, top,
+    hinge_swing, pin_hinge, snap_hook, tap, teardrop, threaded_rod, top,
 )
 from .profiles import fit, profile
 from .reference import find as find_size

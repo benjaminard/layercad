@@ -20,7 +20,7 @@ import numpy as np
 
 from .api import Scene
 from .backends import EvalResult, ModelError, evaluate
-from .checks import assembly_collisions, run_checks
+from .checks import assembly_collisions, run_checks, swing_collisions
 from .export import FORMATS, export
 from .lib.selectors import describe_edges, describe_faces
 from .profiles import Profile, make_profile, use_profile
@@ -120,6 +120,7 @@ class Engine:
         if checks:
             rep = run_checks(self.printed(ref), ref.profile())
             rep.findings.extend(assembly_collisions(r.scene))
+            rep.findings.extend(swing_collisions(r.scene))
             out["checks"] = rep.to_dict()
             out["checks_summary"] = rep.summary()
             out["print_settings"] = self._settings(r.scene, rep)
@@ -211,7 +212,9 @@ class Engine:
 
     def check(self, ref: ModelRef) -> dict[str, Any]:
         rep = run_checks(self.printed(ref), ref.profile())
-        rep.findings.extend(assembly_collisions(self._build(ref).scene))
+        scene = self._build(ref).scene
+        rep.findings.extend(assembly_collisions(scene))
+        rep.findings.extend(swing_collisions(scene))
         return {**rep.to_dict(), "summary": rep.summary()}
 
     def topology(self, ref: ModelRef, body: str | None = None, kind: str = "faces",

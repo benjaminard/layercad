@@ -120,6 +120,7 @@ function, a tool, a guide rule), add a test, and add a row here.
 |---|---|---|
 | Hot Wheels garage | Passed build checks, failed at export (hole in the fine mesh) | watertight check also runs at export resolution |
 | Two-story garage | Ramp collided with wall trim; found by hand | `assembly` check (pieces colliding where placed) |
+| Garage | Door swing collisions checked by hand (back doors hit the ramp rails at 10–70°) | `Body(swing=Swing(...))`, `hinge_swing()`, `swing` check (turns the body through its range) |
 | Two-story garage | Eight pieces piled on one plate; one in the purge corner | multi-plate 3MF export; printers' `bed_exclude` zones |
 | Two-story garage | Assembled preview shown dropped on the bed | viewer Assembled / Print plate; `render_views(layout=)` |
 | Two-story garage | Checking the app needed screen control | `app_snapshot(view=)` MCP tool (can switch to the plate view) |

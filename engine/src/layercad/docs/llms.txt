@@ -78,6 +78,12 @@ insert_hole() or hole(screw=..., fit="tap") for small screws instead.
 ## Joints and fits
 pin_hinge(length=40, d=8, leaf=15, thickness=2.4, knuckles=5)  print-in-place hinge, flat,
     axis along X at y=0; two separate solids in one Part (one Body)
+hinge_swing(d=8, range=(0, 110))              how pin_hinge's leaf B (y > 0) moves: a Swing
+    about the knuckle axis, + lifts it off the bed. Move it with the hinge's own Pos/Rot,
+    swing.mirror(Plane.YZ) for a mirrored door; Swing(origin, direction, range) for others.
+    Body(place * lid, name="lid", swing=place * hinge_swing(...)): the swing check turns the
+    lid through its range (every 10 deg, assembled positions) and names what it hits and at
+    what angle. Give every door/lid a swing: the assembly check only sees the closed pose.
 snap_hook(length=10, width=6, catch=1)        cantilever snap-fit standing on z=0, catch +Y
 peg(d=5, h=6)                                 chamfered peg on z=0
 hole(d=5, depth=7, fit="snug")                matching hole: d + 2*fit + shrink compensation
@@ -172,7 +178,9 @@ walls -= rollup_track(door_y, floor_z, bend_z, run_end_y, inner_half, radius=20,
   positions and give each its print pose with orientation=(rx, ry, rz). The app shows
   Assembled and Print plate views; export packs pieces onto as many plates as needed.
 - render_views shows the assembly (layout="printed" for the plate view). The assembly check
-  warns when pieces collide where you put them.
+  warns when pieces collide where you put them; the swing check warns when a hinged piece
+  (Body(swing=...)) hits something as it opens (fix: trim the obstacle, raise the part, or
+  limit the range).
 - Stack storeys as separate pieces lined up with pegs (peg + hole with fit("sliding")).
 - A wall with a wide opening (> the material's bridge limit, 25 mm PLA) can't print standing
   up: make it a panel printed flat that slides into slots in the side walls.

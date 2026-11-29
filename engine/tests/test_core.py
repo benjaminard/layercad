@@ -275,3 +275,50 @@ def test_slicer_check_reports_time_and_filament():
     p = r["pieces"][0]
     assert p["ok"] and 60 < p["time_s"] < 7200 and 1 < p["weight_g"] < 100
     assert r["support_g"] == 0 and "Slicer check" in r["summary"]
+
+
+_SWING_MODEL = '''from layercad import *
+
+params = Params(shelf_z=Param(10.5, min=0, max=60), open_to=Param(120, min=0, max=180))
+
+
+def model(p):
+    hinge = pin_hinge(length=40, d=8, leaf=15)
+    frame, lid = sorted(hinge.solids(), key=lambda s: s.center().Y)   # leaf B (y > 0) moves
+    shelf = Pos(20, 18, p.shelf_z) * Box(40, 14, 5, align=(Align.CENTER, Align.CENTER, Align.MIN))
+    return Scene(Body(Part(frame.wrapped), name="frame"),
+                 Body(Part(lid.wrapped), name="lid", swing=hinge_swing(d=8, range=(0, p.open_to))),
+                 Body(shelf, name="shelf", group="shelf"))
+'''
+
+
+def test_swing_check_finds_a_lid_hitting_a_shelf_at_30_degrees(tmp_path):
+    """A hinged lid that runs into another piece as it opens (garage back doors vs ramp)."""
+    from layercad.engine import Engine, ModelRef
+
+    f = tmp_path / "lid.py"
+    f.write_text(_SWING_MODEL)
+    e = Engine()
+    hit = e.build(ModelRef.from_dict({"path": str(f)}))
+    sw = [x for x in hit["checks"]["findings"] if x["check"] == "swing"]
+    assert len(sw) == 1 and sw[0]["body"] == "lid"
+    assert "'shelf'" in sw[0]["message"] and "between 30 and" in sw[0]["message"]
+    assert sw[0]["limit"] == 20 and "(0, 20)" in sw[0]["hint"]
+    assert "swing" in e.check(ModelRef.from_dict({"path": str(f)}))["summary"]
+    # clears: the shelf out of reach, or the lid only opening as far as it's free
+    for params in ({"shelf_z": 40}, {"open_to": 20}):
+        ok = e.build(ModelRef.from_dict({"path": str(f), "params": params}))
+        assert not any(x["check"] == "swing" for x in ok["checks"]["findings"]), params
+
+
+def test_swing_moves_and_mirrors_like_its_shape():
+    from layercad import Plane, Pos, Rot, Swing, hinge_swing
+
+    s = Pos(5, 0, 0) * Rot(0, 0, 90) * hinge_swing(d=8, range=(0, 100))
+    assert s.origin == pytest.approx((5, 0, 4)) and s.direction == pytest.approx((0, 1, 0))
+    m = s.mirror(Plane.YZ)          # mirrored door: same axis, opposite sense
+    assert m.origin == pytest.approx((-5, 0, 4)) and m.range == (-100, 0)
+    assert Swing((0, 0, 0), (0, 0, 2), range=(-35, 50)).angles() == [
+        -35, -30, -20, -10, 10, 20, 30, 40, 50]
+    with pytest.raises(ValueError):
+        Swing((0, 0, 0), (0, 0, 0))

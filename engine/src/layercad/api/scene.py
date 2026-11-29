@@ -17,6 +17,86 @@ Role = Literal["part", "modifier", "support_blocker", "support_enforcer"]
 DEFAULT_COLORS = ["#E8E8E8", "#D33A2C", "#2C6FD3", "#2CA35A", "#F2B705", "#8E44AD", "#222222"]
 
 
+@dataclass(frozen=True)
+class Swing:
+    """How a hinged body moves: it turns about the axis through `origin` along
+    `direction`, by any angle in `range` (degrees, right-hand rule, 0 = as modelled).
+
+        Body(place * door, name="door", swing=place * hinge_swing(d=8, range=(0, 100)))
+
+    The `swing` check turns the body through its range every `step` degrees and reports
+    other bodies it runs into. Move a Swing exactly like the shape it belongs to:
+    `Pos(...) * Rot(...) * swing`, and `swing.mirror(Plane.YZ)` where the shape is mirrored.
+    """
+
+    origin: tuple[float, float, float]
+    direction: tuple[float, float, float]
+    range: tuple[float, float] = (0.0, 90.0)
+    step: float = 10.0
+
+    def __post_init__(self) -> None:
+        o = _vec(self.origin, "origin")
+        d = _vec(self.direction, "direction")
+        n = sum(c * c for c in d) ** 0.5
+        if n < 1e-9:
+            raise ValueError("Swing direction can't be zero; give the hinge axis, e.g. (1, 0, 0)")
+        try:
+            lo, hi = (float(v) for v in self.range)
+        except (TypeError, ValueError):
+            raise ValueError(f"Swing range must be (min, max) degrees, got {self.range!r}") from None
+        if lo > hi:
+            lo, hi = hi, lo
+        if self.step <= 0:
+            raise ValueError("Swing step must be positive (degrees)")
+        object.__setattr__(self, "origin", o)
+        object.__setattr__(self, "direction", tuple(c / n for c in d))
+        object.__setattr__(self, "range", (lo + 0.0, hi + 0.0))  # no -0.0
+        object.__setattr__(self, "step", float(self.step))
+
+    def angles(self) -> list[float]:
+        """The angles the check tries: every `step` from 0 out to both ends, ends included."""
+        lo, hi = self.range
+        out = {lo, hi}
+        k = 1
+        while k * self.step < max(abs(lo), abs(hi)):
+            a = k * self.step
+            out.update(x for x in (a, -a) if lo <= x <= hi)
+            k += 1
+        return sorted(round(a, 6) for a in out if a != 0)
+
+    def moved(self, loc: Any) -> "Swing":
+        """This swing moved by a build123d Location (so `Pos(...) * swing` works)."""
+        from build123d import Location, Vector
+
+        def at(p):
+            return (loc * Location(Vector(*p))).position
+
+        o = at(self.origin)
+        tip = at(tuple(a + b for a, b in zip(self.origin, self.direction)))
+        return Swing(tuple(o), tuple(tip - o), self.range, self.step)
+
+    def mirror(self, about: Any) -> "Swing":
+        """This swing mirrored over a build123d Plane. A mirror reverses the sense of
+        rotation, so the range is negated too: a mirrored door still opens the same way."""
+        po, n = tuple(about.origin), tuple(about.z_dir)
+
+        def refl(v, base=(0.0, 0.0, 0.0)):
+            rel = [a - b for a, b in zip(v, base)]
+            k = 2 * sum(a * b for a, b in zip(rel, n))
+            return tuple(a - k * c + b for a, c, b in zip(rel, n, base))
+
+        lo, hi = self.range
+        return Swing(refl(self.origin, po), refl(self.direction), (-hi, -lo), self.step)
+
+
+def _vec(v, what: str) -> tuple[float, float, float]:
+    try:
+        x, y, z = (float(c) for c in v)
+    except (TypeError, ValueError):
+        raise ValueError(f"Swing {what} must be (x, y, z), got {v!r}") from None
+    return (x, y, z)
+
+
 @dataclass
 class Body:
     """One printable piece.
@@ -41,8 +121,14 @@ class Body:
     # How this body's object lies on the bed, as Rot(x, y, z) degrees about its centre.
     # None = as modelled (or the model's `print_orientation`). Bodies in one group share it.
     orientation: tuple[float, float, float] | None = None
+    # A hinged part (door, lid): how it moves in the assembly. The `swing` check turns it
+    # through its range and reports what it hits. In scene (assembled) coordinates.
+    swing: Swing | None = None
 
     def __post_init__(self) -> None:
+        if self.swing is not None and not isinstance(self.swing, Swing):
+            raise ValueError(f"body '{self.name}': swing must be a Swing(origin, direction, "
+                             f"range=(0, 90)), got {type(self.swing).__name__}")
         if type(self.shape).__name__ == "MeshPart":  # imported mesh -> plain trimesh
             self.shape = self.shape.mesh
         self.orientation = _orient(self.orientation)

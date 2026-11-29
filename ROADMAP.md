@@ -44,6 +44,10 @@ Last updated: 2026-11-29 (overnight session).
   selector code uses each body's real variable name. Bridges now require support at both
   ends; tessellated cylinders no longer count as flat ceilings.
 - Tests: 35 pytest tests (incl. support-free: verdict, bridges, orientation, teardrops, code patching, end to end) (engine, checks, export structure, server security, threads/joints fit).
+- Swing check (2026-11-29, from the garage's back doors hitting the ramp): `Body(swing=
+  Swing(origin, direction, range, step))`, `hinge_swing(d, range)` for pin_hinge's moving
+  leaf; `swing_collisions` turns each hinged body through its range in the assembled scene
+  and reports the obstacle, the angles and the free range (runs in build_model/check_print).
 
 ## Next, in order of importance
 
@@ -139,6 +143,9 @@ from Ben's wishlist on 2026-11-29.
 
 ## Known issues
 
+- Swing check: one body moves at a time (two doors swinging into each other are each
+  checked against the other's closed pose); obstacles thinner than a `step` can slip between
+  steps; ~/LayerCAD/garage.py doesn't declare its doors' swings yet.
 - Support-free: a teardrop where two holes cross leaves a sub-0.1 mm sliver (reported as
   a small-details warning); gusset fix only for straight inside corners.
 

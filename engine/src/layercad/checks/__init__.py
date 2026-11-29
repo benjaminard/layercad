@@ -622,6 +622,89 @@ def assembly_collisions(scene: Scene) -> list[Finding]:
     return out
 
 
+def _turn(origin, direction, deg: float) -> list[list[float]]:
+    """3x4 matrix: rotate `deg` (right-hand rule) about the axis through origin along direction."""
+    k = np.asarray(direction, float)
+    a = math.radians(deg)
+    kx = np.array([[0, -k[2], k[1]], [k[2], 0, -k[0]], [-k[1], k[0], 0]])
+    r = np.eye(3) + math.sin(a) * kx + (1 - math.cos(a)) * kx @ kx
+    o = np.asarray(origin, float)
+    return np.hstack([r, (o - r @ o)[:, None]]).tolist()
+
+
+def swing_collisions(scene: Scene, tol: float = 0.01) -> list[Finding]:
+    """Hinged bodies (Body(swing=Swing(...))) that run into another body as they open.
+    Each one is turned through its range every `step` degrees in the assembled scene and
+    intersected with every other part where it stands. (Found by hand on the garage: the
+    upper back doors hit the ramp's side rails between 10 and 70 degrees.)"""
+    from ..scene import print_mesh
+
+    movers = [b for b in scene.bodies if b.role == "part" and b.swing is not None]
+    if not movers:
+        return []
+    mf, box = {}, {}
+    for b in scene.bodies:
+        if b.role != "part":
+            continue
+        try:
+            mf[b.name] = _manifold(print_mesh(b, "preview"))
+            bb = mf[b.name].bounding_box()
+            box[b.name] = (np.array(bb[:3]), np.array(bb[3:]))
+        except Exception:
+            continue
+    out = []
+    for body in movers:
+        if body.name not in mf:
+            continue
+        sw = body.swing
+        rest: dict[str, float] = {}   # overlap where modelled belongs to overlap/assembly
+        hits: dict[str, list[tuple[float, float]]] = {}
+        for a in sw.angles():
+            moved = mf[body.name].transform(_turn(sw.origin, sw.direction, a))
+            bb = moved.bounding_box()
+            lo, hi = np.array(bb[:3]), np.array(bb[3:])
+            for other, m in mf.items():
+                if other == body.name:
+                    continue
+                olo, ohi = box[other]
+                if (hi <= olo).any() or (ohi <= lo).any():
+                    continue
+                if other not in rest:
+                    rest[other] = (mf[body.name] ^ m).volume()
+                v = (moved ^ m).volume() - rest[other]
+                if v > tol:
+                    hits.setdefault(other, []).append((a, v))
+        if not hits:
+            continue
+        bad = sorted({a for hs in hits.values() for a, _ in hs})
+        tried = sw.angles()
+        up = [a for a in tried if a > 0]
+        down = [a for a in tried if a < 0][::-1]
+        free_hi = next((up[i - 1] if i else 0.0 for i, a in enumerate(up) if a in bad),
+                       sw.range[1])
+        free_lo = next((down[i - 1] if i else 0.0 for i, a in enumerate(down) if a in bad),
+                       sw.range[0])
+        for other, hs in hits.items():
+            angs = [a for a, _ in hs]
+            worst_a, worst_v = max(hs, key=lambda h: h[1])
+            span = (f"at {angs[0]:g} deg" if len(angs) == 1 else
+                    f"between {min(angs):g} and {max(angs):g} deg")
+            free = (f"it can only swing {free_lo:g} to {free_hi:g} deg of its "
+                    f"{sw.range[0]:g} to {sw.range[1]:g} deg range")
+            limit = f", or limit its range to ({free_lo:g}, {free_hi:g})"
+            if free_lo == free_hi == 0:
+                free = f"it can barely move (blocked within {sw.step:g} deg)"
+                limit = ""
+            out.append(Finding(
+                "swing", "warning", body.name,
+                f"hits '{other}' as it swings, {span} (worst {worst_v:.1f} mm^3 at "
+                f"{worst_a:g} deg); {free}",
+                value=round(worst_a, 1), limit=round(free_hi if worst_a > 0 else free_lo, 1),
+                hint=f"trim '{other}' where '{body.name}' passes, or move/raise the part (or "
+                     f"its hinge) so it clears{limit}"))
+    return out
+
+
 def run_checks(scene: Scene, profile: Profile, only: list[str] | None = None) -> Report:
     findings: list[Finding] = []
     meshes: dict[str, trimesh.Trimesh] = {}
@@ -704,6 +787,7 @@ def _merge_small_overhangs(findings: list[Finding]) -> list[Finding]:
     return keep
 
 
-ALL_CHECKS = [*CHECKS, "bed_contact", "overlap", "assembly"]
+ALL_CHECKS = [*CHECKS, "bed_contact", "overlap", "assembly", "swing"]
 
-__all__ = ["ALL_CHECKS", "CHECKS", "Finding", "Report", "assembly_collisions", "run_checks"]
+__all__ = ["ALL_CHECKS", "CHECKS", "Finding", "Report", "assembly_collisions", "run_checks",
+           "swing_collisions"]

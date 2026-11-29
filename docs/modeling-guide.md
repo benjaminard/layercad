@@ -164,6 +164,11 @@ Pitches under ~0.7 mm don't print well on a 0.4 mm nozzle; use inserts instead.
 ## Joints
 
 - `pin_hinge(length, d, leaf, thickness, knuckles, gap)` — prints flat in one piece.
+- `hinge_swing(d, range)` — the `Swing` of a pin_hinge's moving leaf. Put the moving leaf
+  and what it carries (door, lid) in its own Body with `swing=place * hinge_swing(...)`
+  (same `Pos`/`Rot` as the hinge; `swing.mirror(Plane.YZ)` for a mirrored copy), or give any
+  axis with `Swing(origin, direction, range=(0, 90), step=10)`. The `swing` check turns the
+  body through its range in the assembled scene and reports what it hits, at what angle.
 - `snap_hook(length, width, thickness, catch)` — cantilever latch.
 - Print-in-place parts must keep at least `fit("print_in_place")` of gap; the
   `fused_gaps` check enforces it.
@@ -186,4 +191,5 @@ return Scene(
 
 Builds report: watertight, sealed cavities, build volume, overhangs (bridges and tiny
 ones are info), wall/layer thickness, print-in-place gaps, bed contact, overlapping
-colours. Exports refuse on errors unless forced.
+colours, pieces colliding where they're assembled (`assembly`), and hinged bodies that hit
+something as they swing open (`swing`). Exports refuse on errors unless forced.

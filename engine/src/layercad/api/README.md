@@ -4,8 +4,9 @@
   (a model's parameter set). `Params.schema()` feeds the app's sliders and the AI;
   `Params.resolve(overrides)` validates (min/max/options) and returns the values object
   passed to `model(p)`.
-- `scene.py` — `Body` (one printable piece: shape, name, color, filament, role, group) and
-  `Scene` (a list of bodies). `Scene.coerce()` accepts a Scene, Body, list, or bare shape.
+- `scene.py` — `Body` (one printable piece: shape, name, color, filament, role, group,
+  orientation, swing), `Swing` (a hinged body's axis and range; moves with `Location * swing`
+  and `swing.mirror(plane)`) and `Scene` (a list of bodies). `Scene.coerce()` accepts a Scene, Body, list, or bare shape.
 - `__init__.py` — exports and `API_VERSION` (models may declare `layercad_api = "0.1"`).
 
 ## Rules

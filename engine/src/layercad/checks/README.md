@@ -15,6 +15,8 @@
 | `fused_gaps` | print-in-place parts closer than a printable gap |
 | `bed_contact` (per object) | nothing flat on the bed, or tall on a tiny base |
 | `overlap` (per scene) | bodies that overlap (shared volume prints in one colour) |
+| `assembly` (`assembly_collisions`, assembled scene) | separate pieces colliding where the model puts them |
+| `swing` (`swing_collisions`, assembled scene) | a `Body(swing=Swing(...))` turned through its range every `step` degrees hits another part (> 0.01 mm^3 beyond what it already overlaps at rest); reports the body, the angles and the free range |
 
 Small harmless overhang findings are merged into one line per body.
 
