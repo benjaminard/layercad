@@ -6,14 +6,14 @@ from .magnets import MAGNETS, captive_nut, magnet_pocket
 from .place import bottom, face, on, top
 from .split import Split, split_to_fit
 from .split import split as split_part
-from .remix import MeshPart, remix
+from .remix import MeshPart, remix, remix_parts
 from .text import engrave, inlay, logo, text
 from .threads import ISO_COARSE, tap, threaded_rod
 
 __all__ = [
     "Split", "split_part", "split_to_fit",
     "GF_PITCH", "GF_UNIT_H", "gridfinity_baseplate", "gridfinity_bin", "skadis_mount",
-    "MeshPart", "remix",
+    "MeshPart", "remix", "remix_parts",
     "MAGNETS", "captive_nut", "magnet_pocket",
     "engrave", "inlay", "logo", "text",
     "teardrop",

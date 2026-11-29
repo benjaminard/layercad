@@ -9,6 +9,8 @@
     m = m.scaled(1.2).resized(z=30)
     return Scene(Body(m, name="remix"))
 
+    parts = remix_parts("imports/stand.3mf")   multi-part files: {"Part 1": mesh, ...}
+
 Mesh booleans run in Manifold (fast and robust). Put the mesh on the left of + / - / &
 (`m + Box(...)`, not `Box(...) + m`). Relative paths are relative to the model file.
 Downloaded models keep their license: credit the author when you share a remix.
@@ -212,25 +214,136 @@ def remix(path: str | Path, *, part: str | None = None):
         return out if isinstance(out, Part) else Part(out.wrapped)
     if ext not in MESH_TYPES:
         raise ValueError(f"can't import {ext} files; use {STEP_TYPES + MESH_TYPES}")
+    if part is not None or ext == ".3mf":
+        parts = remix_parts(p)
+        if part is not None:
+            if part not in parts:
+                raise KeyError(f"no part '{part}' in {p.name}; parts: {list(parts)}")
+            return parts[part]
+        if len(parts) == 1:
+            return next(iter(parts.values()))
+        return MeshPart(_clean(trimesh.util.concatenate([m.mesh for m in parts.values()])),
+                        p.name)
     loaded = trimesh.load(str(p), force=None)
     if isinstance(loaded, trimesh.Scene):
-        geoms = loaded.geometry
-        if part is not None:
-            if part not in geoms:
-                raise KeyError(f"no part '{part}' in {p.name}; parts: {list(geoms)}")
-            meshes = [loaded.dump(concatenate=False)[list(geoms).index(part)]]
-        else:
-            meshes = loaded.dump(concatenate=False)
-        tm = trimesh.util.concatenate(meshes)
+        tm = trimesh.util.concatenate(loaded.dump(concatenate=False))
     else:
         tm = loaded
+    return MeshPart(_clean(tm), p.name)
+
+
+def _clean(tm: trimesh.Trimesh) -> trimesh.Trimesh:
     tm.merge_vertices()
     tm.update_faces(tm.nondegenerate_faces())
     tm.remove_unreferenced_vertices()
     trimesh.repair.fix_normals(tm)
     if not tm.is_watertight:
         trimesh.repair.fill_holes(tm)
-    return MeshPart(tm, p.name)
+    return tm
 
 
-__all__ = ["MeshPart", "remix"]
+def _bambu_meta(p: Path) -> tuple[dict[str, str], dict[str, str]]:
+    """From a Bambu Studio / OrcaSlicer 3MF: object/part id -> name, and part id ->
+    subtype (normal_part, modifier_part, negative_part, support_blocker, ...)."""
+    import zipfile
+    from xml.etree import ElementTree
+
+    try:
+        with zipfile.ZipFile(p) as z:
+            root = ElementTree.fromstring(z.read("Metadata/model_settings.config"))
+    except (KeyError, OSError, zipfile.BadZipFile, ElementTree.ParseError):
+        return {}, {}
+    names, subtypes = {}, {}
+    for el in root.iter():
+        if el.tag in ("object", "part") and el.get("id"):
+            name = next((m.get("value") for m in el.findall("metadata")
+                         if m.get("key") == "name"), None)
+            if name:
+                names.setdefault(el.get("id"), name)
+            if el.tag == "part" and el.get("subtype"):
+                subtypes[el.get("id")] = el.get("subtype")
+    return names, subtypes
+
+
+def _read_3mf(p: Path) -> list[tuple[str, trimesh.Trimesh]]:
+    """Each build item of a 3MF as (name, mesh in place). Uses lib3mf, which follows
+    components into sub-files the way slicers write them; slicer-only volumes
+    (modifiers, negative parts, support blockers) are left out."""
+    import lib3mf
+
+    model = lib3mf.get_wrapper().CreateModel()
+    reader = model.QueryReader("3mf")
+    reader.SetStrictModeActive(False)
+    reader.ReadFromFile(str(p))
+    names, subtypes = _bambu_meta(p)
+
+    def mat(t) -> np.ndarray:  # 3MF row-vector 4x3 -> column-vector 4x4
+        m = np.eye(4)
+        for i in range(4):
+            for j in range(3):
+                m[j, i] = t.Fields[i][j]
+        return m
+
+    def collect(res, transform: np.ndarray, acc: list) -> None:
+        rid = res.GetResourceID()
+        if res.IsMeshObject():
+            mo = model.GetMeshObjectByID(rid)
+            verts = np.array([v.Coordinates[:] for v in mo.GetVertices()], float)
+            tris = np.array([t.Indices[:] for t in mo.GetTriangleIndices()], np.int64)
+            if len(tris):
+                tm = trimesh.Trimesh(verts, tris, process=False)
+                tm.apply_transform(transform)
+                acc.append(tm)
+        elif res.IsComponentsObject():
+            co = model.GetComponentsObjectByID(rid)
+            for i in range(co.GetComponentCount()):
+                c = co.GetComponent(i)
+                sub = c.GetObjectResource()
+                if subtypes.get(str(sub.GetModelResourceID()), "normal_part") != "normal_part":
+                    continue
+                tc = mat(c.GetTransform()) if c.HasTransform() else np.eye(4)
+                collect(sub, transform @ tc, acc)
+
+    out = []
+    items = model.GetBuildItems()
+    while items.MoveNext():
+        item = items.GetCurrent()
+        res = item.GetObjectResource()
+        t = mat(item.GetObjectTransform()) if item.HasObjectTransform() else np.eye(4)
+        acc: list = []
+        collect(res, t, acc)
+        if acc:
+            name = (names.get(str(res.GetModelResourceID())) or res.GetName()
+                    or f"part {len(out) + 1}")
+            out.append((name, trimesh.util.concatenate(acc)))
+    return out
+
+
+def remix_parts(path: str | Path) -> dict[str, MeshPart]:
+    """Every part of a multi-part file (3MF/GLB/OBJ) as its own mesh, keyed by the name the
+    slicer or author gave it, in place. A single-part file gives one entry."""
+    p = _resolve(path)
+    if p.suffix.lower() == ".3mf":
+        pieces = _read_3mf(p)
+    else:
+        loaded = trimesh.load(str(p), force=None)
+        if not isinstance(loaded, trimesh.Scene):
+            return {p.stem: MeshPart(_clean(loaded), p.name)}
+        pieces = []
+        for node in loaded.graph.nodes_geometry:
+            transform, gname = loaded.graph[node]
+            tm = loaded.geometry[gname].copy()
+            tm.apply_transform(transform)
+            pieces.append((str(node), tm))
+    out: dict[str, MeshPart] = {}
+    for name, tm in pieces:
+        key, n = name, 2
+        while key in out:
+            key, n = f"{name} {n}", n + 1
+        out[key] = MeshPart(_clean(tm), f"{p.name}: {key}")
+    if not out:
+        raise ValueError(f"{p.name} has no printable parts")
+    return out
+
+
+__all__ = ["MeshPart", "remix", "remix_parts"]

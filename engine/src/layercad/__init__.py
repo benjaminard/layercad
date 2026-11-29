@@ -21,7 +21,7 @@ from .api import API_VERSION, Body, Param, Params, PrintSettings, Scene
 from .lib import (
     Split, split_part, split_to_fit,
     GF_PITCH, GF_UNIT_H, gridfinity_baseplate, gridfinity_bin, skadis_mount,
-    MeshPart, remix,
+    MeshPart, remix, remix_parts,
     MAGNETS, captive_nut, magnet_pocket,
     engrave, inlay, logo, text,
     ISO_COARSE, SCREWS, THROUGH, bottom, face, hole, insert_hole, nut_trap, on, peg,

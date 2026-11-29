@@ -125,17 +125,36 @@ class Hub:
             model = self.workspace / f"{name}_{n}.py"
             n += 1
         kind = "an editable solid (STEP)" if ext in STEP_TYPES else "a mesh"
-        model.write_text(f'''"""Remix of {filename} ({kind}). Credit the original author if you share it."""
-from layercad import *
+        n_parts = 1
+        if ext not in STEP_TYPES:
+            def _count() -> int:
+                from ..lib.remix import remix_parts
 
-
+                return len(remix_parts(dest))
+            try:
+                n_parts = await asyncio.to_thread(_count)
+            except Exception:
+                n_parts = 1
+        head = f'"""Remix of {filename} ({kind}). Credit the original author if you share it."""'
+        if n_parts > 1:
+            body = f'''
+def model():
+    # {n_parts} separate parts, each its own object on the plate, named as in the file.
+    parts = remix_parts("imports/{dest.name}")
+    # Change one by name, e.g.:
+    #   parts["Part 1"] -= parts["Part 1"].at("+Z") * hole(d=5, depth=4)
+    return Scene(*(Body(m, name=n, group=n) for n, m in parts.items()))
+'''
+        else:
+            body = f'''
 def model():
     part = remix("imports/{dest.name}")
     # Make your changes here, e.g.:
     #   part -= part.at("+Z") * hole(d=5, depth=4)      (meshes: place with part.at(side))
     #   part = part.resized(z=40)                        (meshes: scale to a size)
     return Scene(Body(part, name="{name}"))
-''')
+'''
+        model.write_text(f"{head}\nfrom layercad import *\n\n{body}")
         self.watch(str(model))
         await self.broadcast({"event": "file_changed", "path": str(model), "by": source})
         return {"model": str(model.relative_to(self.workspace)), "file": str(dest)}

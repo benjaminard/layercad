@@ -102,6 +102,8 @@ def check(name: str):
 
 
 def _faces(ctx: Ctx, tri_mask: np.ndarray) -> list[int]:
+    if not ctx.body.is_brep:  # a mesh has no B-rep faces to point at
+        return []
     return sorted({int(i) for i in ctx.face_ids[tri_mask]})
 
 
@@ -412,6 +414,8 @@ def _wall_thickness(ctx: Ctx) -> list[Finding]:
             if frac < 0.03:  # small details (thread run-outs, fine lettering): the
                 # slicer just drops them, the part still prints
                 sev = {"error": "warning", "warning": "info"}.get(sev, sev)
+                if frac < 0.003:  # a sliver (a thread run-out edge): just a note
+                    sev = "info"
                 kind = "small details"
                 what = "too fine to print; the slicer will drop or simplify them"
             out.append(Finding(

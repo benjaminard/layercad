@@ -121,6 +121,22 @@ def test_remix_mesh_and_step(tmp_path):
         remix(tmp_path / "bad.stl")
 
 
+def test_remix_parts_of_a_multi_object_3mf(tmp_path):
+    """MakerWorld-style 3MFs hold several named objects: each comes back on its own, in
+    place, under its slicer name (this needs trimesh's 3MF reader: networkx + lxml)."""
+    from layercad import remix_parts
+    from layercad.export import export_3mf
+
+    a = Box(20, 20, 10, align=(Align.CENTER, Align.CENTER, Align.MIN))
+    c = Pos(0, 0, 0) * Box(10, 10, 30, align=(Align.CENTER, Align.CENTER, Align.MIN))
+    export_3mf(Scene(Body(a, name="base", group="base"), Body(c, name="post", group="post")),
+               tmp_path / "two.3mf", make_profile())
+    parts = remix_parts(tmp_path / "two.3mf")
+    assert set(parts) == {"base", "post"}
+    assert parts["post"].size.Z == pytest.approx(30, abs=1e-3)
+    assert parts["base"].volume == pytest.approx(4000, rel=1e-3)
+
+
 def test_gridfinity_skadis_and_sizes():
     from layercad import (find_size, gridfinity_baseplate, gridfinity_bin, size,
                           skadis_mount)

@@ -105,6 +105,8 @@ size("aa_battery").d / find_size("battery") / lookup_size tool: batteries, USB, 
 
 ## Importing and remixing (import_model tool copies the file in and makes a model)
 part = remix("imports/thing.step")   STEP -> a normal build123d solid: everything works
+parts = remix_parts("imports/x.3mf") multi-part files (MakerWorld 3MFs): {"Part 1": MeshPart, ...},
+                                     each in place, named as in the slicer; modifiers left out
 m = remix("imports/thing.stl")       STL/3MF/OBJ -> MeshPart: m + x, m - x, m & x (mesh on
     the LEFT), Pos/Rot/on(face) * m, m.scaled(1.2), m.resized(z=40), m.on_bed(),
     m.cut_below(z), m.cut_above(z), m.size/.min/.max/.center, and
