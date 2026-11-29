@@ -17,6 +17,7 @@ Other slicers read the standard 3MF parts: geometry, names and colours (material
 from __future__ import annotations
 
 import json
+import math
 import uuid
 import zipfile
 from dataclasses import dataclass
@@ -66,7 +67,8 @@ class _Object:
     name: str
     parts: list[_Part]
     wrapper_id: int
-    offset: np.ndarray  # where the object sits on the plate
+    offset: np.ndarray  # where the object sits (in Bambu's all-plates coordinates)
+    plate: int = 1      # which plate it's on (1-based)
 
 
 def _uuid() -> str:
@@ -107,27 +109,53 @@ def _layout(scene: Scene, profile: Profile, quality: str) -> list[_Object]:
         size = hi - lo
         placed.append((name, parts, size))
     # Wrapper ids come after all part ids, as Bambu Studio numbers them.
-    # Shelf packing: biggest first, rows left to right, wrapping when a row is full, then
-    # the whole block is centred on the plate. Anything that doesn't fit stays in rows
-    # beyond the plate (press A / Arrange in the slicer to spread it over more plates).
-    order = sorted(range(len(placed)), key=lambda i: -placed[i][2][1])
-    spots: dict[int, tuple[float, float]] = {}
-    x = y = row_h = 0.0
+    # Shelf packing over as many plates as needed: biggest (deepest) first, rows left to
+    # right, a new row when one is full, a new plate when the plate is full; each plate's
+    # block is centred. Something bigger than the bed gets a plate of its own (the
+    # build_volume check reports it).
+    margin, gap = 5.0, 10.0
+    usable_x, usable_y = bed_x - 2 * margin, bed_y - 2 * margin
+    order = sorted(range(len(placed)), key=lambda i: (-placed[i][2][1], -placed[i][2][0]))
+    plates: list[dict] = []          # {"x", "y", "row_h", "items": {i: (cx, cy)}}
     for i in order:
         w, d = placed[i][2][0], placed[i][2][1]
-        if x > 0 and x + w > bed_x:
-            x, y, row_h = 0.0, y + row_h + gap, 0.0
-        spots[i] = (x + w / 2, y + d / 2)
-        x += w + gap
-        row_h = max(row_h, d)
-    used_w = max(sx + placed[i][2][0] / 2 for i, (sx, _) in spots.items())
-    used_d = max(sy + placed[i][2][1] / 2 for i, (_, sy) in spots.items())
-    ox = (bed_x - min(used_w, bed_x)) / 2
-    oy = (bed_y - min(used_d, bed_y)) / 2
-    for i, (name, parts, size) in enumerate(placed):
-        sx, sy = spots[i]
-        objects.append(_Object(name=name, parts=parts, wrapper_id=next_id,
-                               offset=np.array([ox + sx, bed_y - (oy + sy), 0.0])))
+        for pl in plates:
+            if pl["x"] > 0 and pl["x"] + w <= usable_x and pl["y"] + d <= usable_y:
+                spot = (pl["x"] + w / 2, pl["y"] + d / 2)       # same row
+            elif pl["y"] + pl["row_h"] + gap + d <= usable_y and w <= usable_x:
+                pl["y"] += pl["row_h"] + gap                     # next row
+                pl["x"], pl["row_h"] = 0.0, 0.0
+                spot = (w / 2, pl["y"] + d / 2)
+            else:
+                continue
+            pl["items"][i] = spot
+            pl["x"] += w + gap
+            pl["row_h"] = max(pl["row_h"], d)
+            break
+        else:
+            plates.append({"x": w + gap, "y": 0.0, "row_h": d, "items": {i: (w / 2, d / 2)}})
+
+    # Bambu Studio puts plate k (0-based) in a grid: cols = ceil-ish sqrt(n), and each
+    # plate 1.2 bed-widths from the last (PartPlate.cpp, LOGICAL_PART_PLATE_GAP = 1/5).
+    n = len(plates)
+    root = math.sqrt(n)
+    cols = int(round(root)) + (1 if root > round(root) else 0)
+    for k, pl in enumerate(plates):
+        px, py = (k % cols) * bed_x * 1.2, -(k // cols) * bed_y * 1.2
+        used_w = max(sx + placed[i][2][0] / 2 for i, (sx, _) in pl["items"].items())
+        used_d = max(sy + placed[i][2][1] / 2 for i, (_, sy) in pl["items"].items())
+        ox = (bed_x - min(used_w, bed_x)) / 2
+        oy = (bed_y - min(used_d, bed_y)) / 2
+        for i, (sx, sy) in pl["items"].items():
+            name, parts, size = placed[i]
+            objects.append(_Object(name=name, parts=parts, wrapper_id=0,
+                                   offset=np.array([px + ox + sx, py + bed_y - (oy + sy), 0.0]),
+                                   plate=k + 1))
+    # keep the model's own order, then number the wrappers
+    rank = {name: j for j, (name, _, _) in enumerate(placed)}
+    objects.sort(key=lambda o: rank[o.name])
+    for o in objects:
+        o.wrapper_id = next_id
         next_id += 1
     return objects
 
@@ -318,19 +346,24 @@ def _model_settings(objects: list[_Object], thumb: bool) -> str:
                 'facets_removed="0" facets_reversed="0" backwards_edges="0"/>\n'
                 '    </part>\n')
         out.append("  </object>\n")
-    out.append('  <plate>\n'
-               '    <metadata key="plater_id" value="1"/>\n'
-               '    <metadata key="plater_name" value=""/>\n'
-               '    <metadata key="locked" value="false"/>\n'
-               '    <metadata key="filament_map_mode" value="Auto For Flush"/>\n')
-    if thumb:
-        out.append('    <metadata key="thumbnail_file" value="Metadata/plate_1.png"/>\n')
-    for i, o in enumerate(objects):
-        out.append('    <model_instance>\n'
-                   f'      <metadata key="object_id" value="{o.wrapper_id}"/>\n'
-                   '      <metadata key="instance_id" value="0"/>\n'
-                   f'      <metadata key="identify_id" value="{100 + i}"/>\n'
-                   '    </model_instance>\n')
+    for k in sorted({o.plate for o in objects}):
+        out.append('  <plate>\n'
+                   f'    <metadata key="plater_id" value="{k}"/>\n'
+                   '    <metadata key="plater_name" value=""/>\n'
+                   '    <metadata key="locked" value="false"/>\n'
+                   '    <metadata key="filament_map_mode" value="Auto For Flush"/>\n')
+        if thumb and k == 1:
+            out.append('    <metadata key="thumbnail_file" value="Metadata/plate_1.png"/>\n')
+        for i, o in enumerate(objects):
+            if o.plate != k:
+                continue
+            out.append('    <model_instance>\n'
+                       f'      <metadata key="object_id" value="{o.wrapper_id}"/>\n'
+                       '      <metadata key="instance_id" value="0"/>\n'
+                       f'      <metadata key="identify_id" value="{100 + i}"/>\n'
+                       '    </model_instance>\n')
+        if k != max(o.plate for o in objects):
+            out.append("  </plate>\n")
     out.append("  </plate>\n  <assemble>\n")
     for o in objects:
         x, y, z = o.offset

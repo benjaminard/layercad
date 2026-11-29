@@ -166,3 +166,27 @@ def test_overlap_only_counts_within_one_printed_object():
                        make_profile(), only=["overlap"])
     assert any(f.check == "overlap" for f in same.findings)
     assert not any(f.check == "overlap" for f in apart.findings)
+
+
+def test_3mf_spreads_objects_over_plates_when_one_is_full(tmp_path):
+    """Too many objects for one bed -> a multi-plate Bambu project, each plate inside its
+    bed, nothing overlapping (lesson from the two-story garage)."""
+    import re
+    import zipfile
+
+    from layercad import Body, Box, Scene
+    from layercad.export import export_3mf
+    from layercad.lib.remix import _read_3mf
+    from layercad.profiles import make_profile
+
+    big = [Body(Box(110, 110, 20), name=f"block {i}", group=f"block {i}") for i in range(6)]
+    out = export_3mf(Scene(*big), tmp_path / "many.3mf", make_profile())
+    ms = zipfile.ZipFile(out).read("Metadata/model_settings.config").decode()
+    plates = re.findall(r'plater_id" value="(\d+)"', ms)
+    assert plates == ["1", "2"]                       # 4 fit on a 256 mm bed, then 2 more
+    boxes = [tm.bounds for _, tm in _read_3mf(out)]
+    for k, (lo, hi) in enumerate(boxes):
+        px = (lo[0] // (256 * 1.2)) * 256 * 1.2
+        assert lo[0] - px >= 0 and hi[0] - px <= 256 and lo[1] >= 0 and hi[1] <= 256
+        for lo2, hi2 in boxes[k + 1:]:
+            assert (hi[:2] <= lo2[:2]).any() or (hi2[:2] <= lo[:2]).any()   # no overlap
