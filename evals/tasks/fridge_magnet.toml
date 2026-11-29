@@ -1,0 +1,7 @@
+prompt = "A fridge magnet tag that says MILK, with two 8x2 mm magnets sealed inside so they can't fall out."
+[expect]
+max_errors = 0
+support_free = true
+text = true
+captive_inserts = 2
+size_max = [100, 50, 10]

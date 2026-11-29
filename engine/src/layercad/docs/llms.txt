@@ -88,6 +88,16 @@ name = on(top(part)) * inlay("HELLO", size=8, depth=0.6)       flush, second col
 part += on(face) * logo("logo.svg", width=30, height=0.8)      SVG artwork (filled paths)
 Use size >= 4 (bold) so strokes print; LayerCAD warns about text that's too small.
 
+## Magnets and sealed inserts
+part -= on(bottom(part)) * magnet_pocket("6x3")              open pocket, press fit
+magnet_pocket("6x3", fit="glue")                              looser, for glue
+part -= Pos(x, y, 0.6) * magnet_pocket("8x2", captive=True)   SEALED inside: the 3MF gets
+    a pause right after the pocket is printed so the user drops the magnet in
+part -= Pos(x, y, z) * captive_nut("M3")                      same for a hex nut
+Sizes: 3x2 4x2 5x2 5x3 6x2 6x3 8x2 8x3 10x2 10x3 10x5 12x3 12x5 15x3 20x3 20x5 (d x h).
+Leave >= 0.6 mm (3 layers) under and over a captive pocket; its axis must be vertical
+as printed. check_print reports the pause height.
+
 ## Support-free printing
 print_orientation = (90, 0, 0)   module-level: how the part lies on the bed (Rot x,y,z about
     its centre); design coordinates stay the same. Per object: Body(..., orientation=...).

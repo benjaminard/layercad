@@ -235,7 +235,8 @@ class Engine:
 
             buf = io.BytesIO()
             render_view(scene, "iso", 512).save(buf, "PNG")
-            kw = {"thumbnail": buf.getvalue(), "title": Path(ref.path).stem}
+            kw = {"thumbnail": buf.getvalue(), "title": Path(ref.path).stem,
+                  "pauses": [f.value for f in rep.findings if f.check == "captive_insert"]}
         path = export(scene, Path(out).expanduser(), prof, fmt, **kw)
         return {"ok": True, "exported": str(path), "format": fmt, "checks": rep.to_dict(),
                 "summary": f"Exported {path}.\n{rep.summary()}"}

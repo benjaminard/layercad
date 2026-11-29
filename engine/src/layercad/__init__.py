@@ -19,6 +19,7 @@ from build123d import *  # noqa: F401,F403  (the modeling language)
 
 from .api import API_VERSION, Body, Param, Params, Scene
 from .lib import (
+    MAGNETS, captive_nut, magnet_pocket,
     engrave, inlay, logo, text,
     ISO_COARSE, SCREWS, THROUGH, bottom, face, hole, insert_hole, nut_trap, on, peg,
     pin_hinge, snap_hook, tap, teardrop, threaded_rod, top,

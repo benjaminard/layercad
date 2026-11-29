@@ -10,6 +10,7 @@ and expects clean print checks), so keep them printable.
 | `hinge.py` | print-in-place `pin_hinge` with countersunk screw holes |
 | `jar.py` | coarse custom threads with `threaded_rod` and `tap`; jar and lid as separate objects (groups) |
 | `nameplate.py` | two-colour text with `inlay()` |
+| `fridge_magnet.py` | captive magnets: sealed pockets + automatic pause in the 3MF |
 | `fit_test.py` | calibration coupon: one hole per named fit plus a test peg |
 
 Run one: `cd engine && uv run layercad build ../examples/jar.py`, or open the folder

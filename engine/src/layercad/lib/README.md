@@ -11,6 +11,7 @@ Everything here is exported from `layercad/__init__.py` and documented for the A
 | `threads.py` | `threaded_rod(size or d+pitch, length)`, `tap(part, at, size, depth)`, `ISO_COARSE` (bd_warehouse IsoThread with FDM compensation) |
 | `joints.py` | `pin_hinge(...)` (print-in-place), `snap_hook(...)`, `peg(...)` |
 | `text.py` | `text()` raised, `engrave()` cut, `inlay()` flush second-colour letters, `logo()` from SVG; warns when strokes are thinner than the nozzle |
+| `magnets.py` | `magnet_pocket()` open or captive, `captive_nut()`, `MAGNETS` sizes; `match_captive()` lets the cavity check recognise sealed inserts and the exporter add a pause |
 | `selectors.py` | `face_selector`, `edge_selector`, `describe_faces/edges` — verified selector code for picked geometry |
 
 ## Conventions

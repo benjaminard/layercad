@@ -34,6 +34,16 @@ speed, plate temperatures) — see `export/bambu_presets.py`.
   0.2 nozzle and showed "Customized Preset … confirm the G-codes are safe".
 - Any `*_gcode` key in the project config triggers that same warning.
 
+## Pauses (captive magnets and nuts)
+
+`Metadata/custom_gcode_per_layer.xml`, format taken from Bambu Studio's source
+(`bbs_3mf.cpp`, `CustomGCode.hpp`): `<plate><plate_info id="1"/>` then one
+`<layer top_z="3" type="1" extruder="1" color="" extra="" gcode="M400 U1"/>` per pause
+(type 1 = PausePrint; `M400 U1` is Bambu's `machine_pause_gcode`), then
+`<mode value="SingleExtruder|MultiAsSingle"/>`. The pause runs before the layer whose top
+is `top_z`. NOT YET VERIFIED in the Bambu Studio GUI: open `examples/fridge_magnet.py`'s
+export and check the layer slider shows a pause at 3.0 mm.
+
 ## Bambu Studio command line
 
 `BambuStudio --export-3mf / --slice / --assemble / --load-settings / --load-filaments`

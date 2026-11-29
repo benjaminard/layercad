@@ -120,7 +120,8 @@ def _layout(scene: Scene, profile: Profile, quality: str) -> list[_Object]:
 
 def export_3mf(scene: Scene, path: str | Path, profile: Profile, *,
                dialect: str = "bambu", quality: str = "export",
-               thumbnail: bytes | None = None, title: str = "") -> Path:
+               thumbnail: bytes | None = None, title: str = "",
+               pauses: list[float] | None = None) -> Path:
     if dialect not in APP:
         raise ValueError(f"dialect must be one of {list(APP)}")
     path = Path(path)
@@ -190,6 +191,9 @@ def export_3mf(scene: Scene, path: str | Path, profile: Profile, *,
     if slicer:
         files["Metadata/project_settings.config"] = _project_settings(scene, profile, APP[dialect])
         files["Metadata/model_settings.config"] = _model_settings(objects, bool(thumbnail))
+        if pauses:
+            files["Metadata/custom_gcode_per_layer.xml"] = _pauses_xml(
+                sorted(set(pauses)), multi=len(scene.filaments) > 1)
         version = APP[dialect].split("-", 1)[1]
         files["Metadata/slice_info.config"] = (
             '<?xml version="1.0" encoding="UTF-8"?>\n<config>\n  <header>\n'
@@ -233,6 +237,17 @@ def _project_settings(scene: Scene, profile: Profile, app: str) -> str:
     if full:
         cfg = {**full, **cfg}
     return json.dumps(cfg, indent=4)
+
+
+def _pauses_xml(heights: list[float], multi: bool) -> str:
+    """Pause-at-layer entries in Bambu Studio's format (type 1 = PausePrint; the G-code
+    is the Bambu printers' machine_pause_gcode)."""
+    layers = "".join(f'<layer top_z="{z:g}" type="1" extruder="1" color="" extra="" '
+                     'gcode="M400 U1"/>\n' for z in heights)
+    mode = "MultiAsSingle" if multi else "SingleExtruder"
+    return ('<?xml version="1.0" encoding="utf-8"?>\n<custom_gcodes_per_layer>\n<plate>\n'
+            f'<plate_info id="1"/>\n{layers}<mode value="{mode}"/>\n</plate>\n'
+            '</custom_gcodes_per_layer>\n')
 
 
 def _esc(s: str) -> str:

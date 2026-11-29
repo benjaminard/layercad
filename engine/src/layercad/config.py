@@ -35,6 +35,8 @@ The starter models show the main features:
 - coaster.py   two colours (two filaments)
 - hinge.py     a print-in-place hinge
 - jar.py       printable threads, two separate parts
+- nameplate.py    text in a second colour
+- fridge_magnet.py  magnets sealed inside; the print pauses to drop them in
 - fit_test.py  print this to tune how tight parts fit on your printer
 
 Exports (3MF, STL, STEP) are saved in `exports/`.

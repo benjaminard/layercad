@@ -83,7 +83,7 @@ from Ben's wishlist on 2026-11-29.
    IKEA Skadis pegboard: helpers that make custom pieces fit the system. A reference
    library of measurements (IKEA Kallax/Alex/Skadis, common devices, batteries, hardware).
    Built from published specs, respecting each project's license. (wishlist)
-7. **Magnets and embedded hardware.** `magnet_pocket("6x2")` with press-fit sizes for
+7. DONE (needs a GUI check of the pause in Bambu Studio): **Magnets and embedded hardware.** `magnet_pocket("6x2")` with press-fit sizes for
    common magnets, captive pockets sealed over during printing, and an automatic
    pause-at-height written into the 3MF so you can drop them in. Same for nuts and
    inserts. (wishlist)

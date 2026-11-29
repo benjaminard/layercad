@@ -17,6 +17,7 @@ Expectations (all optional):
     params = ["width", "rod"]          parameters the model must expose
     holes = [{d_min = 4.4, d_max = 5.2, count = 2}]   round holes by diameter
     text = true                        has engraved/embossed text (many small faces)
+    captive_inserts = 2                sealed magnet/nut pockets recognised (print pauses)
     volume_max = 50000                 mm^3, to catch solid blocks where a shell was asked
 """
 
@@ -145,6 +146,11 @@ def score(task: dict[str, Any], model_path: str | Path, engine: Engine | None = 
             check(n >= h.get("count", 1),
                   f"{h.get('count', 1)} hole(s) {h.get('d_min', 0)}-{h.get('d_max', 'any')} mm "
                   f"(found {n}; all holes: {[round(d, 2) for d in diams]})")
+    if "captive_inserts" in ex:
+        n = sum(int(f["message"].split(" sealed")[0]) if f["message"][0].isdigit() else 1
+                for f in checks["findings"] if f["check"] == "captive_insert")
+        check(n >= ex["captive_inserts"],
+              f">= {ex['captive_inserts']} sealed inserts with a pause (got {n})")
     if ex.get("text"):
         faces = sum(len(bd.shape.faces()) for bd in scene.bodies if bd.is_brep)
         check(faces >= 40, f"has text or detailed lettering ({faces} faces)")

@@ -89,6 +89,15 @@ holes coming out small. Calibrate your own printer with `examples/fit_test.py`.
 Text smaller than about 4 mm (bold) has strokes thinner than the nozzle; LayerCAD warns
 with the line number. `examples/nameplate.py` shows a two-colour inlay.
 
+## Magnets and sealed inserts
+
+- `magnet_pocket("6x3")`: open pocket (cut from a face with `on()`), press fit;
+  `fit="glue"` for a looser pocket.
+- `magnet_pocket("8x2", captive=True)` / `captive_nut("M3")`: a sealed pocket placed
+  inside the part with `Pos()`. LayerCAD recognises it, reports "the print pauses at
+  3.00 mm", and writes that pause into the 3MF (Bambu Studio format), so the printer stops
+  for you to drop the magnet in. See `examples/fridge_magnet.py`.
+
 ## Threads
 
 ```python

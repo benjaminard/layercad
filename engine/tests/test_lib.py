@@ -66,3 +66,31 @@ def test_text_tools_and_logo(tmp_path):
                  "    return p\n")
     r = evaluate(m)
     assert any("thinner than one" in w and "line 5" in w for w in r.warnings), r.warnings
+
+
+def test_captive_magnets_pause_and_open_pockets(tmp_path):
+    import zipfile
+
+    from layercad import magnet_pocket
+    from layercad.engine import Engine, ModelRef
+
+    # open pocket: wider than the magnet, a bit deeper than it
+    tool = magnet_pocket("6x3")
+    bb = tool.bounding_box()
+    assert 6 < bb.size.X < 6.6 and 3.1 <= bb.size.Z < 3.3
+    m = tmp_path / "tag.py"
+    m.write_text("from layercad import *\n\ndef model():\n"
+                 "    t = Box(60, 20, 4.4, align=(Align.CENTER, Align.CENTER, Align.MIN))\n"
+                 "    for x in (-20, 20):\n"
+                 "        t -= Pos(x, 0, 0.6) * magnet_pocket('8x2', captive=True)\n"
+                 "    return t\n")
+    e = Engine()
+    ref = ModelRef.from_dict({"path": str(m)})
+    rep = e.check(ref)
+    caps = [f for f in rep["findings"] if f["check"] == "captive_insert"]
+    assert len(caps) == 1 and caps[0]["message"].startswith("2 sealed pockets")
+    assert caps[0]["value"] == pytest.approx(3.0)  # pocket top 2.8 -> pause before 3.0
+    assert not any(f["check"] == "cavity" for f in rep["findings"])  # not a "mistake"
+    out = e.export(ref, str(tmp_path / "tag.3mf"))
+    xml = zipfile.ZipFile(out["exported"]).read("Metadata/custom_gcode_per_layer.xml").decode()
+    assert 'top_z="3" type="1"' in xml and "M400 U1" in xml

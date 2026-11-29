@@ -130,9 +130,22 @@ def _watertight(ctx: Ctx) -> list[Finding]:
 def _cavity(ctx: Ctx) -> list[Finding]:
     """A sealed hollow inside a solid. Almost always a mistake: a cut that went the
     wrong way, or a tool that didn't reach the surface."""
+    from ..lib.magnets import match_captive
+
     out = []
     for comp in ctx.mesh.split(only_watertight=False):
         if comp.is_watertight and comp.volume < -1e-6:
+            insert = match_captive(comp.extents, ctx.profile)
+            if insert:
+                top = float(comp.bounds[1][2]) - ctx.bed_z
+                pause = _pause_height(top, ctx.profile)
+                out.append(Finding(
+                    "captive_insert", "info", ctx.body.name,
+                    f"sealed pocket for a {insert}: the print pauses at {pause:.2f} mm so "
+                    "you can drop it in (pause written into the 3MF)",
+                    value=round(pause, 3),
+                    hint="press it fully down before resuming; the next layers seal it in"))
+                continue
             c = comp.centroid
             out.append(Finding(
                 "cavity", "warning", ctx.body.name,
@@ -143,6 +156,14 @@ def _cavity(ctx: Ctx) -> list[Finding]:
                      "direction; a polygon listed clockwise extrudes downward "
                      "(use extrude(..., dir=(0, 0, 1)))"))
     return out
+
+
+def _pause_height(cavity_top: float, prof) -> float:
+    """The layer at which to pause: before printing the first layer that covers the
+    pocket. Slicers attach a pause to a layer's top height and run it before that layer."""
+    lh = prof.layer_height
+    n = math.floor(cavity_top / lh + 1e-6)  # layers fully below the ceiling
+    return round((n + 1) * lh, 4)
 
 
 @check("build_volume")
@@ -450,10 +471,28 @@ def run_checks(scene: Scene, profile: Profile, only: list[str] | None = None) ->
             findings.extend(_bed_contact(label, group_mesh, bed_z))
     if not only or "overlap" in only:
         findings.extend(_overlaps(scene, meshes))
-    findings = _merge_small_overhangs(findings)
+    findings = _merge_inserts(_merge_small_overhangs(findings))
     order = {s: i for i, s in enumerate(SEVERITIES)}
     findings.sort(key=lambda f: order[f.severity])
     return Report(findings=findings, profile=profile.describe())
+
+
+def _merge_inserts(findings: list[Finding]) -> list[Finding]:
+    """'2 x magnet 8x2' instead of one line per pocket."""
+    keep, groups = [], {}
+    for f in findings:
+        if f.check == "captive_insert":
+            groups.setdefault((f.body, f.message), []).append(f)
+        else:
+            keep.append(f)
+    for (body, msg), fs in groups.items():
+        f = fs[0]
+        if len(fs) > 1:
+            f = Finding(f.check, f.severity, body,
+                        msg.replace("sealed pocket for a", f"{len(fs)} sealed pockets, each for a"),
+                        value=f.value, hint=f.hint)
+        keep.append(f)
+    return keep
 
 
 def _merge_small_overhangs(findings: list[Finding]) -> list[Finding]:
