@@ -36,6 +36,8 @@ class Material:
     fits: dict[str, float] = field(default_factory=dict)
     slicer_filament: str = ""
     slicer_type: str = ""
+    # other preset names to try when a printer has no `slicer_filament` preset
+    slicer_filament_alt: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -122,6 +124,7 @@ def materials() -> dict[str, Material]:
             max_bridge_mm=d["max_bridge_mm"], hole_shrink_mm=d["hole_shrink_mm"],
             fits=dict(d["fits"]),
             slicer_filament=d.get("slicer_filament", ""), slicer_type=d.get("slicer_type", ""),
+            slicer_filament_alt=tuple(d.get("slicer_filament_alt", ())),
         )
         for k, d in _load_dir("materials").items()
     }

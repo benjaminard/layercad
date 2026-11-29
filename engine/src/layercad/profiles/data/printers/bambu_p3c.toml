@@ -1,0 +1,11 @@
+id = "bambu_p3c"
+name = "Bambu Lab P3C"
+vendor = "Bambu Lab"
+build_volume = [256, 256, 260]   # x, y, z in mm
+nozzles = [0.2, 0.4, 0.6, 0.8]
+default_nozzle = 0.4
+slicer = "bambu"
+slicer_printer = "Bambu Lab P3C"
+slicer_suffix = "P3C"   # Bambu preset family: 'Bambu PLA Basic @BBL P3C'
+# A tool changer (SwapTek): 7 docks, 5 PrintTools in the Combo. Each colour/material gets
+# its own toolhead, so multi-colour prints waste almost no filament on purging.

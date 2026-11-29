@@ -235,14 +235,28 @@ def _project_settings(scene: Scene, profile: Profile, app: str,
     pr, mat = profile.printer, profile.material
     sfx = f" @BBL {pr.slicer_suffix}" if pr.slicer_suffix else ""
     nozzle = f"{profile.nozzle:g}"
+    from .bambu_presets import machine_default, resolve
+
+    printer_id = f"{pr.slicer_printer} {nozzle} nozzle"
+    # Bambu names presets per printer family and nozzle, not always the same way
+    # ("Generic PCTG @BBL P3C 0.4 nozzle", "0.30mm Standard @BBL P3C 0.6 nozzle"): use the
+    # first name the installed Bambu Studio has, else the usual pattern.
+    lh = f"{profile.layer_height:.2f}mm Standard{sfx}"
+    process = (resolve("process", [lh, f"{lh} {nozzle} nozzle"])
+               or machine_default(printer_id, "default_print_profile") or lh)
+    names = [mat.slicer_filament, *mat.slicer_filament_alt]
+    if mat.slicer_type:
+        names.append(f"Generic {mat.slicer_type}")
+    tries = [f"{n}{sfx}{extra}" for n in names for extra in ("", f" {nozzle} nozzle")]
+    filament = resolve("filament", tries) or f"{mat.slicer_filament}{sfx}"
     cfg = {
         "version": app.split("-", 1)[1], "from": "project", "name": "project_settings",
         "printer_model": pr.slicer_printer,
-        "printer_settings_id": f"{pr.slicer_printer} {nozzle} nozzle",
-        "print_settings_id": f"{profile.layer_height:.2f}mm Standard{sfx}",
+        "printer_settings_id": printer_id,
+        "print_settings_id": process,
         "nozzle_diameter": [nozzle],
         "layer_height": f"{profile.layer_height:g}",
-        "filament_settings_id": [f"{mat.slicer_filament}{sfx}"] * n_slots,
+        "filament_settings_id": [filament] * n_slots,
         "filament_type": [mat.slicer_type or mat.name] * n_slots,
         "filament_colour": colours,
     }

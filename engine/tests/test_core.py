@@ -114,3 +114,28 @@ def test_3mf_objects_are_packed_onto_the_plate(tmp_path):
     xy = [tuple(map(float, m)) for m in re.findall(
         r'transform="1 0 0 0 1 0 0 0 1 ([\d.\-]+) ([\d.\-]+) [\d.\-]+" printable', model)]
     assert len(xy) == 3 and all(0 < x < 256 and 0 < y < 256 for x, y in xy)
+
+
+def test_p3c_presets_resolve_to_names_bambu_studio_has(tmp_path):
+    """The P3C names some presets differently (PCTG has ' 0.4 nozzle', no plain TPU 95A)."""
+    import json
+    import zipfile
+
+    import pytest
+
+    from layercad.export.bambu_presets import profiles_dir
+
+    if profiles_dir() is None or not (profiles_dir() / "machine/Bambu Lab P3C.json").exists():
+        pytest.skip("needs a Bambu Studio with P3C presets")
+    from layercad.engine import Engine, ModelRef
+
+    ex = Path(__file__).parents[2] / "examples" / "coaster.py"
+    for mat, want in (("pctg", "Generic PCTG @BBL P3C 0.4 nozzle"),
+                      ("tpu", "Bambu TPU 95A HF @BBL P3C")):
+        out = tmp_path / f"{mat}.3mf"
+        Engine().export(ModelRef.from_dict({"path": str(ex), "printer": "bambu_p3c",
+                                            "material": mat}), str(out), "3mf", force=True)
+        cfg = json.loads(zipfile.ZipFile(out).read("Metadata/project_settings.config"))
+        assert cfg["printer_settings_id"] == "Bambu Lab P3C 0.4 nozzle"
+        assert cfg["print_settings_id"] == "0.20mm Standard @BBL P3C"
+        assert set(cfg["filament_settings_id"]) == {want}

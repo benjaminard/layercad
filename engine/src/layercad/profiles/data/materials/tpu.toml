@@ -6,6 +6,7 @@ hole_shrink_mm = 0.25
 
 slicer_filament = "Bambu TPU 95A"   # filament preset name in Bambu Studio / OrcaSlicer
 slicer_type = "TPU"
+slicer_filament_alt = ["Bambu TPU 95A HF", "Generic TPU"]   # e.g. the P3C has no plain 95A
 
 [fits]
 press = 0.00

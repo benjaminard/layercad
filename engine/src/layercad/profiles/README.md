@@ -14,7 +14,7 @@ fit("sliding")     # radial clearance in mm on the active profile (scaled for bi
 
 ## Printer fields
 `id, name, vendor, build_volume [x,y,z], nozzles, default_nozzle, slicer ("bambu"/"orca"),
-slicer_printer` (Bambu preset model name), `slicer_suffix` (preset family: X1C, A1, A1M).
+slicer_printer` (Bambu preset model name), `slicer_suffix` (preset family: X1C, A1, A1M, P3C). Filament and process preset names are looked up in the installed Bambu Studio (`export/bambu_presets.resolve`), trying `slicer_filament_alt` and " <nozzle> nozzle" variants, because Bambu doesn't name them the same way for every printer.
 
 ## Material fields
 `id, name, max_overhang_deg, max_bridge_mm, hole_shrink_mm, slicer_filament, slicer_type,

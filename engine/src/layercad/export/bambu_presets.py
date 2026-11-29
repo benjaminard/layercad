@@ -56,6 +56,20 @@ def flattened(kind: str, name: str) -> dict | None:
     return merged
 
 
+def resolve(kind: str, candidates: list[str]) -> str | None:
+    """The first candidate preset name that this Bambu Studio has (None if none do, or
+    Bambu Studio isn't installed)."""
+    idx = _index(kind)
+    return next((c for c in candidates if c in idx), None)
+
+
+def machine_default(printer_preset: str, key: str) -> str | None:
+    """A value from a printer preset, e.g. its default_print_profile."""
+    flat = flattened("machine", printer_preset)
+    v = flat.get(key) if flat else None
+    return (v[0] if isinstance(v, list) and v else v) or None
+
+
 # Only plain material values: copying a whole preset drags in printer-specific keys that
 # make Bambu Studio switch printers and flag the project as "customized".
 KEEP = (
