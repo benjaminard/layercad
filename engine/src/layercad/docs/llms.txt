@@ -125,6 +125,9 @@ Leave >= 0.6 mm (3 layers) under and over a captive pocket; its axis must be ver
 as printed. check_print reports the pause height.
 
 ## Print settings (travel in the 3MF; say what the part is FOR)
+printer = "bambu_p1p"                             module level: the printer this model is for
+                                                  (overrides the user's default; ids from
+                                                  list_printers_and_materials)
 print_settings = PrintSettings("strong")          module level; intents: standard, strong,
     light, flexible, cosmetic (ironed top), watertight (holds liquid)
 PrintSettings("strong", infill=30, walls=5, pattern="gyroid", brim=0)   override any value

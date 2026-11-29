@@ -139,3 +139,15 @@ def test_p3c_presets_resolve_to_names_bambu_studio_has(tmp_path):
         assert cfg["printer_settings_id"] == "Bambu Lab P3C 0.4 nozzle"
         assert cfg["print_settings_id"] == "0.20mm Standard @BBL P3C"
         assert set(cfg["filament_settings_id"]) == {want}
+
+
+def test_a_model_can_name_its_printer(tmp_path):
+    from layercad.engine import ModelRef, model_printer
+
+    assert model_printer('from layercad import *\nprinter = "bambu_p1p"\n') == "bambu_p1p"
+    assert model_printer("x = 1\n") is None
+    f = tmp_path / "m.py"
+    f.write_text('from layercad import *\n\nprinter = "bambu_p3c"\n\n\ndef model():\n'
+                 '    return Box(10, 10, 10)\n')
+    assert ModelRef.from_dict({"path": str(f)}).printer == "bambu_p3c"
+    assert ModelRef.from_dict({"path": str(f), "printer": "bambu_a1"}).printer == "bambu_a1"

@@ -83,6 +83,7 @@ Say what the part is for at the top of the file, and LayerCAD picks the slicer s
 reports them in every build, and writes them into the 3MF:
 
 ```python
+printer = "bambu_p1p"                               # the printer this model is for
 print_settings = PrintSettings("strong")            # 4 walls, 40% gyroid, 6/5 shells
 print_settings = PrintSettings("cosmetic", infill=10)
 ```

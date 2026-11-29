@@ -26,6 +26,22 @@ from .lib.selectors import describe_edges, describe_faces
 from .profiles import Profile, make_profile, use_profile
 
 
+def model_printer(src: str) -> str | None:
+    """A model file can say which printer it's for: a top-level `printer = "bambu_p1p"`."""
+    import ast
+
+    try:
+        tree = ast.parse(src)
+    except SyntaxError:
+        return None
+    for node in tree.body:
+        if (isinstance(node, ast.Assign) and len(node.targets) == 1
+                and isinstance(node.targets[0], ast.Name) and node.targets[0].id == "printer"
+                and isinstance(node.value, ast.Constant) and isinstance(node.value.value, str)):
+            return node.value.value
+    return None
+
+
 @dataclass
 class ModelRef:
     path: str
@@ -41,8 +57,16 @@ class ModelRef:
         from .config import load
 
         cfg = load()
-        return cls(path=str(Path(d["path"]).expanduser().resolve()), code=d.get("code"),
-                   params=d.get("params") or {}, printer=d.get("printer") or cfg["printer"],
+        path = str(Path(d["path"]).expanduser().resolve())
+        printer = d.get("printer")
+        if not printer:  # the model's own `printer = "..."`, else the user's default
+            try:
+                src = d.get("code") if d.get("code") is not None else Path(path).read_text()
+            except OSError:
+                src = ""
+            printer = model_printer(src) or cfg["printer"]
+        return cls(path=path, code=d.get("code"),
+                   params=d.get("params") or {}, printer=printer,
                    material=d.get("material") or cfg["material"], nozzle=d.get("nozzle"),
                    support_free=bool(d["support_free"]) if d.get("support_free") is not None
                    else bool(cfg["support_free"]))

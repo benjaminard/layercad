@@ -46,6 +46,7 @@ export default function App() {
   const [saved, setSaved] = useState("");
   const [params, setParams] = useState<Record<string, unknown>>({});
   const [printer, setPrinter] = useState("bambu_p1s");
+  const defaultPrinter = useRef("bambu_p1s");
   const [material, setMaterial] = useState("pla");
   const [supportFree, setSupportFree] = useState(false);
   const [plan, setPlan] = useState<SupportPlan | null>(null);
@@ -110,6 +111,7 @@ export default function App() {
       .then((i) => {
         setWorkspace(i.workspace);
         setPrinter(i.printer);
+        defaultPrinter.current = i.printer;
         setMaterial(i.material);
         setSupportFree(i.support_free);
       });
@@ -125,6 +127,9 @@ export default function App() {
     const r = await engine.call<{ code: string }>("read_model", { path: p });
     setCode(r.code);
     setSaved(r.code);
+    // a model can name its printer (`printer = "bambu_p1p"`); otherwise the default
+    const m = /^printer\s*=\s*["']([\w.-]+)["']/m.exec(r.code);
+    setPrinter(m ? m[1] : defaultPrinter.current);
   }, []);
   useEffect(() => {
     if (!path) return;

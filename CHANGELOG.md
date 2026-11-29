@@ -5,7 +5,8 @@
 - LayerCAD.app for macOS: a .dmg with its own Python; starts and stops the engine,
   offers to connect Claude, menus for the models folder and engine log. `layercad open`
   and `open_in_app` bring the app forward instead of opening a browser.
-- Bambu Lab P3C profile; Bambu preset names resolved against the installed Bambu Studio.
+- A model can name its printer (`printer = "bambu_p1p"`); the app's menu follows it.
+- Bambu Lab P1P and P3C profiles; Bambu preset names resolved against the installed Bambu Studio.
 - Multi-part 3MF import (MakerWorld / Bambu Studio files): `remix_parts()`, one body per
   part, read with lib3mf (follows sub-files, skips modifier and negative volumes). 3MF
   import was broken in installs before (trimesh's reader needed networkx + lxml and mixed
