@@ -289,9 +289,10 @@ def model():
                 out = Path(ref["path"]).parent / out
             return await self.call_worker("export", ref, out=str(out), fmt=params.get("format"),
                                           force=params.get("force", False),
-                                          slice=params.get("slice", False))
-        if method == "slice":
-            return await self.call_worker("slice", ref)
+                                          slice=params.get("slice", False),
+                                          timeout=600 if params.get("slice") else 120)
+        if method == "slice":  # big kits take a while: one slicer run per piece
+            return await self.call_worker("slice", ref, timeout=600)
         raise ValueError(f"unknown method '{method}'")
 
 

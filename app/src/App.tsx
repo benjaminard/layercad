@@ -37,6 +37,11 @@ type SelInfo = {
   flat?: boolean;
 };
 
+function fmtTime(s: number): string {
+  const m = Math.round(s / 60);
+  return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`;
+}
+
 export default function App() {
   const [connected, setConnected] = useState(false);
   const [models, setModels] = useState<string[]>([]);
@@ -50,6 +55,10 @@ export default function App() {
   const [material, setMaterial] = useState("pla");
   const [supportFree, setSupportFree] = useState(false);
   const [plan, setPlan] = useState<SupportPlan | null>(null);
+  // the slicer check (OrcaSlicer): print time, grams, cost, supports
+  const [slice, setSlice] = useState<{ summary: string; time_s: number; weight_g: number; cost: number;
+    support_g: number } | null>(null);
+  const [slicing, setSlicing] = useState(false);
   const planRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (plan) planRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -179,6 +188,17 @@ export default function App() {
     setPlan(null);
     setHistory(null);
   }, [path]);
+  useEffect(() => setSlice(null), [path, code, params, printer, material]);
+  const runSlice = async () => {
+    setSlicing(true);
+    try {
+      setSlice(await engine.call("slice", { model: ref(true) }));
+    } catch (e) {
+      flash(String(e).replace("Error: ", "").replace("RuntimeError: ", ""));
+    } finally {
+      setSlicing(false);
+    }
+  };
 
   const makeSupportFree = async () => {
     setPlanBusy(true);
@@ -617,6 +637,20 @@ export default function App() {
               <h3>
                 Print checks <span className={`verdict ${result.checks.verdict}`}>{result.checks.verdict}</span>
               </h3>
+              <div className="slice-line">
+                {slice ? (
+                  <span title={slice.summary}>
+                    {fmtTime(slice.time_s)} · {Math.round(slice.weight_g)} g
+                    {slice.cost ? ` · $${slice.cost.toFixed(2)}` : ""}
+                    {slice.support_g > 0.05 ? ` · ${slice.support_g.toFixed(1)} g supports` : ""}
+                  </span>
+                ) : (
+                  <button className="link" disabled={slicing} onClick={runSlice}
+                          title="Slice it with a real slicer for print time, filament and cost">
+                    {slicing ? "Slicing…" : "Print time & filament"}
+                  </button>
+                )}
+              </div>
               <div className={`support-badge ${result.checks.supports.needed ? "need" : "ok"}`}>
                 {result.checks.supports.needed
                   ? `Needs supports under ${Math.round(result.checks.supports.area_mm2)} mm²`
