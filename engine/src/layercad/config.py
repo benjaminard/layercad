@@ -38,6 +38,7 @@ The starter models show the main features:
 - nameplate.py    text in a second colour
 - fridge_magnet.py  magnets sealed inside; the print pauses to drop them in
 - gridfinity_bin.py  a Gridfinity bin with a battery pocket
+- big_sign.py  a sign too big for the printer, split into pinned pieces
 - fit_test.py  print this to tune how tight parts fit on your printer
 
 Exports (3MF, STL, STEP) are saved in `exports/`.
@@ -105,16 +106,38 @@ def set_value(key: str, value: str) -> None:
 
 
 def workspace(create: bool = True) -> Path:
-    """The user's models folder; created with starter models the first time."""
+    """The user's models folder; created with starter models the first time, and given
+    any new starter models after an upgrade (never overwriting, never re-adding one the
+    user deleted)."""
     ws = Path(load()["workspace"]).expanduser()
-    if create and not ws.exists():
-        ws.mkdir(parents=True)
-        starters = resources.files("layercad") / "starters"
-        for f in starters.iterdir():
-            if f.name.endswith(".py"):
-                (ws / f.name).write_text(f.read_text())
-        (ws / "README.md").write_text(WORKSPACE_README)
+    if create:
+        ws.mkdir(parents=True, exist_ok=True)
+        add_new_starters(ws)
     return ws.resolve() if ws.exists() else ws
+
+
+def add_new_starters(ws: Path) -> list[str]:
+    """Copy starter models this user hasn't been given yet; returns their names."""
+    seen_file = home() / "starters_seen"
+    try:
+        seen = set(seen_file.read_text().split())
+    except FileNotFoundError:
+        seen = set()
+    added = []
+    starters = resources.files("layercad") / "starters"
+    for f in sorted(starters.iterdir(), key=lambda f: f.name):
+        if not f.name.endswith(".py") or f.name in seen:
+            continue
+        if not (ws / f.name).exists():
+            (ws / f.name).write_text(f.read_text())
+            added.append(f.name)
+        seen.add(f.name)
+    readme = ws / "README.md"
+    if added or not readme.exists():
+        readme.write_text(WORKSPACE_README)
+    home().mkdir(parents=True, exist_ok=True)
+    seen_file.write_text("\n".join(sorted(seen)) + "\n")
+    return added
 
 
 def ui_dir() -> Path | None:

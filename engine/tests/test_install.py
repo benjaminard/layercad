@@ -16,6 +16,19 @@ def test_first_run_creates_models_folder_with_starters(tmp_path):
         p.name for p in (REPO / "examples").glob("*.py"))
 
 
+def test_upgrade_adds_new_starters_but_keeps_user_changes(tmp_path):
+    ws = tmp_path / "LayerCAD"
+    ws.mkdir()
+    (ws / "bracket.py").write_text("# mine")          # an existing user's edited model
+    config.set_value("workspace", str(ws))
+    config.workspace()
+    assert (ws / "bracket.py").read_text() == "# mine"
+    assert (ws / "fridge_magnet.py").exists()         # new starters arrive
+    (ws / "fridge_magnet.py").unlink()                # deleted by the user...
+    config.workspace()
+    assert not (ws / "fridge_magnet.py").exists()     # ...stays deleted
+
+
 def test_starters_and_ui_in_package_are_up_to_date():
     pkg = REPO / "engine/src/layercad"
     for ex in (REPO / "examples").glob("*.py"):
