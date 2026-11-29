@@ -2,37 +2,41 @@
 
 ## Setup
 
-**Easiest:** open this repository in Claude Code. The checked-in `.mcp.json` registers
-the `layercad` server (approve it when asked); it works on `examples/` by default — change
-`LAYERCAD_WORKSPACE` in `.mcp.json` to point at your own models folder.
-
-Claude Code from anywhere (CLI):
 ```bash
-claude mcp add layercad -- uv run --project /path/to/layercad/engine layercad mcp
+layercad setup claude          # Claude Code (user scope) + Claude desktop app
+layercad setup claude --dry-run / --remove
 ```
-Claude Desktop (`claude_desktop_config.json`):
-```json
-{"mcpServers": {"layercad": {"command": "uv",
-  "args": ["run", "--project", "/path/to/layercad/engine", "layercad", "mcp"],
-  "env": {"LAYERCAD_WORKSPACE": "/path/to/your/models"}}}}
-```
-If the app is running (`layercad serve <folder>`), tools go through it and the app
-follows along live; otherwise the engine runs headless in the MCP process, using
-`LAYERCAD_WORKSPACE` (default: current directory).
+
+It runs `claude mcp add --scope user` when the Claude Code CLI exists, otherwise edits
+`~/.claude.json`; for the desktop app it edits `claude_desktop_config.json`. The server
+command is the absolute path of the installed `layercad` executable plus `mcp`, because GUI
+apps don't have your shell's PATH. Files are backed up as `*.layercad-backup`.
+
+If the LayerCAD app is running, tools go through it and the app follows along live;
+otherwise the engine runs headless on the models folder (`layercad config workspace`,
+default ~/LayerCAD; `LAYERCAD_WORKSPACE` overrides). Contributors: the repo's `.mcp.json`
+defines `layercad-dev`, which runs the checkout's code on `examples/`.
 
 ## Tools
 
+Models are referred to by name: `"hook"` means `hook.py` in the models folder.
+
 | Tool | Does |
 |---|---|
-| `get_api_docs` | Returns the modeling guide (`llms.txt`). Call first. |
-| `list_models` | Model files in the workspace |
-| `read_model(path)` | Source of a model |
-| `write_model(path, code, params?)` | Write, build, return sizes + errors + print checks |
-| `build_model(path, params?, printer?, material?)` | Build and report |
-| `render_views(path, params?, views?)` | PNG views (iso/front/right/top default); problems in orange |
-| `list_faces(path, body?)` / `list_edges(...)` | Geometry with ready-to-paste selectors |
-| `check_print(path, params?, printer?, material?)` | Print checks only |
-| `export_model(path, out, params?, printer?, material?, force?)` | 3MF / STL / STEP; checks first |
+| `get_api_docs` | The modeling guide (also the `layercad://guide` resource). Call first. |
+| `list_models` | Models in the folder, plus the default printer and material |
+| `list_printers_and_materials` | Valid `printer=` / `material=` ids |
+| `read_model(name)` | Source of a model |
+| `write_model(name, code, params?)` | Write, build, return sizes + errors + print checks |
+| `build_model(name, params?, printer?, material?)` | Build and report |
+| `render_views(name, params?, views?)` | PNG views; print problems in orange |
+| `list_faces(name, body?)` / `list_edges(...)` | Geometry with ready-to-paste selectors |
+| `check_print(name, params?, printer?, material?)` | Print checks only |
+| `export_model(name, format=3mf, out?, ...)` | 3MF / STL / STEP into `exports/`; checks first |
+| `open_in_app(name)` | Show the model in the app (starts the app if needed) |
+| `open_in_slicer(name, slicer?)` | Export a 3MF and open it in Bambu Studio / OrcaSlicer / PrusaSlicer |
+
+Errors come back as readable messages (e.g. "no model 'x' in ~/LayerCAD").
 
 ## The loop that works
 
@@ -41,7 +45,7 @@ follows along live; otherwise the engine runs headless in the MCP process, using
 3. `render_views` → actually look; compare with the request.
 4. `list_edges` / `list_faces` to target fillets, holes, features.
 5. Fix until `check_print` has no errors or warnings you can't justify.
-6. `export_model` to `.3mf` for multi-colour prints.
+6. `export_model` (3MF for multi-colour), or `open_in_slicer` when the user wants to print.
 
 ## Prompts that work well
 

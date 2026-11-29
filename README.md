@@ -33,29 +33,17 @@ def model(p):
 
 ## Quick start
 
-Requires macOS or Linux, [uv](https://docs.astral.sh/uv/), and Node 18+ (only to build the app).
-
 ```bash
-git clone <this repo> layercad && cd layercad
-cd app && npm install && npm run build && cd ..        # build the app UI once
-cd engine && uv sync                                    # install the engine
-uv run layercad serve ../examples                    # open http://127.0.0.1:8765
+uv tool install git+https://github.com/benjaminard/layercad#subdirectory=engine
+layercad                  # opens the app; creates ~/LayerCAD with starter models
+layercad setup claude     # connects Claude Code and the Claude desktop app
 ```
 
-Connect Claude Code: open this folder in Claude Code and approve the `layercad` MCP
-server (configured in `.mcp.json`). Or register it globally (the app shows what Claude is
-doing while it's open):
+Then ask Claude: *"Use LayerCAD to make a wall hook for 8 mm towels with two M4 screw
+holes."* Full walkthrough: [docs/getting-started.md](docs/getting-started.md).
 
-```bash
-claude mcp add layercad -- uv run --project /path/to/layercad/engine layercad mcp
-```
-
-Command line, no app needed:
-
-```bash
-uv run layercad build ../examples/coaster.py -p star_points=6
-uv run layercad export ../examples/coaster.py coaster.3mf
-```
+**Working on LayerCAD itself?** See [CONTRIBUTING.md](CONTRIBUTING.md). Opening this repo in
+Claude Code also offers a `layercad-dev` MCP server that runs the code from your checkout.
 
 ## Project status
 

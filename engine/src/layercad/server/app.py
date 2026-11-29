@@ -22,12 +22,12 @@ from starlette.routing import Mount, Route, WebSocketRoute
 from starlette.staticfiles import StaticFiles
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
+from ..config import home, ui_dir
+from ..config import load as load_config
 from ..profiles import materials, printers
 from .pool import Worker, WorkerError
 
-STATE_FILE = Path.home() / ".layercad" / "server.json"
 MODEL_EXTS = (".py", ".scad")
-UI_DIR = Path(os.environ.get("LAYERCAD_UI", Path(__file__).parents[4] / "app" / "dist"))
 
 
 class Hub:
@@ -45,6 +45,13 @@ class Hub:
             path = self.workspace / path
         return path.resolve()
 
+    def resolve_model(self, p: str) -> Path:
+        """Like resolve(), but "hook" means hook.py in the workspace."""
+        path = Path(p)
+        if path.suffix == "":
+            path = path.with_suffix(".py")
+        return self.resolve(str(path))
+
     def inside(self, path: Path) -> bool:
         return path == self.workspace or self.workspace in path.parents
 
@@ -52,7 +59,10 @@ class Hub:
         r = dict(params.get("model") or {})
         if "path" not in r:
             raise ValueError("missing model.path")
-        r["path"] = str(self.resolve(r["path"]))
+        r["path"] = str(self.resolve_model(r["path"]))
+        if not Path(r["path"]).exists() and not r.get("code"):
+            raise FileNotFoundError(f"no model '{params['model']['path']}' in {self.workspace}; "
+                                    "use list_models to see what exists")
         self.watch(r["path"])
         return r
 
@@ -88,7 +98,9 @@ class Hub:
     # --- the API -------------------------------------------------------------------------
     async def handle(self, method: str, params: dict[str, Any], source: str) -> Any:
         if method == "info":
-            return {"workspace": str(self.workspace), "version": _version()}
+            cfg = load_config()
+            return {"workspace": str(self.workspace), "version": _version(),
+                    "printer": cfg["printer"], "material": cfg["material"]}
         if method == "profiles":
             return {
                 "printers": {k: {"name": v.name, "build_volume": list(v.build_volume),
@@ -101,10 +113,10 @@ class Hub:
                           if p.suffix in MODEL_EXTS and ".venv" not in p.parts
                           and not any(part.startswith(".") for part in p.parts))
         if method == "read_model":
-            path = self.resolve(params["path"])
+            path = self.resolve_model(params["path"])
             return {"path": str(path), "code": path.read_text()}
         if method == "write_model":
-            path = self.resolve(params["path"])
+            path = self.resolve_model(params["path"])
             if not self.inside(path):
                 raise PermissionError(f"models can only be written inside {self.workspace}")
             if path.suffix not in MODEL_EXTS:
@@ -140,7 +152,8 @@ class Hub:
                                           kind=params.get("kind", "face"),
                                           index=int(params["index"]))
         if method == "export":
-            out = Path(params["out"]).expanduser()
+            fmt = params.get("format") or "3mf"
+            out = Path(params.get("out") or f"exports/{Path(ref['path']).stem}.{fmt}").expanduser()
             if not out.is_absolute():
                 out = Path(ref["path"]).parent / out
             return await self.call_worker("export", ref, out=str(out), fmt=params.get("format"),
@@ -188,8 +201,9 @@ def create_app(workspace: Path, token: str | None = None) -> tuple[Starlette, Hu
             pass
 
     async def index(request) -> Any:
-        page = UI_DIR / "index.html"
-        if not page.exists():
+        ui = ui_dir()
+        page = ui / "index.html" if ui else None
+        if page is None:
             return HTMLResponse("<h1>LayerCAD engine is running</h1><p>The app UI isn't "
                                 "built yet (cd app && npm run build).</p>")
         html = page.read_text().replace(
@@ -200,8 +214,9 @@ def create_app(workspace: Path, token: str | None = None) -> tuple[Starlette, Hu
         return JSONResponse({"ok": True})
 
     routes = [Route("/", index), Route("/health", health), WebSocketRoute("/ws", ws_endpoint)]
-    if (UI_DIR / "assets").is_dir():
-        routes.append(Mount("/assets", StaticFiles(directory=UI_DIR / "assets")))
+    ui = ui_dir()
+    if ui and (ui / "assets").is_dir():
+        routes.append(Mount("/assets", StaticFiles(directory=ui / "assets")))
 
     @contextlib.asynccontextmanager
     async def lifespan(app):
@@ -217,20 +232,33 @@ def create_app(workspace: Path, token: str | None = None) -> tuple[Starlette, Hu
             watcher.cancel()
             warm.cancel()
             hub.worker.close()
+            clear_state(hub.token)  # here, not after server.run(): SIGTERM may skip that
 
     app = Starlette(routes=routes, lifespan=lifespan)
     return app, hub
 
 
+def state_file() -> Path:
+    return home() / "server.json"
+
+
 def write_state(port: int, token: str, workspace: Path) -> None:
+    STATE_FILE = state_file()
     STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
     STATE_FILE.write_text(json.dumps({"port": port, "token": token, "pid": os.getpid(),
                                       "workspace": str(workspace)}))
     os.chmod(STATE_FILE, 0o600)
 
 
+def clear_state(token: str) -> None:
+    """Remove server.json if it still describes this server."""
+    st = read_state()
+    if st and st.get("token") == token:
+        state_file().unlink(missing_ok=True)
+
+
 def read_state() -> dict[str, Any] | None:
     try:
-        return json.loads(STATE_FILE.read_text())
+        return json.loads(state_file().read_text())
     except (OSError, ValueError):
         return None

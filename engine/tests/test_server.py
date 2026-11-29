@@ -47,4 +47,10 @@ def test_build_render_and_confinement(client):
                 code="from layercad import *\ndef model():\n    return Box(10,10,10)\n")
         assert w["result"]["path"].endswith("new.py")
         assert (ws_dir / "new.py").exists()
+        # models by name, exports default to exports/
+        assert rpc(ws, 6, "build", model={"path": "new"})["result"]["ok"]
+        ex = rpc(ws, 7, "export", model={"path": "new"})["result"]
+        assert ex["exported"].endswith("exports/new.3mf")
+        missing = rpc(ws, 8, "build", model={"path": "nope"})
+        assert "no model 'nope'" in missing["error"]["message"]
     hub.worker.close()

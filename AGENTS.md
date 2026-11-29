@@ -15,14 +15,19 @@ engine/                     Python package `layercad` (uv project, Python 3.12)
     export/     3MF (Bambu/Orca), STL, STEP
     lib/        the print layer for model authors: holes, fits, threads, joints, placement, selectors
     profiles/   printer + material data (TOML) and the active-profile context
+    config.py   user settings (~/.layercad/config.toml) and the models folder (~/LayerCAD)
+    setup_claude.py  `layercad setup claude`: registers the MCP server with Claude
+    ui/ starters/    COPIES of app/dist and examples/ shipped in the package — never edit;
+                     run scripts/sync-package-assets.sh
     engine.py   every operation (build, render, check, topology, selector, export) behind one cache
     server/     WebSocket JSON-RPC server + sandboxed worker process
     mcp/        MCP server for Claude (wraps the same API)
-    cli.py      `layercad serve | mcp | build | export`
+    cli.py      `layercad` (open app) | setup | config | build | export | serve | mcp
     docs/llms.txt  the modeling guide the AI reads (served by the get_api_docs tool)
   tests/        pytest
 app/                        React + TypeScript + Vite UI (Monaco editor, three.js viewer)
-examples/                   example models; also used by the tests
+examples/                   example models; also used by the tests and shipped as starters
+scripts/                    sync-package-assets.sh (build app, copy UI + starters into the package)
 docs/                       guides, API reference, decisions (ADRs), recipes
 ```
 
@@ -37,6 +42,8 @@ cd engine && uv run pytest -q              # all engine tests (must pass)
 cd engine && uv run layercad build ../examples/bracket.py     # build + checks summary
 cd engine && uv run layercad serve ../examples                # app at :8765
 cd app && npm install && npx tsc -b && npx vite build            # typecheck + build UI
+./scripts/sync-package-assets.sh   # after changing app/ or examples/ (a test enforces it)
+cd engine && uv build --wheel      # the installable package (UI, starters, profiles inside)
 ```
 
 ## How a request flows
@@ -64,6 +71,9 @@ Model code always runs in the **worker process** (`server/pool.py`), never in th
 7. **Never bundle slicer data.** Bambu/Orca presets are read from the user's install
    (`export/bambu_presets.py`).
 8. **Units are millimetres, Z is up, the bed is XY.**
+9. **Nothing depends on the repo checkout at runtime.** Installed users have only the
+   package: find files with `importlib.resources`, settings with `config.py`, never
+   `Path(__file__).parents[...]` into the repo (except the dev fallback in `config.ui_dir`).
 
 ## Recipes (step-by-step, with the exact files to touch)
 
@@ -88,6 +98,9 @@ Model code always runs in the **worker process** (`server/pool.py`), never in th
 - Update the folder's `README.md` and [ROADMAP.md](ROADMAP.md) (move items to Done, add
   known issues you found).
 - UI changes: `npx tsc -b` passes and you looked at it running.
+- Changed `app/` or `examples/`: run `scripts/sync-package-assets.sh` and commit the copies.
+- User-facing change: try it as a user would (`uv tool install` the wheel, `layercad`,
+  `layercad setup claude`), and update `docs/getting-started.md`.
 
 ## Gotchas we already hit (save yourself the time)
 

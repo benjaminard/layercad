@@ -1,0 +1,131 @@
+"""User settings and the user's models folder.
+
+Everything a normal install needs lives in two places:
+  ~/.layercad/          settings (config.toml), the running server's address
+                        (server.json), and user profiles (profiles/)
+  ~/LayerCAD/           the user's models; created on first run with starter models
+
+Set LAYERCAD_HOME to move ~/.layercad (tests do this). The models folder is the
+`workspace` setting.
+"""
+
+from __future__ import annotations
+
+import os
+import shutil
+import tomllib
+from importlib import resources
+from pathlib import Path
+from typing import Any
+
+DEFAULTS: dict[str, Any] = {
+    "workspace": str(Path.home() / "LayerCAD"),
+    "printer": "bambu_p1s",
+    "material": "pla",
+}
+
+WORKSPACE_README = """# Your LayerCAD models
+
+Each `.py` file here is a model. Open them in the LayerCAD app (run `layercad`) or ask
+Claude to make or change one ("make a wall hook for 8 mm towels").
+
+The starter models show the main features:
+- bracket.py   placing holes on faces, fillets
+- coaster.py   two colours (two filaments)
+- hinge.py     a print-in-place hinge
+- jar.py       printable threads, two separate parts
+- fit_test.py  print this to tune how tight parts fit on your printer
+
+Exports (3MF, STL, STEP) are saved in `exports/`.
+"""
+
+
+def home() -> Path:
+    return Path(os.environ.get("LAYERCAD_HOME", Path.home() / ".layercad"))
+
+
+def config_path() -> Path:
+    return home() / "config.toml"
+
+
+def load() -> dict[str, Any]:
+    cfg = dict(DEFAULTS)
+    try:
+        cfg.update(tomllib.loads(config_path().read_text()))
+    except FileNotFoundError:
+        pass
+    return cfg
+
+
+def save(cfg: dict[str, Any]) -> None:
+    home().mkdir(parents=True, exist_ok=True)
+    lines = [f"{k} = {_toml(v)}" for k, v in cfg.items() if k in DEFAULTS]
+    config_path().write_text("# LayerCAD settings (`layercad config` edits this)\n"
+                             + "\n".join(lines) + "\n")
+
+
+def _toml(v: Any) -> str:
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, (int, float)):
+        return str(v)
+    return '"' + str(v).replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def get(key: str) -> Any:
+    return load()[key]
+
+
+def set_value(key: str, value: str) -> None:
+    if key not in DEFAULTS:
+        raise KeyError(f"unknown setting '{key}'; settings are {sorted(DEFAULTS)}")
+    if key == "printer":
+        from .profiles import printers
+
+        if value not in printers():
+            raise ValueError(f"unknown printer '{value}'; known: {sorted(printers())}")
+    if key == "material":
+        from .profiles import materials
+
+        if value not in materials():
+            raise ValueError(f"unknown material '{value}'; known: {sorted(materials())}")
+    if key == "workspace":
+        value = str(Path(value).expanduser().resolve())
+    cfg = load()
+    cfg[key] = value
+    save(cfg)
+
+
+def workspace(create: bool = True) -> Path:
+    """The user's models folder; created with starter models the first time."""
+    ws = Path(load()["workspace"]).expanduser()
+    if create and not ws.exists():
+        ws.mkdir(parents=True)
+        starters = resources.files("layercad") / "starters"
+        for f in starters.iterdir():
+            if f.name.endswith(".py"):
+                (ws / f.name).write_text(f.read_text())
+        (ws / "README.md").write_text(WORKSPACE_README)
+    return ws.resolve() if ws.exists() else ws
+
+
+def ui_dir() -> Path | None:
+    """The built app: env override, the copy inside the package, or a dev checkout."""
+    env = os.environ.get("LAYERCAD_UI")
+    candidates = [Path(env)] if env else []
+    candidates.append(Path(str(resources.files("layercad") / "ui")))
+    candidates.append(Path(__file__).parents[3] / "app" / "dist")
+    for c in candidates:
+        if (c / "index.html").exists():
+            return c
+    return None
+
+
+def mcp_command() -> list[str]:
+    """How a GUI app (which has no shell PATH) should launch our MCP server."""
+    exe = shutil.which("layercad")
+    if exe:
+        return [str(Path(exe).absolute()), "mcp"]
+    import sys
+
+    return [sys.executable, "-m", "layercad.cli", "mcp"]

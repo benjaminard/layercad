@@ -28,10 +28,19 @@ Last updated: 2026-11-28.
   one-click Fillet / Chamfer / Hole-here, print-check panel with hover highlight,
   overhang view, export buttons, follows Claude's MCP edits.
 - Examples: bracket, coaster (2 colours), hinge (print-in-place), jar (threads, 2 objects), fit_test.
-- Tests: 14 pytest tests (engine, checks, export structure, server security, threads/joints fit).
+- Normal-user install: `uv tool install git+…#subdirectory=engine` gives a `layercad` command
+  with the app bundled; `layercad` opens the app (reuses a running one, finds a free port);
+  `~/LayerCAD` models folder with starters; `~/.layercad/config.toml` (workspace, printer,
+  material via `layercad config`); `layercad setup claude` registers Claude Code + Claude
+  desktop app; build/export by model name; exports to `exports/`.
+- MCP: models by name, `open_in_app`, `open_in_slicer`, `list_printers_and_materials`,
+  `layercad://guide` resource, readable tool errors, reconnects when the app starts/stops.
+- Tests: 19 pytest tests (engine, checks, export structure, server security, threads/joints fit).
 
 ## Next (in rough order)
 
+0. **Real-user trial** — install from GitHub, `layercad setup claude`, design and print
+   something through Claude from an unrelated folder; fix every rough edge found.
 1. **Constraint 2D sketcher** — planegcs (PyPI `planegcs` for headless, npm `@salusoft89/planegcs`
    in the app); sketches saved as readable code (points + constraints); extrude/revolve.
 2. **OpenSCAD backend** — `.scad` files via the OpenSCAD CLI (nightly, Manifold) with BOSL2
@@ -59,3 +68,7 @@ Last updated: 2026-11-28.
 - Selectors assume the user's shape variable is named `part`.
 - `describe_faces`/`describe_edges` list at most 60/80 items for the AI.
 - Single worker process: builds are serialized.
+- Not on PyPI yet (repo is private), so installs come from GitHub.
+- `layercad setup claude` without the `claude` CLI edits ~/.claude.json directly; Claude
+  Code may rewrite that file while running, so restart Claude afterwards.
+- `open_in_slicer` / `open_in_app` tested on macOS only.

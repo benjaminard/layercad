@@ -1,5 +1,7 @@
 import Editor, { loader, type OnMount } from "@monaco-editor/react";
-import * as monaco from "monaco-editor";
+// Only the editor core and Python, not Monaco's 80 other languages.
+import * as monaco from "monaco-editor/esm/vs/editor/editor.api";
+import "monaco-editor/esm/vs/basic-languages/python/python.contribution";
 import EditorWorker from "monaco-editor/esm/vs/editor/editor.worker?worker";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -75,10 +77,19 @@ export default function App() {
     if (!connected) return;
     engine.call<string[]>("list_models").then((m) => {
       setModels(m);
-      setPath((p) => p || m[0] || "");
+      // ?model=hook opens a specific model (used by `layercad open hook` and the AI).
+      let q = new URLSearchParams(location.search).get("model") ?? "";
+      if (q && !/\.(py|scad)$/.test(q)) q += ".py";
+      setPath((p) => p || (m.includes(q) ? q : "") || m[0] || "");
     });
     engine.call<Profiles>("profiles").then(setProfiles);
-    engine.call<{ workspace: string }>("info").then((i) => setWorkspace(i.workspace));
+    engine
+      .call<{ workspace: string; printer: string; material: string }>("info")
+      .then((i) => {
+        setWorkspace(i.workspace);
+        setPrinter(i.printer);
+        setMaterial(i.material);
+      });
   }, [connected]);
 
   const flash = (msg: string) => {

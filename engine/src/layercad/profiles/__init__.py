@@ -11,7 +11,6 @@ from pathlib import Path
 from typing import Any
 
 FITS = ("press", "snug", "sliding", "loose", "print_in_place")
-USER_DIR = Path.home() / ".layercad" / "profiles"
 
 
 @dataclass(frozen=True)
@@ -91,7 +90,9 @@ def _load_dir(kind: str) -> dict[str, dict[str, Any]]:
         if entry.name.endswith(".toml"):
             d = tomllib.loads(entry.read_text())
             out[d["id"]] = d
-    user = USER_DIR / kind
+    from ..config import home
+
+    user = home() / "profiles" / kind
     if user.is_dir():  # user files override or add to the built-ins
         for f in sorted(user.glob("*.toml")):
             d = tomllib.loads(f.read_text())

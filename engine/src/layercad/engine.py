@@ -31,15 +31,18 @@ class ModelRef:
     path: str
     code: str | None = None
     params: dict[str, Any] = field(default_factory=dict)
-    printer: str = "bambu_p1s"
-    material: str = "pla"
+    printer: str = ""  # empty = the user's default from ~/.layercad/config.toml
+    material: str = ""
     nozzle: float | None = None
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> "ModelRef":
+        from .config import load
+
+        cfg = load()
         return cls(path=str(Path(d["path"]).expanduser().resolve()), code=d.get("code"),
-                   params=d.get("params") or {}, printer=d.get("printer", "bambu_p1s"),
-                   material=d.get("material", "pla"), nozzle=d.get("nozzle"))
+                   params=d.get("params") or {}, printer=d.get("printer") or cfg["printer"],
+                   material=d.get("material") or cfg["material"], nozzle=d.get("nozzle"))
 
     def profile(self) -> Profile:
         return make_profile(self.printer, self.material, self.nozzle)

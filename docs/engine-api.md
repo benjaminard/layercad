@@ -19,14 +19,14 @@ Most methods take `model`:
  "printer": "bambu_p1s", "material": "pla", "nozzle": 0.4}
 ```
 
-Relative paths resolve against the workspace. Calls with `client=mcp` broadcast a
+Relative paths resolve against the workspace, and a bare name means a `.py` file ("hook" → `hook.py`). A model that doesn't exist is an error unless `code` is given. Calls with `client=mcp` broadcast a
 `focus` event so the app shows the model the AI is working on.
 
 ## Methods
 
 | Method | Params | Result |
 |---|---|---|
-| `info` | — | `{workspace, version}` |
+| `info` | — | `{workspace, version, printer, material}` (defaults from the user's config) |
 | `profiles` | — | `{printers: {id: {name, build_volume, nozzles}}, materials: {id: {name, max_overhang_deg}}}` |
 | `list_models` | — | relative paths of `.py` / `.scad` files in the workspace |
 | `read_model` | `path` | `{path, code}` |
@@ -38,7 +38,7 @@ Relative paths resolve against the workspace. Calls with `client=mcp` broadcast 
 | `check` | `model` | `{verdict, profile, findings, summary}` |
 | `topology` | `model, body?, kind: faces/edges` | faces/edges with type, size, centre, normal and selector |
 | `selector` | `model, body, kind, index` | `{selector, type, area/length, flat}` for one picked face/edge |
-| `export` | `model, out, format?, force?` | `{ok, exported, checks, summary}`; relative `out` goes next to the model |
+| `export` | `model, out?, format?, force?` | `{ok, exported, checks, summary}`; default `exports/<name>.<format>` next to the model; relative `out` goes next to the model |
 
 Finding: `{check, severity, body, message, value, limit, faces, hint}`.
 

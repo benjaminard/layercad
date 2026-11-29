@@ -1,7 +1,10 @@
-"""MCP server: lets Claude Code / Claude Desktop design printable parts with LayerCAD.
+"""MCP server: lets Claude (Claude Code, the Claude app) design printable parts with LayerCAD.
 
-If the LayerCAD app/engine is running, tools go through it, so the app's preview follows
-along live. Otherwise the engine runs headless inside this process.
+If the LayerCAD app is running, tools go through it, so the app's preview follows along
+live. Otherwise the engine runs headless inside this process, on the user's models folder
+(~/LayerCAD by default; LAYERCAD_WORKSPACE overrides).
+
+Models are referred to by name ("hook" means hook.py in the models folder).
 """
 
 from __future__ import annotations
@@ -11,23 +14,31 @@ import base64
 import itertools
 import json
 import os
+import platform
+import shutil
+import subprocess
+import sys
 from importlib import resources
 from pathlib import Path
 from typing import Any
 
 from mcp.server.mcpserver import Image, MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 
 from ..server.app import Hub, read_state
 
 INSTRUCTIONS = """LayerCAD designs 3D-printable parts as Python (build123d) code.
-Call get_api_docs first. Then: write_model -> render_views (look at it) -> fix ->
-check_print -> export_model. Units are mm, Z is up, the bed is XY."""
+Read the guide first (get_api_docs, or the layercad://guide resource).
+Loop: write_model -> render_views (look at it) -> fix -> check_print -> export_model.
+Refer to models by name ("hook"). Units are mm, Z is up, the bed is XY.
+When the user wants to see or print the result: open_in_app / open_in_slicer."""
 
 
 class _Remote:
-    """Talks to a running engine server over its WebSocket API."""
+    """Talks to a running LayerCAD app over its WebSocket API."""
 
     def __init__(self, state: dict[str, Any]):
+        self.state = state
         self.url = f"ws://127.0.0.1:{state['port']}/ws?token={state['token']}&client=mcp"
         self.ws = None
         self.ids = itertools.count(1)
@@ -60,25 +71,49 @@ class _Local:
 _client: Any = None
 
 
-async def _engine() -> Any:
+async def _engine(fresh: bool = False) -> Any:
+    """Prefer the running app (so it follows along); otherwise run headless. Re-checks
+    when the app starts or stops between calls."""
     global _client
+    state = read_state()
+    if isinstance(_client, _Remote) and (not state or state["token"] != _client.state["token"]):
+        _client = None
+    if (_client is None or isinstance(_client, _Local) or fresh) and state:
+        try:
+            r = _Remote(state)
+            await r.call("info", {})
+            _client = r
+        except Exception:
+            pass
     if _client is None:
-        state = read_state()
-        if state:
-            try:
-                r = _Remote(state)
-                await r.call("info", {})
-                _client = r
-            except Exception:
-                _client = None
-        if _client is None:
-            ws = Path(os.environ.get("LAYERCAD_WORKSPACE", Path.cwd()))
-            _client = _Local(ws)
+        from ..config import workspace
+
+        env = os.environ.get("LAYERCAD_WORKSPACE")
+        _client = _Local(Path(env).expanduser() if env else workspace())
     return _client
 
 
-def _model(path: str, params: dict | None, printer: str | None, material: str | None) -> dict:
-    m: dict[str, Any] = {"path": path, "params": params or {}}
+async def _call(method: str, params: dict[str, Any]) -> Any:
+    """Call the engine; turn its errors into messages the AI can read and act on."""
+    global _client
+    e = await _engine()
+    try:
+        try:
+            return await e.call(method, params)
+        except (ConnectionError, OSError) as err:  # the app was closed mid-session
+            if isinstance(err, FileNotFoundError):
+                raise
+            _client = None
+            return await (await _engine()).call(method, params)
+    except Exception as err:
+        msg = str(err)
+        for prefix in ("FileNotFoundError: ", "ValueError: ", "PermissionError: "):
+            msg = msg.removeprefix(prefix)
+        raise ToolError(msg) from None
+
+
+def _model(name: str, params: dict | None, printer: str | None, material: str | None) -> dict:
+    m: dict[str, Any] = {"path": name, "params": params or {}}
     if printer:
         m["printer"] = printer
     if material:
@@ -86,50 +121,78 @@ def _model(path: str, params: dict | None, printer: str | None, material: str | 
     return {"model": m}
 
 
+def _open(target: str, app: str | None = None) -> None:
+    system = platform.system()
+    if system == "Darwin":
+        subprocess.Popen(["open", *(["-a", app] if app else []), target])
+    elif system == "Windows":
+        os.startfile(target)  # type: ignore[attr-defined]
+    else:
+        subprocess.Popen(["xdg-open", target])
+
+
 mcp = MCPServer("layercad", instructions=INSTRUCTIONS)
+
+
+def _guide() -> str:
+    return (resources.files("layercad") / "docs" / "llms.txt").read_text()
+
+
+@mcp.resource("layercad://guide", name="LayerCAD modeling guide", mime_type="text/plain",
+              description="How to write LayerCAD models: API, selectors, hardware, threads, "
+                          "joints, colours and printability rules.")
+def guide_resource() -> str:
+    return _guide()
 
 
 @mcp.tool()
 def get_api_docs() -> str:
-    """The LayerCAD modeling guide: API, selectors, hardware holes, fits, multi-colour,
-    printability rules. Read this before writing a model."""
-    return (resources.files("layercad") / "docs" / "llms.txt").read_text()
+    """The LayerCAD modeling guide: API, selectors, hardware holes, fits, threads, joints,
+    multi-colour, printability rules. Read this before writing a model."""
+    return _guide()
 
 
 @mcp.tool()
 async def list_models() -> str:
-    """List model files in the workspace."""
-    e = await _engine()
-    info = await e.call("info", {})
-    models = await e.call("list_models", {})
-    return f"Workspace: {info['workspace']}\n" + ("\n".join(models) or "(no models yet)")
+    """List the user's models (in their LayerCAD models folder) and their default printer."""
+    info = await _call("info", {})
+    models = await _call("list_models", {})
+    return (f"Models folder: {info['workspace']}\n"
+            f"Default printer: {info['printer']}, material: {info['material']}\n"
+            + ("\n".join(models) or "(no models yet)"))
 
 
 @mcp.tool()
-async def read_model(path: str) -> str:
-    """Read a model file's code. Paths are relative to the workspace or absolute."""
-    e = await _engine()
-    return (await e.call("read_model", {"path": path}))["code"]
+async def list_printers_and_materials() -> str:
+    """Printers and materials LayerCAD knows (ids to pass as printer= / material=)."""
+    p = await _call("profiles", {})
+    printers = "\n".join(f"  {k}: {v['name']} ({' x '.join(str(int(x)) for x in v['build_volume'])} mm)"
+                         for k, v in p["printers"].items())
+    mats = "\n".join(f"  {k}: {v['name']}" for k, v in p["materials"].items())
+    return f"Printers:\n{printers}\nMaterials:\n{mats}"
 
 
 @mcp.tool()
-async def write_model(path: str, code: str, params: dict | None = None) -> str:
-    """Write (create or replace) a model file, then build it and run print checks.
-    Returns build errors with line numbers, part sizes and print-check findings."""
-    e = await _engine()
-    w = await e.call("write_model", {"path": path, "code": code})
-    r = await e.call("build", _model(w["path"], params, None, None))
-    return f"Wrote {w['path']}.\n" + r["summary"]
+async def read_model(name: str) -> str:
+    """Read a model's code, e.g. read_model("hook")."""
+    return (await _call("read_model", {"path": name}))["code"]
 
 
 @mcp.tool()
-async def build_model(path: str, params: dict | None = None, printer: str | None = None,
+async def write_model(name: str, code: str, params: dict | None = None) -> str:
+    """Create or replace a model ("hook" -> hook.py in the models folder), build it and run
+    print checks. Returns build errors with line numbers, part sizes and check findings."""
+    w = await _call("write_model", {"path": name, "code": code})
+    r = await _call("build", _model(w["path"], params, None, None))
+    return f"Saved {w['path']}.\n" + r["summary"]
+
+
+@mcp.tool()
+async def build_model(name: str, params: dict | None = None, printer: str | None = None,
                       material: str | None = None) -> str:
     """Build a model (optionally with parameter overrides, e.g. {"width": 60}) and report
-    sizes, parameters, warnings and print checks. printer: bambu_p1s, bambu_x1c, bambu_a1,
-    bambu_a1_mini, generic_fdm. material: pla, petg, abs, tpu."""
-    e = await _engine()
-    r = await e.call("build", _model(path, params, printer, material))
+    sizes, parameters, warnings and print checks."""
+    r = await _call("build", _model(name, params, printer, material))
     if not r["ok"]:
         return r["summary"]
     ps = ", ".join(f"{p['name']}={r['values'][p['name']]}" for p in r["params"]) or "none"
@@ -137,27 +200,24 @@ async def build_model(path: str, params: dict | None = None, printer: str | None
 
 
 @mcp.tool()
-async def render_views(path: str, params: dict | None = None,
+async def render_views(name: str, params: dict | None = None,
                        views: list[str] | None = None) -> list:
     """Render the model from several angles (default iso, front, right, top) so you can see
-    it. Faces with print problems are painted orange. Other views: back, left, bottom,
-    iso_back."""
-    e = await _engine()
-    m = _model(path, params, None, None)
-    b = await e.call("build", {**m, "checks": False})
+    it. Faces with print problems are orange. Other views: back, left, bottom, iso_back."""
+    m = _model(name, params, None, None)
+    b = await _call("build", {**m, "checks": False})
     if not b["ok"]:
         return [b["summary"]]
-    r = await e.call("render", {**m, "views": views})
+    r = await _call("render", {**m, "views": views})
     return [Image(data=base64.b64decode(r["png_base64"]), format="png"), b["summary"]]
 
 
 @mcp.tool()
-async def list_faces(path: str, body: str | None = None, params: dict | None = None) -> str:
-    """List a body's faces with type, area, centre, normal and a ready-to-use selector
-    expression (assumes the shape variable is named `part`)."""
-    e = await _engine()
-    r = await e.call("topology", {**_model(path, params, None, None), "body": body,
-                                  "kind": "faces"})
+async def list_faces(name: str, body: str | None = None, params: dict | None = None) -> str:
+    """A body's faces with type, area, centre, normal and a ready-to-use selector
+    (assumes the shape variable is named `part`)."""
+    r = await _call("topology", {**_model(name, params, None, None), "body": body,
+                                 "kind": "faces"})
     if "error" in r:
         return r["error"]
     return f"Faces of '{r['body']}':\n" + "\n".join(
@@ -167,12 +227,10 @@ async def list_faces(path: str, body: str | None = None, params: dict | None = N
 
 
 @mcp.tool()
-async def list_edges(path: str, body: str | None = None, params: dict | None = None) -> str:
-    """List a body's edges with type, length, centre and a selector expression, for fillet()
-    and chamfer()."""
-    e = await _engine()
-    r = await e.call("topology", {**_model(path, params, None, None), "body": body,
-                                  "kind": "edges"})
+async def list_edges(name: str, body: str | None = None, params: dict | None = None) -> str:
+    """A body's edges with type, length, centre and a selector, for fillet() / chamfer()."""
+    r = await _call("topology", {**_model(name, params, None, None), "body": body,
+                                 "kind": "edges"})
     if "error" in r:
         return r["error"]
     return f"Edges of '{r['body']}':\n" + "\n".join(
@@ -181,26 +239,70 @@ async def list_edges(path: str, body: str | None = None, params: dict | None = N
 
 
 @mcp.tool()
-async def check_print(path: str, params: dict | None = None, printer: str | None = None,
+async def check_print(name: str, params: dict | None = None, printer: str | None = None,
                       material: str | None = None) -> str:
     """Run print checks (overhangs, wall thickness, cavities, bed contact, build volume,
-    overlapping colours) for a printer and material."""
-    e = await _engine()
-    r = await e.call("check", _model(path, params, printer, material))
+    overlapping colours, print-in-place gaps) for a printer and material."""
+    return (await _call("check", _model(name, params, printer, material)))["summary"]
+
+
+@mcp.tool()
+async def export_model(name: str, format: str = "3mf", out: str | None = None,
+                       params: dict | None = None, printer: str | None = None,
+                       material: str | None = None, force: bool = False) -> str:
+    """Export to 3mf (opens in Bambu Studio / OrcaSlicer as a project with colours on their
+    filament slots), stl or step. Saved in the models folder's exports/ unless `out` is
+    given. Print checks run first; errors block the export unless force=true."""
+    r = await _call("export", {**_model(name, params, printer, material), "format": format,
+                               "out": out, "force": force})
     return r["summary"]
 
 
 @mcp.tool()
-async def export_model(path: str, out: str, params: dict | None = None,
-                       printer: str | None = None, material: str | None = None,
-                       force: bool = False) -> str:
-    """Export to .3mf (opens in Bambu Studio / OrcaSlicer as a project with colours on
-    their filament slots), .stl or .step. Print checks run first; errors block the export
-    unless force=true. Relative `out` paths are next to the model file."""
-    e = await _engine()
-    r = await e.call("export", {**_model(path, params, printer, material), "out": out,
-                                "force": force})
-    return r["summary"]
+async def open_in_app(name: str) -> str:
+    """Show a model in the LayerCAD app (opens the user's browser; starts the app if it
+    isn't running). Use when the user wants to see, tweak or click around a model."""
+    from ..cli import app_url, running_server
+
+    st = running_server()
+    if st:
+        await _engine(fresh=True)
+        await _call("focus", _model(name, None, None, None))
+        _open(app_url(st["port"], name))
+        return f"Opened {name} in LayerCAD at {app_url(st['port'])}."
+    exe = shutil.which("layercad")
+    cmd = [exe, "open", name] if exe else [sys.executable, "-m", "layercad.cli", "open", name]
+    subprocess.Popen(cmd, start_new_session=True, stdout=subprocess.DEVNULL,
+                     stderr=subprocess.DEVNULL)
+    for _ in range(60):
+        await asyncio.sleep(0.25)
+        st = running_server()
+        if st:
+            await _engine(fresh=True)
+            return f"Started LayerCAD and opened {name} at {app_url(st['port'])}."
+    return "Started LayerCAD; it's taking a while to come up. It will open in the browser."
+
+
+SLICERS = {"bambu": "BambuStudio", "orca": "OrcaSlicer", "prusa": "PrusaSlicer"}
+
+
+@mcp.tool()
+async def open_in_slicer(name: str, slicer: str | None = None, params: dict | None = None,
+                         force: bool = False) -> str:
+    """Export a 3MF (print checks first) and open it in the slicer: "bambu" (Bambu Studio),
+    "orca" (OrcaSlicer), "prusa" (PrusaSlicer), or the system default for .3mf files."""
+    r = await _call("export", {**_model(name, params, None, None), "format": "3mf",
+                               "force": force})
+    if not r["ok"]:
+        return r["summary"]
+    app = SLICERS.get(slicer or "")
+    if slicer and not app:
+        return f"Exported {r['exported']}, but slicer must be one of {list(SLICERS)}."
+    try:
+        _open(r["exported"], app)
+    except Exception as e:  # pragma: no cover - platform specific
+        return f"Exported {r['exported']} but couldn't open it: {e}"
+    return f"Opened {r['exported']} in {app or 'the default 3MF app'}.\n{r['summary']}"
 
 
 def main() -> None:

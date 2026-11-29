@@ -1,6 +1,6 @@
 {
   "mcpServers": {
-    "layercad": {
+    "layercad-dev": {
       "command": "uv",
       "args": ["run", "--project", "engine", "layercad", "mcp"],
       "env": {

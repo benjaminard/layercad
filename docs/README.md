@@ -2,6 +2,7 @@
 
 | Page | What's in it |
 |---|---|
+| [getting-started.md](getting-started.md) | Install, open the app, connect Claude, set your printer |
 | [modeling-guide.md](modeling-guide.md) | Writing models: shapes, selection, placement, hardware, threads, joints, colours, printability |
 | [engine-api.md](engine-api.md) | Every WebSocket API method and event, with params and results |
 | [mcp.md](mcp.md) | Setting up Claude, the tools, and the loop an AI should follow |
