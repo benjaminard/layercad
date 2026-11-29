@@ -19,6 +19,7 @@ from build123d import *  # noqa: F401,F403  (the modeling language)
 
 from .api import API_VERSION, Body, Param, Params, Scene
 from .lib import (
+    GF_PITCH, GF_UNIT_H, gridfinity_baseplate, gridfinity_bin, skadis_mount,
     MeshPart, remix,
     MAGNETS, captive_nut, magnet_pocket,
     engrave, inlay, logo, text,
@@ -26,5 +27,7 @@ from .lib import (
     pin_hinge, snap_hook, tap, teardrop, threaded_rod, top,
 )
 from .profiles import fit, profile
+from .reference import find as find_size
+from .reference import size
 
 __version__ = "0.1.0"

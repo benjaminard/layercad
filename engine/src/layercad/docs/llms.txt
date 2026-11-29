@@ -88,6 +88,14 @@ name = on(top(part)) * inlay("HELLO", size=8, depth=0.6)       flush, second col
 part += on(face) * logo("logo.svg", width=30, height=0.8)      SVG artwork (filled paths)
 Use size >= 4 (bold) so strokes print; LayerCAD warns about text that's too small.
 
+## Gridfinity, SKADIS, real-world sizes
+gridfinity_bin(x, y, units, magnets=False, dividers=0, lip=True, solid=False)  42 mm grid,
+    7 mm units (+4.4 lip); solid=True to cut custom pockets from the top (z = units*7)
+gridfinity_baseplate(x, y)
+skadis_mount(width, height)   IKEA pegboard back plate with hooks (-Y); build on its +Y face
+size("aa_battery").d / find_size("battery") / lookup_size tool: batteries, USB, cards,
+    bearings, Raspberry Pi, NEMA17, KALLAX, LEGO... "typical" entries: ask the user to measure.
+
 ## Importing and remixing (import_model tool copies the file in and makes a model)
 part = remix("imports/thing.step")   STEP -> a normal build123d solid: everything works
 m = remix("imports/thing.stl")       STL/3MF/OBJ -> MeshPart: m + x, m - x, m & x (mesh on

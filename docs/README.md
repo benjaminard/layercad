@@ -7,6 +7,7 @@
 | [engine-api.md](engine-api.md) | Every WebSocket API method and event, with params and results |
 | [mcp.md](mcp.md) | Setting up Claude, the tools, and the loop an AI should follow |
 | [3mf-and-slicers.md](3mf-and-slicers.md) | What Bambu Studio / Orca need in a 3MF, what breaks them, how we tested |
+| [frameworks.md](frameworks.md) | Gridfinity, IKEA SKADIS, and the real-world sizes table |
 | [decisions/](decisions/) | Architecture decision records: what we chose and why |
 | [recipes/](recipes/) | Step-by-step guides to extend each part of the system |
 

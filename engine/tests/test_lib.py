@@ -119,3 +119,27 @@ def test_remix_mesh_and_step(tmp_path):
     open_mesh.export(tmp_path / "bad.stl")
     with pytest.raises(ValueError, match="closed solid"):
         remix(tmp_path / "bad.stl")
+
+
+def test_gridfinity_skadis_and_sizes():
+    from layercad import (find_size, gridfinity_baseplate, gridfinity_bin, size,
+                          skadis_mount)
+    from layercad.checks import run_checks
+    from layercad.profiles import make_profile
+
+    P = make_profile()
+    b = gridfinity_bin(2, 1, 6, magnets=True, dividers=1)
+    bb = b.bounding_box()
+    assert (bb.size.X, bb.size.Y) == pytest.approx((83.5, 41.5), abs=0.01)
+    assert bb.size.Z == pytest.approx(6 * 7 + 4.4, abs=0.01)  # height units + stacking lip
+    for part in (b, gridfinity_bin(3, 2, 4), gridfinity_baseplate(3, 3)):
+        assert part.is_valid
+        assert not run_checks(Scene(Body(part, name="g")), P).supports["needed"]
+    # a 1x1 bin's foot fits a baseplate pocket with clearance all round
+    foot = gridfinity_bin(1, 1, 3, lip=False, solid=True)
+    plate = gridfinity_baseplate(1, 1)
+    assert (foot & plate).volume < 1.0
+    assert skadis_mount(40, 50).is_valid
+    assert size("aa_battery").d == 14.5 and find_size("ikea")
+    with pytest.raises(KeyError, match="did you mean"):
+        size("aa")

@@ -321,6 +321,27 @@ async def import_model(file_path: str, name: str | None = None) -> str:
 
 
 @mcp.tool()
+def lookup_size(query: str) -> str:
+    """Real-world sizes to design around: batteries, USB plugs, cards, bearings, boards
+    (Raspberry Pi, Arduino, NEMA17), IKEA (KALLAX, SKADIS), Gridfinity, LEGO, balls...
+    e.g. lookup_size("battery"). In a model: size("aa_battery").d. Says how sure each
+    number is; for tight fits ask the user to measure."""
+    from ..reference import find
+
+    hits = find(query)
+    if not hits:
+        return (f"No built-in size matches '{query}'. Ask the user to measure it "
+                "(calipers), and offer to save it to ~/.layercad/sizes.toml.")
+    lines = []
+    for h in hits[:15]:
+        vals = ", ".join(f"{k}={v}" for k, v in h.items()
+                         if k not in ("key", "name", "note", "confidence"))
+        lines.append(f"{h['key']}: {h['name']} - {vals} [{h['confidence']}]"
+                     + (f"\n    {h['note']}" if h.get("note") else ""))
+    return "\n".join(lines)
+
+
+@mcp.tool()
 async def list_history(name: str) -> str:
     """Earlier versions of a model, newest first (each saved just before a change by the
     user, Claude, or Make support-free). Use with restore_version to undo."""

@@ -1,0 +1,170 @@
+# Real-world sizes for designing parts that fit things. Millimetres.
+# confidence: "spec" = from a published standard or spec sheet; "typical" = common
+# value that varies by brand/batch, so MEASURE before printing anything tight.
+# Add entries freely; keep `note` honest about what's measured and what varies.
+
+[aa_battery]
+name = "AA battery (LR6)"
+d = 14.5
+length = 50.5
+confidence = "spec"
+note = "IEC: 13.5-14.5 dia, 49.2-50.5 long. Rechargeables can be slightly bigger."
+
+[aaa_battery]
+name = "AAA battery (LR03)"
+d = 10.5
+length = 44.5
+confidence = "spec"
+
+[cr2032]
+name = "CR2032 coin cell"
+d = 20.0
+thickness = 3.2
+confidence = "spec"
+
+[battery_18650]
+name = "18650 lithium cell"
+d = 18.5
+length = 65.0
+confidence = "typical"
+note = "Protected cells are ~67-70 mm long."
+
+[credit_card]
+name = "Credit / ID card (ID-1)"
+width = 85.60
+height = 53.98
+thickness = 0.76
+corner_radius = 3.18
+confidence = "spec"
+
+[usb_c_plug]
+name = "USB-C plug (the metal part)"
+width = 8.34
+height = 2.56
+confidence = "spec"
+note = "Cable overmolds are much bigger (often 11-13 x 6-7 mm): measure your cable."
+
+[usb_a_plug]
+name = "USB-A plug (the metal part)"
+width = 12.0
+height = 4.5
+confidence = "spec"
+
+[bearing_608]
+name = "608 skateboard bearing"
+d = 22.0
+bore = 8.0
+width = 7.0
+confidence = "spec"
+
+[extrusion_2020]
+name = "2020 aluminium extrusion"
+width = 20.0
+slot = 6.0
+confidence = "typical"
+note = "Slot width 6 mm for most 2020 (B-type is 6.2). M5 hardware."
+
+[lego_brick]
+name = "LEGO brick module"
+stud_pitch = 8.0
+stud_d = 4.8
+stud_h = 1.7
+brick_h = 9.6
+plate_h = 3.2
+confidence = "spec"
+
+[gridfinity]
+name = "Gridfinity grid"
+pitch = 42.0
+height_unit = 7.0
+confidence = "spec"
+note = "Use gridfinity_bin() / gridfinity_baseplate()."
+
+[ikea_skadis]
+name = "IKEA SKADIS pegboard"
+slot_width = 5.0
+slot_height = 15.0
+pitch = 20.0
+board_thickness = 5.0
+confidence = "typical"
+note = "Staggered slot pattern; check the spacing on your board. Use skadis_mount()."
+
+[ikea_kallax]
+name = "IKEA KALLAX cube (inside)"
+width = 330.0
+height = 330.0
+depth = 390.0
+confidence = "typical"
+note = "Inner opening of one cube. Boards are ~15-16 mm thick (outer frame thicker)."
+
+[golf_ball]
+name = "Golf ball"
+d = 42.67
+confidence = "spec"
+
+[tennis_ball]
+name = "Tennis ball"
+d = 67.0
+confidence = "typical"
+note = "ITF: 65.4-68.6 mm."
+
+[m3_heat_insert]
+name = "M3 brass heat-set insert (common)"
+d_hole = 4.0
+length = 5.7
+confidence = "typical"
+note = "Use insert_hole('M3'); brands differ, check the maker's recommended hole."
+
+[magnet_6x2]
+name = "Neodymium disc magnet 6 x 2"
+d = 6.0
+thickness = 2.0
+confidence = "spec"
+note = "Use magnet_pocket('6x2'); sizes 3x2 to 20x5 are built in."
+
+[sd_card]
+name = "SD card"
+width = 24.0
+length = 32.0
+thickness = 2.1
+confidence = "spec"
+
+[microsd_card]
+name = "microSD card"
+width = 11.0
+length = 15.0
+thickness = 1.0
+confidence = "spec"
+
+[pencil_hex]
+name = "Pencil (standard hexagonal)"
+across_flats = 7.0
+across_corners = 8.0
+confidence = "typical"
+
+[raspberry_pi_4]
+name = "Raspberry Pi 4 / 5 board"
+width = 85.0
+height = 56.0
+hole_spacing_x = 58.0
+hole_spacing_y = 49.0
+hole_d = 2.7
+hole_inset = 3.5
+confidence = "spec"
+note = "M2.5 mounting holes."
+
+[arduino_uno]
+name = "Arduino Uno board"
+width = 68.6
+height = 53.4
+confidence = "spec"
+note = "Mounting holes are irregular; use the official drawing."
+
+[nema17]
+name = "NEMA 17 stepper motor"
+face = 42.3
+hole_spacing = 31.0
+pilot_d = 22.0
+shaft_d = 5.0
+confidence = "spec"
+note = "M3 holes."

@@ -221,17 +221,23 @@ def _overhang(ctx: Ctx) -> list[Finding]:
         area = float(areas[sel].sum())
         if area < 0.5:
             continue
+        if area < 3.0:  # a sliver (e.g. where tapered corners meet): the slicer bridges it
+            out.append(Finding("overhang", "info", ctx.body.name,
+                               f"tiny {area:.1f} mm^2 overhang; prints fine",
+                               value=float(ang[sel].max()), faces=[fid]))
+            continue
         worst = float(ang[sel].max())
         if float(ang[sel].min()) > 89:  # a truly flat ceiling (not just the flat strip
             # at the top of a tessellated cylinder): a bridge only if held at both ends
             span, axis = _short_span(tm, sel, with_axis=True)
-            if span <= prof.material.max_bridge_mm and _held_both_ends(tm, sel, axis):
+            bridged, longest = _bridged(tm, sel, prof.material.max_bridge_mm, span)
+            if bridged:
                 out.append(Finding(
                     "overhang", "info", ctx.body.name,
-                    f"flat ceiling {span:.1f} mm across; bridges fine if held up at both ends",
-                    value=span, limit=prof.material.max_bridge_mm, faces=[fid]))
+                    f"flat ceiling bridged (longest bridge {longest:.1f} mm)",
+                    value=longest, limit=prof.material.max_bridge_mm, faces=[fid]))
                 continue
-            reach = span
+            reach = _reach(tm, sel)  # how far it sticks out unsupported
         else:
             reach = _reach(tm, sel)
         if reach <= 3:
@@ -282,16 +288,16 @@ def _short_span(tm: trimesh.Trimesh, sel: np.ndarray, with_axis: bool = False):
     return (best, axis) if with_axis else best
 
 
-def _held_both_ends(tm: trimesh.Trimesh, sel: np.ndarray, axis: np.ndarray) -> bool:
-    """A flat ceiling bridges only if material holds it up on both sides of its short
-    span. Probe just outside and below each boundary edge: inside the solid = held there."""
+def _held_boundary(tm: trimesh.Trimesh, sel: np.ndarray) -> np.ndarray:
+    """Points (every ~1 mm) along the edges of a flat ceiling that have material just
+    past and below them, i.e. where a bridge can be anchored."""
     faces = tm.faces[sel]
     e = np.sort(faces[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2), axis=1)
     owner = np.repeat(np.arange(len(faces)), 3)
     uniq, idx, counts = np.unique(e, axis=0, return_index=True, return_counts=True)
     boundary, owners = uniq[counts == 1], owner[idx[counts == 1]]
     if len(boundary) == 0:
-        return False
+        return np.zeros((0, 3))
     a, b = tm.vertices[boundary[:, 0]], tm.vertices[boundary[:, 1]]
     mid = (a + b) / 2
     centroid = tm.vertices[faces[owners]].mean(axis=1)
@@ -300,17 +306,57 @@ def _held_both_ends(tm: trimesh.Trimesh, sel: np.ndarray, axis: np.ndarray) -> b
     out /= np.linalg.norm(out, axis=1, keepdims=True) + 1e-12
     flip = ((mid[:, :2] - centroid[:, :2]) * out).sum(1) < 0
     out[flip] *= -1
+    # Just past the edge and a little below: catches walls going straight down and walls
+    # that slope away at 45 deg (like Gridfinity feet), but not air.
     probes = mid.copy()
-    probes[:, :2] += out * 0.3
-    probes[:, 2] -= 0.3
+    probes[:, :2] += out * 0.2
+    probes[:, 2] -= 0.1
     held = tm.contains(probes)
-    if not held.any():
-        return False
-    proj_all = tm.triangles[sel].reshape(-1, 3)[:, :2] @ axis
-    lo, hi = proj_all.min(), proj_all.max()
-    proj = mid[held][:, :2] @ axis
-    tol = 0.2 * (hi - lo) + 0.5
-    return bool(proj.min() <= lo + tol and proj.max() >= hi - tol)
+    pts = []
+    for p0, p1 in zip(a[held], b[held]):
+        n = max(int(np.linalg.norm(p1 - p0) / 1.0), 1)
+        pts.append(p0 + (p1 - p0) * (np.arange(n + 1)[:, None] / n))
+    return np.concatenate(pts) if pts else np.zeros((0, 3))
+
+
+def _bridged(tm: trimesh.Trimesh, sel: np.ndarray, max_bridge: float,
+             fallback_span: float) -> tuple[bool, float]:
+    """Does every part of this flat ceiling have support on opposite sides within a
+    bridgeable distance? Returns (bridged, longest bridge needed in mm)."""
+    from scipy.spatial import cKDTree
+
+    held = _held_boundary(tm, sel)
+    if len(held) < 2:
+        return False, fallback_span
+    sub = trimesh.Trimesh(tm.vertices, tm.faces[sel], process=False)
+    n = int(min(400, max(50, sub.area / 4)))
+    samples, _ = trimesh.sample.sample_surface_even(sub, n, seed=0) if sub.area > 0 else (
+        np.zeros((0, 3)), None)
+    if len(samples) == 0:
+        return False, fallback_span
+    tree = cKDTree(held[:, :2])
+    ok, worst = 0, 0.0
+    k = min(80, len(held))
+    for p in samples[:, :2]:
+        d, idx = tree.query(p, k=k, distance_upper_bound=max_bridge)
+        idx = idx[np.isfinite(d)]
+        if len(idx) < 2:
+            worst = max(worst, max_bridge * 2)
+            continue
+        q = held[idx, :2]
+        # A bridge needs a straight line between two anchor points that passes under p.
+        a, b = q[:, None, :], q[None, :, :]
+        ab = b - a
+        t = np.clip(((p - a) * ab).sum(-1) / ((ab * ab).sum(-1) + 1e-9), 0, 1)
+        dist = np.linalg.norm(a + ab * t[..., None] - p, axis=-1)
+        length = np.linalg.norm(ab, axis=-1)
+        good = (dist <= 0.75) & (length <= max_bridge) & (length > 0.2)
+        if good.any():
+            ok += 1
+            worst = max(worst, float(length[good].min()))
+        else:
+            worst = max(worst, max_bridge * 2)
+    return ok >= 0.97 * len(samples), round(float(worst), 1)
 
 
 @check("wall_thickness")

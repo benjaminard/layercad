@@ -1,0 +1,7 @@
+prompt = "A 2x1 Gridfinity bin that holds AA batteries standing up."
+[expect]
+max_errors = 0
+support_free = true
+size_min = [83, 41, 25]
+size_max = [84, 42, 90]
+holes = [{d_min = 14.5, d_max = 16, count = 6}]
