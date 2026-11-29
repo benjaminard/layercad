@@ -58,3 +58,21 @@ without project settings. Unsolved; see ROADMAP.
    "Customized Preset" dialogs, the right printer, filament 1 black / 2 yellow, star yellow.
 3. Slice: both filaments should show non-zero grams.
 4. Repeat for OrcaSlicer when changing the `orca` dialect.
+
+## Slicer in the loop
+
+`slice_check` (MCP), `Engine.slice` and every export (`layercad export`, `export_model`)
+slice each printed piece with OrcaSlicer's command line and report print time, grams, cost
+and support material. Notes:
+
+- Bambu Studio's CLI segfaults at startup on macOS (2.9.2, `CLI::run`), even for `--info`.
+  OrcaSlicer's works and reads the same presets.
+- OrcaSlicer 2.5 ships its profiles packed (`profiles/BBL.opc`); the CLI can't read them
+  until the app has been opened once. LayerCAD instead flattens Bambu Studio's preset JSON
+  (machine, process, filament), applies the model's print settings, and passes them with
+  `--load-settings "machine.json;process.json" --load-filaments filament.json`.
+- `--export-statistics` writes `plate_1.statistics.json` (time, weight, per-feature
+  totals, support weight): that's what LayerCAD reads.
+- Exit codes are negative CLI codes mod 256: 232 = -24 (3MF from a newer version; use
+  `--allow-newer-file`), 206 = -50 (no suitable objects).
+- Each piece is sliced alone, in parallel; multi-colour pieces are sliced in one filament.

@@ -60,8 +60,10 @@ from Ben's wishlist on 2026-11-29.
    Plus an MCP prompt `design_part` that asks the right questions (what it attaches to,
    key dimensions, load, printer, material, colours) so requests produce great results.
    (wishlist: easy way to input requirements)
-2. PARTLY DONE (strength-aware orientation via `PrintSettings(load=...)` + layer_strength
-   check; slicer in the loop still to do): **Quality gate every time.** Slicer in the loop (OrcaSlicer CLI or fixed Bambu CLI) for
+2. MOSTLY DONE (strength-aware orientation; slicer in the loop via OrcaSlicer's CLI with
+   Bambu's presets: `slice_check`, time/grams/cost/supports per piece in every export;
+   Bambu's own CLI segfaults on macOS. Next: show it in the app, read slicer warnings,
+   slice multi-colour objects with their filaments): **Quality gate every time.** Slicer in the loop (OrcaSlicer CLI or fixed Bambu CLI) for
    real time/filament/support/slicer errors; a one-page preflight report; strength-aware
    orientation (layers not split by the load, e.g. hooks). (wishlist: check system,
    best prints possible)

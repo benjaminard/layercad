@@ -279,9 +279,19 @@ class Engine:
             out["after_area_mm2"] = out["after_orientation_area_mm2"]
         return out
 
+    def slice(self, ref: ModelRef) -> dict[str, Any]:
+        """Slice every piece with a real slicer (OrcaSlicer): time, filament, supports."""
+        from .slicer import slice_scene
+
+        scene = self.printed(ref)
+        rep = run_checks(scene, ref.profile())
+        supports = {b.object_name for b in scene.bodies if b.name in rep.supports["bodies"]}
+        return slice_scene(scene, ref.profile(), self._settings(scene, rep), supports).to_dict()
+
     def export(self, ref: ModelRef, out: str, fmt: str | None = None,
-               force: bool = False) -> dict[str, Any]:
-        """Export, running print checks first. Errors block the export unless force=True."""
+               force: bool = False, slice: bool = False) -> dict[str, Any]:
+        """Export, running print checks first. Errors block the export unless force=True.
+        slice=True also slices it with a real slicer when one is installed."""
         scene = self.printed(ref)
         prof = ref.profile()
         rep = run_checks(scene, prof)
@@ -306,8 +316,16 @@ class Engine:
                   "supports": {b.object_name for b in scene.bodies
                                if b.name in rep.supports["bodies"]}}
         path = export(scene, Path(out).expanduser(), prof, fmt, **kw)
-        return {"ok": True, "exported": str(path), "format": fmt, "checks": rep.to_dict(),
-                "summary": f"Exported {path}.\n{rep.summary()}"}
+        result = {"ok": True, "exported": str(path), "format": fmt, "checks": rep.to_dict(),
+                  "summary": f"Exported {path}.\n{rep.summary()}"}
+        if slice:
+            try:
+                sl = self.slice(ref)
+                result["slice"] = sl
+                result["summary"] += "\n" + sl["summary"]
+            except Exception as e:  # no slicer, no presets: the export still stands
+                result["summary"] += f"\n(No slicer check: {e})"
+        return result
 
 
 def _orientations(scene: Scene) -> dict[str, list[float]]:

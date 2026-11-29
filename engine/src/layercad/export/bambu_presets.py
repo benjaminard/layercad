@@ -70,6 +70,26 @@ def machine_default(printer_preset: str, key: str) -> str | None:
     return (v[0] if isinstance(v, list) and v else v) or None
 
 
+def preset_names(profile) -> tuple[str, str, str]:
+    """(printer, process, filament) preset names for a profile. Bambu names presets per
+    printer family and nozzle, not always the same way ("Generic PCTG @BBL P3C 0.4
+    nozzle", "0.30mm Standard @BBL P3C 0.6 nozzle"): use the first name the installed
+    Bambu Studio has, else the usual pattern."""
+    pr, mat = profile.printer, profile.material
+    sfx = f" @BBL {pr.slicer_suffix}" if pr.slicer_suffix else ""
+    nozzle = f"{profile.nozzle:g}"
+    printer_id = f"{pr.slicer_printer} {nozzle} nozzle"
+    lh = f"{profile.layer_height:.2f}mm Standard{sfx}"
+    process = (resolve("process", [lh, f"{lh} {nozzle} nozzle"])
+               or machine_default(printer_id, "default_print_profile") or lh)
+    names = [mat.slicer_filament, *mat.slicer_filament_alt]
+    if mat.slicer_type:
+        names.append(f"Generic {mat.slicer_type}")
+    tries = [f"{n}{sfx}{extra}" for n in names for extra in ("", f" {nozzle} nozzle")]
+    filament = resolve("filament", tries) or f"{mat.slicer_filament}{sfx}"
+    return printer_id, process, filament
+
+
 # Only plain material values: copying a whole preset drags in printer-specific keys that
 # make Bambu Studio switch printers and flag the project as "customized".
 KEEP = (

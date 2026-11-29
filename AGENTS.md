@@ -126,6 +126,7 @@ function, a tool, a guide rule), add a test, and add a row here.
 | Garage door | Roll-up door built by hand | `rollup_door` / `rollup_track`, `max_flex_strain` per material |
 | Two-story garage | Ramp's hook tab started in mid-air; Bambu called it a floating region | `island` check; counts as needing supports; 3MF turns supports on per piece |
 | Two-story garage | Planner found the fix but couldn't patch Bodies built in a loop | `print_orientations = {piece: rot}` fallback; planner skips pieces that are fine |
+| Garage export | Bambu Studio found problems only after the file was opened | slicer in the loop: `slice_check`, export reports time/grams/supports (OrcaSlicer CLI with Bambu's presets) |
 | Garage | 92 mm lintel too wide to bridge | guide: flat-printed door panels in slots |
 | Garage | Plane.YZ extrude went the wrong way | guide: always pass `dir=` |
 | Garage | Knob floating 0.01 mm off the wall | `fused_gaps`: under 0.05 mm it's "a separate piece floats", with both fixes |

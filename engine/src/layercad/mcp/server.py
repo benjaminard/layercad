@@ -312,12 +312,25 @@ async def make_support_free(name: str, apply: bool = True, params: dict | None =
 @mcp.tool()
 async def export_model(name: str, format: str = "3mf", out: str | None = None,
                        params: dict | None = None, printer: str | None = None,
-                       material: str | None = None, force: bool = False) -> str:
+                       material: str | None = None, force: bool = False,
+                       slice: bool = True) -> str:
     """Export to 3mf (opens in Bambu Studio / OrcaSlicer as a project with colours on their
-    filament slots), stl or step. Saved in the models folder's exports/ unless `out` is
-    given. Print checks run first; errors block the export unless force=true."""
+    filament slots, spread over as many plates as needed), stl or step. Saved in the models
+    folder's exports/ unless `out` is given. Print checks run first; errors block the
+    export unless force=true. With a slicer installed it also reports real print time,
+    filament and support material (slice=false skips that)."""
     r = await _call("export", {**_model(name, params, printer, material), "format": format,
-                               "out": out, "force": force})
+                               "out": out, "force": force, "slice": slice})
+    return r["summary"]
+
+
+@mcp.tool()
+async def slice_check(name: str, params: dict | None = None, printer: str | None = None,
+                      material: str | None = None) -> str:
+    """Slice the model with a real slicer (OrcaSlicer) and report print time, filament
+    weight and cost, and support material per piece. The final quality gate: run it
+    before telling the user a design is ready to print."""
+    r = await _call("slice", _model(name, params, printer, material))
     return r["summary"]
 
 

@@ -288,7 +288,10 @@ def model():
             if not out.is_absolute():
                 out = Path(ref["path"]).parent / out
             return await self.call_worker("export", ref, out=str(out), fmt=params.get("format"),
-                                          force=params.get("force", False))
+                                          force=params.get("force", False),
+                                          slice=params.get("slice", False))
+        if method == "slice":
+            return await self.call_worker("slice", ref)
         raise ValueError(f"unknown method '{method}'")
 
 

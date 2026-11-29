@@ -23,6 +23,8 @@ def model(p):                         # p.width, p.screw ...
 2. render_views -> LOOK at the picture. Orange faces are print problems.
 3. list_faces / list_edges -> get selectors for "this face" / "these edges".
 4. Fix, rebuild, re-render. export_model runs print checks before writing a file.
+5. slice_check (or export_model, which includes it) slices every piece with a real slicer:
+   print time, grams, cost, support material. Do it before saying a design is ready.
 
 ## Shapes (build123d)
 Box(x, y, z), Cylinder(r, h), Sphere(r), Cone(r1, r2, h), Torus(R, r), Wedge(...)

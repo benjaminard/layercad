@@ -258,3 +258,20 @@ def model():
             plate_of_tag = pid
     assert plate_of_tag == "2"
     assert re.search(r'<plate_info id="2"/>\s*<layer top_z=', pauses)
+
+
+def test_slicer_check_reports_time_and_filament():
+    """Slicer in the loop (needs OrcaSlicer and Bambu Studio's presets; skipped otherwise)."""
+    import pytest
+
+    from layercad.engine import Engine, ModelRef
+    from layercad.export.bambu_presets import profiles_dir
+    from layercad.slicer import find_slicer
+
+    if find_slicer() is None or profiles_dir() is None:
+        pytest.skip("needs OrcaSlicer and Bambu Studio's presets")
+    ex = Path(__file__).parents[2] / "examples" / "bracket.py"
+    r = Engine().slice(ModelRef.from_dict({"path": str(ex)}))
+    p = r["pieces"][0]
+    assert p["ok"] and 60 < p["time_s"] < 7200 and 1 < p["weight_g"] < 100
+    assert r["support_g"] == 0 and "Slicer check" in r["summary"]

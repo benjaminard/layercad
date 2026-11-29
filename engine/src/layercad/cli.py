@@ -215,6 +215,8 @@ def main(argv: list[str] | None = None) -> int:
             b.add_argument("out", nargs="?", help="default: exports/<model>.<format> next to it")
             b.add_argument("--format", choices=["3mf", "stl", "step"], default=None)
             b.add_argument("--force", action="store_true")
+            b.add_argument("--no-slice", action="store_true",
+                           help="skip the slicer check (print time and filament)")
         b.add_argument("-p", "--param", action="append")
         b.add_argument("--printer")
         b.add_argument("--material")
@@ -285,7 +287,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if r["ok"] else 1
     fmt = a.format or (Path(a.out).suffix.lstrip(".") if a.out else "3mf")
     out = a.out or str(model_file.parent / "exports" / f"{model_file.stem}.{fmt}")
-    r = e.export(ref, out, fmt, force=a.force)
+    r = e.export(ref, out, fmt, force=a.force, slice=not a.no_slice)
     print(r["summary"])
     return 0 if r["ok"] else 1
 
