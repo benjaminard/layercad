@@ -32,6 +32,9 @@ Relative paths resolve against the workspace, and a bare name means a `.py` file
 | `read_model` | `path` | `{path, code}` |
 | `write_model` | `path, code` | `{path, bytes}`; confined to the workspace; emits `file_changed` |
 | `focus` | `model` | tells the app to show a model |
+| `history` | `path` | `{versions: [{id, time, by, note, lines}]}`, newest first |
+| `history_read` | `path, version` | `{code}` of a saved version |
+| `restore` | `path, version` | puts a version back (saving the current one first); emits `file_changed` |
 | `build` | `model, checks?` | `{ok, params, values, bodies, warnings, logs, build_seconds, checks, checks_summary, summary}` or `{ok: false, error: {kind, message, line, hint, trace}, summary}` |
 | `meshes` | `model, quality?` | `{bodies: [{name, color, filament, role, positions, indices, face_ids, edges}]}` — base64 little-endian float32 / uint32 |
 | `render` | `model, views?, size?` | `{png_base64}` — contact sheet, check problems painted orange |

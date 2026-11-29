@@ -105,3 +105,7 @@ aside { border-left: 1px solid var(--line); overflow-y: auto; padding: 10px; bac
 .fix { padding: 6px 8px; border-left: 3px solid var(--accent); margin-bottom: 6px; font-size: 12px; }
 .fix.advice { border-left-color: #4a6f92; }
 .fix code { margin-top: 4px; }
+
+.history { max-height: 40%; overflow-y: auto; border-bottom: 1px solid var(--line); padding: 6px 10px; background: var(--panel); }
+.version { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 0; border-bottom: 1px solid #2a2e35; font-size: 12px; }
+.version .row { margin: 0; }

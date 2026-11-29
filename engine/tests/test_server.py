@@ -54,3 +54,27 @@ def test_build_render_and_confinement(client):
         missing = rpc(ws, 8, "build", model={"path": "nope"})
         assert "no model 'nope'" in missing["error"]["message"]
     hub.worker.close()
+
+
+def test_history_undo_and_outside_edits(client):
+    import time
+
+    c, hub, ws_dir = client
+    v1 = "from layercad import *\n\ndef model():\n    return Box(10, 10, 10)\n"
+    v2 = v1.replace("10, 10, 10", "20, 10, 10")
+    with c.websocket_connect("/ws?token=t0k") as ws:
+        rpc(ws, 1, "write_model", path="h.py", code=v1)
+        rpc(ws, 2, "write_model", path="h.py", code=v2)
+        vers = rpc(ws, 3, "history", path="h")["result"]["versions"]
+        assert len(vers) == 1 and vers[0]["by"].startswith("you")
+        assert rpc(ws, 4, "history_read", path="h", version=vers[0]["id"])["result"]["code"] == v1
+        rpc(ws, 5, "restore", path="h", version=vers[0]["id"])
+        assert (ws_dir / "h.py").read_text() == v1
+        assert len(rpc(ws, 6, "history", path="h")["result"]["versions"]) == 2  # undoable
+        # an edit made outside LayerCAD (e.g. by Claude Code) is versioned too
+        rpc(ws, 7, "build", model={"path": "h"})
+        (ws_dir / "h.py").write_text(v2)
+        time.sleep(1.2)
+        vers = rpc(ws, 8, "history", path="h")["result"]["versions"]
+        assert len(vers) == 3 and "outside" in vers[0]["by"]
+    hub.worker.close()

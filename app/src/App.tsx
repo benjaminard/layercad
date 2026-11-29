@@ -49,6 +49,17 @@ export default function App() {
   const [material, setMaterial] = useState("pla");
   const [supportFree, setSupportFree] = useState(false);
   const [plan, setPlan] = useState<SupportPlan | null>(null);
+  const [history, setHistory] = useState<
+    { id: string; time: string; by: string; note: string; lines: number }[] | null
+  >(null);
+  const loadHistory = useCallback(async () => {
+    if (!path) return;
+    const r = await engine.call<{ versions: { id: string; time: string; by: string; note: string; lines: number }[] }>(
+      "history",
+      { path },
+    );
+    setHistory(r.versions);
+  }, [path]);
   const [planBusy, setPlanBusy] = useState(false);
   const [result, setResult] = useState<BuildResult | null>(null);
   const [meshes, setMeshes] = useState<MeshBody[]>([]);
@@ -142,7 +153,10 @@ export default function App() {
     return () => clearTimeout(t);
   }, [path, code, params, printer, material, supportFree, ref]);
 
-  useEffect(() => setPlan(null), [path]);
+  useEffect(() => {
+    setPlan(null);
+    setHistory(null);
+  }, [path]);
 
   const makeSupportFree = async () => {
     setPlanBusy(true);
@@ -166,6 +180,7 @@ export default function App() {
             setSaved(r.code);
             setCode((cur) => (cur === saved ? r.code : cur)); // don't clobber unsaved edits
             if (ev.by === "mcp") setAiNote("Claude updated this model");
+            if (history) loadHistory();
           }
         } else if (ev.event === "focus" && ev.by === "mcp") {
           const abs = ev.model.path;
@@ -179,7 +194,7 @@ export default function App() {
           setAiNote("Claude is working on this model");
         }
       }),
-    [path, saved, workspace],
+    [path, saved, workspace, history, loadHistory],
   );
   useEffect(() => {
     if (!aiNote) return;
@@ -317,10 +332,46 @@ export default function App() {
         <section className="code">
           <div className="pane-title">
             {path || "no model"} {dirty && <span className="dirty">● unsaved</span>}
+            <button onClick={() => (history ? setHistory(null) : loadHistory())}>
+              {history ? "Hide history" : "History"}
+            </button>
             <button onClick={save} disabled={!dirty}>
               Save ⌘S
             </button>
           </div>
+          {history && (
+            <div className="history">
+              {history.length === 0 && <p className="muted">No earlier versions yet. Every save, Claude edit and fix is kept here.</p>}
+              {history.map((v) => (
+                <div key={v.id} className="version">
+                  <span>
+                    {v.time.slice(5, 16)} <span className="muted">before a change by {v.by}</span>
+                  </span>
+                  <span className="row">
+                    <button
+                      onClick={async () => {
+                        const r = await engine.call<{ code: string }>("history_read", { path, version: v.id });
+                        setCode(r.code);
+                        flash("Showing that version (unsaved). Save to keep it, or reload to go back.");
+                      }}
+                    >
+                      Preview
+                    </button>
+                    <button
+                      className="primary"
+                      onClick={async () => {
+                        await engine.call("restore", { path, version: v.id });
+                        flash("Restored. The version you replaced is in history too.");
+                        loadHistory();
+                      }}
+                    >
+                      Restore
+                    </button>
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
           <Editor
             language="python"
             theme="vs-dark"

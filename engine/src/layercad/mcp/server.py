@@ -305,6 +305,32 @@ async def export_model(name: str, format: str = "3mf", out: str | None = None,
 
 
 @mcp.tool()
+async def list_history(name: str) -> str:
+    """Earlier versions of a model, newest first (each saved just before a change by the
+    user, Claude, or Make support-free). Use with restore_version to undo."""
+    r = await _call("history", {"path": name})
+    if not r["versions"]:
+        return f"No earlier versions of {name} yet."
+    return f"Earlier versions of {name} (newest first):\n" + "\n".join(
+        f"  {v['id']}  {v['time']}  before a change by {v['by']}"
+        + (f" ({v['note']})" if v.get("note") else "") for v in r["versions"][:30])
+
+
+@mcp.tool()
+async def restore_version(name: str, version: str | None = None) -> str:
+    """Undo: put back an earlier version of a model (default: the most recent one, i.e.
+    undo the last change). The current version is saved first, so this can be undone too."""
+    if version is None:
+        h = await _call("history", {"path": name})
+        if not h["versions"]:
+            return f"Nothing to undo for {name}."
+        version = h["versions"][0]["id"]
+    r = await _call("restore", {"path": name, "version": version})
+    b = await _call("build", _model(name, None, None, None))
+    return f"Restored {name} to {r['restored']}.\n" + b["summary"]
+
+
+@mcp.tool()
 async def open_in_app(name: str) -> str:
     """Show a model in the LayerCAD app (opens the user's browser; starts the app if it
     isn't running). Use when the user wants to see, tweak or click around a model."""

@@ -37,6 +37,7 @@ class Hub:
         self.worker = Worker()
         self.clients: set[WebSocket] = set()
         self.watched: dict[str, float] = {}
+        self.known: dict[str, str] = {}  # last contents seen, to version outside edits
 
     # --- helpers -------------------------------------------------------------------------
     def resolve(self, p: str) -> Path:
@@ -69,6 +70,7 @@ class Hub:
     def watch(self, path: str) -> None:
         if path not in self.watched and Path(path).exists():
             self.watched[path] = Path(path).stat().st_mtime
+            self.known[path] = Path(path).read_text()
 
     async def broadcast(self, event: dict[str, Any]) -> None:
         dead = []
@@ -90,6 +92,13 @@ class Hub:
                     continue
                 if m != old:
                     self.watched[path] = m
+                    new = Path(path).read_text()
+                    prev = self.known.get(path)
+                    if prev is not None and prev != new:
+                        from ..history import save_content
+
+                        save_content(Path(path), prev, "external")
+                    self.known[path] = new
                     await self.broadcast({"event": "file_changed", "path": path})
 
     async def call_worker(self, method: str, ref: dict[str, Any], **kw) -> Any:
@@ -122,11 +131,28 @@ class Hub:
                 raise PermissionError(f"models can only be written inside {self.workspace}")
             if path.suffix not in MODEL_EXTS:
                 raise ValueError(f"model files must end in {MODEL_EXTS}")
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(params["code"])
+            from ..history import write as write_versioned
+
+            write_versioned(path, params["code"], source, params.get("note", ""))
             self.watched[str(path)] = path.stat().st_mtime
+            self.known[str(path)] = params["code"]
             await self.broadcast({"event": "file_changed", "path": str(path), "by": source})
             return {"path": str(path), "bytes": len(params["code"])}
+        if method in ("history", "history_read", "restore"):
+            from .. import history
+
+            path = self.resolve_model(params["path"])
+            if method == "history":
+                return {"path": str(path), "versions": history.versions(path)}
+            if method == "history_read":
+                return {"code": history.read(path, params["version"])}
+            if not self.inside(path):
+                raise PermissionError(f"models can only be written inside {self.workspace}")
+            code = history.restore(path, params["version"])
+            self.watched[str(path)] = path.stat().st_mtime
+            self.known[str(path)] = code
+            await self.broadcast({"event": "file_changed", "path": str(path), "by": source})
+            return {"path": str(path), "restored": params["version"], "bytes": len(code)}
         if method == "focus":  # the AI says which model it's working on; the app follows
             ref = self.ref(params)
             await self.broadcast({"event": "focus", "model": ref, "by": source})
@@ -158,8 +184,11 @@ class Hub:
                 path = Path(ref["path"])
                 if not self.inside(path):
                     raise PermissionError(f"models can only be written inside {self.workspace}")
-                path.write_text(res["code"])
+                from ..history import write as write_versioned
+
+                write_versioned(path, res["code"], "support_free", "Make support-free")
                 self.watched[str(path)] = path.stat().st_mtime
+                self.known[str(path)] = res["code"]
                 await self.broadcast({"event": "file_changed", "path": str(path),
                                       "by": source})
                 res["applied"] = True

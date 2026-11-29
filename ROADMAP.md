@@ -94,7 +94,9 @@ from Ben's wishlist on 2026-11-29.
    articulated parts); a checker that every moving part is free; a calibration wizard
    that learns your printer's real fits from the fit test and stores them in your
    profile. (wishlist: print in place, tolerances)
-10. **Undo and history for AI edits.** Every change Claude makes is snapshotted; one
+10. DONE: **Undo and history for AI edits.** (History panel in the app; `list_history` /
+    `restore_version` for Claude; outside edits versioned while the app runs. Headless MCP
+    without the app can't see edits made by other editors.) Every change Claude makes is snapshotted; one
     click to compare or roll back. A safety net for "make edits to existing files".
 
 ### Tier 3: sharing and reach
