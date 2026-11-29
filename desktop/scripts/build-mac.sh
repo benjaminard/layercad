@@ -64,5 +64,10 @@ if [ -n "${APPLE_SIGNING_IDENTITY:-}" ]; then
     xcrun stapler staple "$DMG"
   fi
 fi
-echo "built $APP"
 echo "built $DMG ($(du -h "$DMG" | cut -f1))"
+if [ -z "${KEEP_APP:-}" ]; then
+  # Don't leave a second LayerCAD.app around: macOS's index finds it and opens it instead
+  # of the one in /Applications (seen: a user "updated" into this build copy). The dmg
+  # holds the app; release-mac.sh packs the update from the dmg. KEEP_APP=1 keeps it.
+  rm -rf "$DESK/src-tauri/target/release/bundle/macos/LayerCAD.app"
+fi

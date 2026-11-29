@@ -28,15 +28,16 @@ if gh release view "v$VERSION" --repo "$REPO" >/dev/null 2>&1; then
 fi
 [ -n "${SKIP_BUILD:-}" ] || "$DESK/scripts/build-mac.sh"
 
-APP="$DESK/src-tauri/target/release/bundle/macos/LayerCAD.app"
 DIST="$DESK/dist"
 DMG="$DIST/LayerCAD-$VERSION-mac-$ARCH.dmg"
 TGZ="$DIST/LayerCAD-$VERSION-mac-$ARCH.app.tar.gz"
 [ -f "$DMG" ] || { echo "missing $DMG" >&2; exit 1; }
 
-echo "packing the update"
+echo "packing the update (from the dmg, so it's exactly what first installs get)"
 rm -f "$TGZ" "$TGZ.sig"
-COPYFILE_DISABLE=1 tar -C "$(dirname "$APP")" -czf "$TGZ" LayerCAD.app
+MNT="$(hdiutil attach -nobrowse -readonly "$DMG" | tail -1 | awk -F'\t' '{print $NF}')"
+COPYFILE_DISABLE=1 tar -C "$MNT" -czf "$TGZ" LayerCAD.app
+hdiutil detach -quiet "$MNT"
 echo "signing it"
 if [ -n "${TAURI_SIGNING_PRIVATE_KEY:-}" ]; then
   (cd "$DESK" && npx tauri signer sign -p "${TAURI_SIGNING_PRIVATE_KEY_PASSWORD:-}" "$TGZ" >/dev/null)
