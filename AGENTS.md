@@ -111,6 +111,27 @@ Model code always runs in the **worker process** (`server/pool.py`), never in th
 - User-facing change: try it as a user would (`uv tool install` the wheel, `layercad`,
   `layercad setup claude`), and update `docs/getting-started.md`.
 
+## Lessons built in (every real-model test turns its lessons into code)
+
+When a real model teaches something, make the software enforce it (a check, a library
+function, a tool, a guide rule), add a test, and add a row here.
+
+| Learned on | Lesson | Built in as |
+|---|---|---|
+| Hot Wheels garage | Passed build checks, failed at export (hole in the fine mesh) | watertight check also runs at export resolution |
+| Two-story garage | Ramp collided with wall trim; found by hand | `assembly` check (pieces colliding where placed) |
+| Two-story garage | Eight pieces piled on one plate; one in the purge corner | multi-plate 3MF export; printers' `bed_exclude` zones |
+| Two-story garage | Assembled preview shown dropped on the bed | viewer Assembled / Print plate; `render_views(layout=)` |
+| Two-story garage | Checking the app needed screen control | `app_snapshot` MCP tool |
+| Garage door | Roll-up door built by hand | `rollup_door` / `rollup_track`, `max_flex_strain` per material |
+| Garage | 92 mm lintel too wide to bridge | guide: flat-printed door panels in slots |
+| Garage | Plane.YZ extrude went the wrong way | guide: always pass `dir=` |
+| Garage | Knob floating 0.01 mm off the wall | `fused_gaps` flags it (message to clarify: loose piece) |
+| MV7 stand | Redrawn threads rarely fit | guide: copy mating geometry from the original |
+| MV7 stand | 3MF import missing deps / mixed-up parts | lib3mf reader, `remix_parts` |
+| P3C / P1P | Preset names differ per printer | presets resolved against Bambu Studio |
+| Towel hook | "Fix orientation" result shown off-screen | plan card under the button, scrolled into view |
+
 ## Gotchas we already hit (save yourself the time)
 
 - **Desktop app:** see desktop/README.md "Gotchas" (hidden WebKit windows don't paint;

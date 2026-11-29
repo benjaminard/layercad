@@ -31,8 +31,9 @@ Default align is CENTER on all axes. Sit parts on the bed with
 2D: Rectangle(w, h), Circle(r), Polygon(*pts, align=None), RegularPolygon(r, n),
 SlotOverall(w, h), Text("abc", font_size=10). Then extrude(face, h, dir=(0,0,1)),
 revolve(face, Axis.Z), loft([...]), sweep(...).
-IMPORTANT: always pass dir=(0, 0, 1) to extrude a Polygon; points listed clockwise
-otherwise extrude DOWNWARD (the "cavity" check catches this).
+IMPORTANT: always pass dir= to extrude, e.g. extrude(face, h, dir=(0, 0, 1)) or, for a
+face on Plane.YZ, dir=(1, 0, 0). Without it a clockwise Polygon extrudes the wrong way
+(the "cavity" check catches some of this; a wrong-way cut silently does nothing).
 Booleans: a + b, a - b, a & b. Move: Pos(x, y, z) * shape. Rotate: Rot(x, y, z) * shape.
 Arrays: [Pos(x, 0, 0) * shape for x in range(0, 50, 10)] then sum with +.
 
@@ -152,6 +153,28 @@ Return Scene(Body(a, name="base", filament=1, color="#222"), Body(b, name="inlay
 - Bodies must not overlap: cut the inlay out of the base (base -= inlay).
 - Bodies share one object (keep relative positions) unless given different group="...".
 - role="modifier" | "support_blocker" | "support_enforcer" for slicer helper volumes.
+
+## Mechanisms
+door = rollup_door(rollup_width(inner_half), length)   roll-up (tambour) door, printed flat
+walls -= rollup_track(door_y, floor_z, bend_z, run_end_y, inner_half, radius=20, open_top=H)
+    grooves up the side walls, a gentle bend back, a level run (open_top: a ledge to lay
+    the door on, closed by the piece above). Warns if the strip bends too far for the material.
+
+## Kits of several pieces (houses, garages, enclosures)
+- One Body per printed piece, each with its own group="..."; build them in their ASSEMBLED
+  positions and give each its print pose with orientation=(rx, ry, rz). The app shows
+  Assembled and Print plate views; export packs pieces onto as many plates as needed.
+- render_views shows the assembly (layout="printed" for the plate view). The assembly check
+  warns when pieces collide where you put them.
+- Stack storeys as separate pieces lined up with pegs (peg + hole with fit("sliding")).
+- A wall with a wide opening (> the material's bridge limit, 25 mm PLA) can't print standing
+  up: make it a panel printed flat that slides into slots in the side walls.
+- Check moving parts by probing: shape.is_inside(Vector(...)) along the path must be False.
+
+## Remixing a downloaded part that screws or snaps together
+Copy the mating geometry from the original instead of redrawing it: intersect the original
+mesh with a cylinder around the thread (m & Cylinder(...)) and move the copy. A redrawn thread
+almost never matches the author's clearance; a copied one fits exactly.
 
 ## Printability rules of thumb (the checks enforce these)
 - Walls >= 2 x line width (0.84 mm on a 0.4 nozzle); horizontal layers >= 2 layers.
