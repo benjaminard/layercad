@@ -29,7 +29,12 @@ def model(p):
 | **Print checks** | Overhangs, wall thickness, sealed cavities, bed contact, build volume, overlapping colours, print-in-place gaps — tuned by printer + nozzle + material profile. |
 | **Hardware and fits** | ISO screw holes, countersinks, heat-set inserts, nut traps, printable threads, print-in-place hinges, snap fits, named fits (press / snug / sliding / loose). |
 | **Export** | 3MF that opens in Bambu Studio as a project with each colour on its own filament slot; STL; STEP with names and colours. |
-| **AI via MCP** | Claude writes, builds, *looks at* (rendered views), checks and exports models through 10 MCP tools. The app follows along live. |
+| **Support-free printing** | Says whether supports are needed; one click finds the best way to lay the part on the bed (also for strength, from the load direction), adds teardrop holes and 45° gussets, and verifies. |
+| **Text, magnets, threads, frameworks** | Raised / engraved / two-colour inlaid text and SVG logos; magnet pockets, including magnets sealed inside with an automatic pause in the 3MF; Gridfinity bins and baseplates; IKEA SKADIS mounts; a table of real-world sizes. |
+| **Remix and split** | Import STL / 3MF / STEP and change them; split parts bigger than the printer into pieces with alignment pins. |
+| **Print settings in the file** | Say what the part is for (strong, cosmetic, watertight…) and walls, infill, brim and ironing go into the 3MF. 10 materials. |
+| **Undo everything** | Every change by you, Claude or a one-click fix is versioned; restore any version. |
+| **AI via MCP** | Claude designs, *looks at* (rendered views), checks, fixes, remixes and exports models through 18 MCP tools and a `design_part` prompt. The app follows along live. Evals score how well it does. |
 
 ## Quick start
 

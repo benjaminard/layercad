@@ -4,7 +4,7 @@
 problem you don't fix, add it to Known issues. It's how the next person (or AI session)
 picks up where you stopped.
 
-Last updated: 2026-11-29.
+Last updated: 2026-11-29 (overnight session).
 
 ## Done
 

@@ -2,6 +2,20 @@
 
 ## 0.1.0 — unreleased
 
+Overnight session 2026-11-29:
+- Evals (`evals/`, `layercad eval`, agent runner) and the `design_part` MCP prompt.
+- Text: `text()`, `engrave()`, `inlay()`, `logo()` (SVG); build warnings with line numbers.
+- Undo: version history for every change (incl. outside editors); History panel;
+  `list_history` / `restore_version`.
+- Magnets: `magnet_pocket()` (open / captive), `captive_nut()`; automatic pause in the 3MF.
+- Import and remix STL/3MF/OBJ/STEP: `remix()`, `import_model`, drag-and-drop.
+- Gridfinity bins and baseplates, IKEA SKADIS mount, real-world sizes (`lookup_size`).
+- Print settings by intent written into the 3MF; ASA, PCTG, PC, PLA-CF, PETG-CF, PA-CF.
+- Split oversized parts with alignment pins; 3MF objects packed onto the plate.
+- Strength-aware orientation (`load=`) and the `layer_strength` check.
+- Fixes: bridges judged per point, tap() through-skin, Manifold status checks,
+  narrow towers get a brim, History panel layout.
+
 - Installable as a normal tool: bundled app, `layercad` opens it, ~/LayerCAD models folder
   with starters, `layercad config`, `layercad setup claude`, build/export by name.
 - MCP: models by name, open_in_app, open_in_slicer, guide resource, readable errors.

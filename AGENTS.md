@@ -13,7 +13,13 @@ engine/                     Python package `layercad` (uv project, Python 3.12)
     scene/      tessellation + PNG renderer   — B-rep -> triangles, pictures for the AI
     checks/     print checks -> Findings      — overhang, walls, cavity, gaps, ...
     export/     3MF (Bambu/Orca), STL, STEP
-    lib/        the print layer for model authors: holes, fits, threads, joints, placement, selectors
+    lib/        the print layer for model authors: holes, fits, threads, joints, placement,
+                selectors, text, magnets, remix (import), split, frameworks (Gridfinity, SKADIS)
+    support/    make_support_free: orientation search (+strength), teardrop/gusset fixes
+    reference/  sizes.toml real-world dimensions; size(), find()
+    history.py  version history of model files (undo)
+    evals.py    score a model against an eval task (evals/)
+    codeedit.py safe ast-based edits to model source (orientation, fix lines)
     profiles/   printer + material data (TOML) and the active-profile context
     config.py   user settings (~/.layercad/config.toml) and the models folder (~/LayerCAD)
     setup_claude.py  `layercad setup claude`: registers the MCP server with Claude
@@ -115,3 +121,9 @@ Model code always runs in the **worker process** (`server/pool.py`), never in th
   exists; copying whole presets into it switches the printer and triggers a G-code warning.
   See [docs/3mf-and-slicers.md](docs/3mf-and-slicers.md).
 - **Bambu Studio CLI** `--slice` segfaults on our 3MF (unsolved; GUI is fine).
+- **Manifold reports bad meshes through `status()`**, not exceptions; always check it.
+- **build123d `scale()` on a located shape** can lose the move; scale first, then move.
+- **A tessellated cylinder has a flat strip on top**: decide "flat ceiling" from the whole
+  face, not its flattest triangle.
+- **Library warnings** (`warnings.warn`) are captured per build and shown with the model's
+  line number: use them for "this works but is risky" messages.
