@@ -153,10 +153,13 @@ class Engine:
         return cached
 
     # --- for the viewer ----------------------------------------------------------------
-    def meshes(self, ref: ModelRef, quality: str = "preview") -> dict[str, Any]:
+    def meshes(self, ref: ModelRef, quality: str = "preview",
+               layout: str = "printed") -> dict[str, Any]:
+        """layout "printed": each object as it lies on the bed (for overhangs);
+        "designed": the model's own coordinates (assemblies look assembled)."""
         from .scene import display_mesh
 
-        scene = self.printed(ref)
+        scene = self.printed(ref) if layout == "printed" else self._build(ref).scene
         bodies = []
         for b in scene.bodies:
             m = display_mesh(b, quality)

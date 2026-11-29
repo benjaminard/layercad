@@ -151,3 +151,18 @@ def test_a_model_can_name_its_printer(tmp_path):
                  '    return Box(10, 10, 10)\n')
     assert ModelRef.from_dict({"path": str(f)}).printer == "bambu_p3c"
     assert ModelRef.from_dict({"path": str(f), "printer": "bambu_a1"}).printer == "bambu_a1"
+
+
+def test_overlap_only_counts_within_one_printed_object():
+    """Separate objects get their own spots on the plate, so only bodies of the same object
+    can share volume (e.g. an assembly preview where the roof sits on the walls)."""
+    from layercad import Body, Box, Scene
+    from layercad.checks import run_checks
+    from layercad.profiles import make_profile
+
+    a, b = Box(20, 20, 10), Box(10, 10, 10)
+    same = run_checks(Scene(Body(a, name="a"), Body(b, name="b")), make_profile(), only=["overlap"])
+    apart = run_checks(Scene(Body(a, name="a", group="x"), Body(b, name="b", group="y")),
+                       make_profile(), only=["overlap"])
+    assert any(f.check == "overlap" for f in same.findings)
+    assert not any(f.check == "overlap" for f in apart.findings)

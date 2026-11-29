@@ -5,6 +5,8 @@
 - LayerCAD.app for macOS: a .dmg with its own Python; starts and stops the engine,
   offers to connect Claude, menus for the models folder and engine log. `layercad open`
   and `open_in_app` bring the app forward instead of opening a browser.
+- Viewer: Colours shows the model as designed (assemblies look assembled); Overhangs
+  shows each part as it lies on the bed. Overlap checks only compare bodies of one object.
 - A model can name its printer (`printer = "bambu_p1p"`); the app's menu follows it.
 - Bambu Lab P1P and P3C profiles; Bambu preset names resolved against the installed Bambu Studio.
 - Multi-part 3MF import (MakerWorld / Bambu Studio files): `remix_parts()`, one body per

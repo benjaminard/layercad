@@ -224,7 +224,8 @@ def model():
         if method == "build":
             return await self.call_worker("build", ref, checks=params.get("checks", True))
         if method == "meshes":
-            return await self.call_worker("meshes", ref, quality=params.get("quality", "preview"))
+            return await self.call_worker("meshes", ref, quality=params.get("quality", "preview"),
+                                          layout=params.get("layout", "printed"))
         if method == "render":
             png = await self.call_worker("render", ref, views=params.get("views"),
                                          size=params.get("size", 420))

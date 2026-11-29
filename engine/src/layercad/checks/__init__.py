@@ -489,8 +489,11 @@ def _overlaps(scene: Scene, meshes: dict[str, trimesh.Trimesh]) -> list[Finding]
         except Exception:
             continue
     names = list(mf)
+    obj = {b.name: b.object_name for b in scene.bodies}
     for i in range(len(names)):
         for j in range(i + 1, len(names)):
+            if obj[names[i]] != obj[names[j]]:  # separate objects get their own plate spots
+                continue
             v = (mf[names[i]] ^ mf[names[j]]).volume()
             if v > 0.01:
                 out.append(Finding(

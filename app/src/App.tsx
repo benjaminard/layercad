@@ -150,7 +150,9 @@ export default function App() {
         if (seq !== buildSeq.current) return;
         setResult(r);
         if (r.ok) {
-          const m = await engine.call<{ bodies: MeshBody[] }>("meshes", { model: ref(true) });
+          // Colours: the model as designed; Overhangs: each part as it lies on the bed
+          const layout = colorMode === "overhang" ? "printed" : "designed";
+          const m = await engine.call<{ bodies: MeshBody[] }>("meshes", { model: ref(true), layout });
           if (seq === buildSeq.current) setMeshes(m.bodies);
         }
       } catch (e) {
@@ -160,7 +162,7 @@ export default function App() {
       }
     }, 450);
     return () => clearTimeout(t);
-  }, [path, code, params, printer, material, supportFree, ref]);
+  }, [path, code, params, printer, material, supportFree, ref, colorMode]);
 
   useEffect(() => {
     setPlan(null);
