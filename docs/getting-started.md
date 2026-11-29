@@ -10,6 +10,10 @@ uv tool install git+https://github.com/benjaminard/layercad#subdirectory=engine
 
 (Once LayerCAD is on PyPI this becomes `uv tool install layercad`.)
 
+If uv warns that `~/.local/bin` is not on your PATH (it does the first time you install a
+uv tool), run `uv tool update-shell` and open a new terminal window. Check with
+`layercad --version`.
+
 ## 2. Open the app
 
 ```bash
