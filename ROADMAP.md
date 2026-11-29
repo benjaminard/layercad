@@ -96,8 +96,8 @@ from Ben's wishlist on 2026-11-29.
    common magnets, captive pockets sealed over during printing, and an automatic
    pause-at-height written into the 3MF so you can drop them in. Same for nuts and
    inserts. (wishlist)
-8. PARTLY DONE (split_to_fit / split_part with pins; dovetails and plate layout not
-   yet): **Big parts.** Automatic splitting of anything too big, with strong connectors
+8. MOSTLY DONE (split_to_fit / split_part with sliding dovetails across X/Y and pins across
+   Z; multi-plate layout; keyed puzzle joints and joints for curved cuts not yet): **Big parts.** Automatic splitting of anything too big, with strong connectors
    (dovetails, pins, keyed puzzle joints) that work whatever the shapes; plate layout and
    copies. (wishlist: joints to connect multiple pieces)
 9. **Print-in-place perfection and tolerances.** More mechanisms (ball joints, chains,

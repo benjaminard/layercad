@@ -4,9 +4,12 @@
     s = split(part, "X", at=[0])                # or say where: planes across X at x=0
     return Scene(*s.bodies("bracket", color="#2C6FD3"))
 
-Every cut gets matching blind holes on both faces and separate round pins (printed lying
-down, so they're strong), sized from the cut area and the profile's "snug" fit. Glue the
-pins in, then the pieces. Pieces keep their positions, so the app shows the part
+Vertical cuts (across X or Y) get sliding dovetails: one piece grows flared tongues, the
+other gets matching slots ("snug" fit). They run straight up as printed, so nothing
+overhangs; slide the pieces together from the top and they lock sideways and line up by
+themselves (glue is optional). Cuts across Z, and faces too narrow for a dovetail, get
+matching blind holes and separate round pins (printed lying down, so they're strong).
+joint="pins" | "dovetail" | "none" chooses. Pieces keep their positions, so the app shows the part
 assembled with the cuts visible; the 3MF export lays them out on the plate.
 """
 
@@ -92,9 +95,51 @@ def _pin_spots(face, d: float, margin: float, max_pins: int) -> list[Vector]:
     return [Vector(*pts[i]) for i in chosen]
 
 
+def _dovetails(below: Part, above: Part, axis: str, c: float, face, gap: float,
+               zr: tuple[float, float]) -> tuple[Part, Part, int]:
+    """Sliding dovetails across a vertical cut: `above` grows flared tongues that reach
+    into `below`, which gets matching slots `gap` wider all round. Tongues run straight
+    up (the print direction), so neither side overhangs; they slide together from the
+    top and can't pull apart sideways. Tongues are carved from `below`'s own material,
+    so they never stick out past the part. Returns (below, above, how many)."""
+    from build123d import Polygon, extrude
+
+    bb = face.bounding_box()
+    lo, hi = (bb.min.Y, bb.max.Y) if axis == "X" else (bb.min.X, bb.max.X)
+    width = hi - lo
+    count = max(1, int(width // 45))
+    neck = max(6.0, min(16.0, width / count * 0.3))
+    wide, depth = neck * 1.45, neck * 0.9
+    z0, z1 = zr[0] - 1, zr[1] + 1
+    made = 0
+    for i in range(count):
+        v = lo + width * (i + 0.5) / count
+        if v - wide / 2 - 2 < lo or v + wide / 2 + 2 > hi:
+            continue
+
+        def prism(extra: float) -> Part:
+            # in (u, v): u = distance past the cut into `below` (negative), v across the face
+            uv = [(extra, -neck / 2 - extra), (extra, neck / 2 + extra),
+                  (-depth - extra, wide / 2 + extra), (-depth - extra, -wide / 2 - extra)]
+            pts = [(c + u, v + w) if axis == "X" else (v + w, c + u) for u, w in uv]
+            return Pos(0, 0, z0) * extrude(Polygon(*pts, align=None), z1 - z0, dir=(0, 0, 1))
+
+        tongue = prism(0.0) & below
+        if not tongue.solids():
+            continue
+        below = below - (prism(gap) & below)
+        above = above + tongue
+        made += 1
+    return below, above, made
+
+
 def split(part: Part, axis: str = "X", at: list[float] | float = 0.0, *, pins: int = 2,
-          pin_d: float | None = None, pin_depth: float = 6.0) -> Split:
-    """Cut `part` with planes across `axis` ("X", "Y" or "Z") at the given positions."""
+          pin_d: float | None = None, pin_depth: float = 6.0, joint: str = "auto") -> Split:
+    """Cut `part` with planes across `axis` ("X", "Y" or "Z") at the given positions.
+
+    joint: "auto" (dovetails across X or Y cuts, pins across Z), "dovetail", "pins" or
+    "none". Dovetails slide together from the top and lock sideways, with nothing extra
+    to print; pins are separate pegs to glue in."""
     if axis not in _AXES:
         raise ValueError('axis must be "X", "Y" or "Z"')
     cuts = sorted([at] if isinstance(at, (int, float)) else at)
@@ -110,7 +155,24 @@ def split(part: Part, axis: str = "X", at: list[float] | float = 0.0, *, pins: i
         above = _bsplit(rest, bisect_by=plane, keep=Keep.TOP)
         if not below.solids() or not above.solids():
             raise ValueError(f"a cut at {axis}={c} doesn't go through the part")
-        if pins:
+        use = joint
+        if joint == "auto":
+            use = "dovetail" if axis in ("X", "Y") else "pins"
+        if pins == 0 and joint == "auto":
+            use = "none"
+        if use == "dovetail":
+            if axis == "Z":
+                raise ValueError("dovetails need a vertical cut (across X or Y); across Z "
+                                 'use joint="pins"')
+            face = _cut_face(below, axis, c)
+            made = 0
+            if face is not None:
+                bb = part.bounding_box()
+                below, above, made = _dovetails(below, above, axis, c, face, gap,
+                                                (bb.min.Z, bb.max.Z))
+            if made == 0:
+                use = "pins"      # the face is too narrow for a dovetail: pins instead
+        if use == "pins" and pins:
             face = _cut_face(below, axis, c)
             if face is not None:
                 bb = face.bounding_box()
@@ -158,7 +220,7 @@ def _pin(d: float, length: float) -> Part:
 
 
 def split_to_fit(part: Part, *, margin: float = 10.0, pins: int = 2,
-                 axis: str | None = None) -> Split:
+                 axis: str | None = None, joint: str = "auto") -> Split:
     """Cut `part` into as few pieces as fit the active printer's bed and height
     (leaving `margin` mm), along the axis that needs the fewest cuts."""
     vol = np.array(profile().printer.build_volume, float) - margin
@@ -178,7 +240,9 @@ def split_to_fit(part: Part, *, margin: float = 10.0, pins: int = 2,
                              "without axis=, or cut it yourself with split()")
         if (size[others] > vol[others]).any():
             continue
-        n = math.ceil(size[k] / vol[k])
+        # a dovetail's tongue reaches up to ~15 mm past the cut into the next piece
+        reach = 16.0 if ax in ("X", "Y") and joint in ("auto", "dovetail") and pins else 0.0
+        n = math.ceil(size[k] / (vol[k] - reach))
         if best is None or n < best[1]:
             best = (ax, n)
     if best is None:
@@ -187,7 +251,7 @@ def split_to_fit(part: Part, *, margin: float = 10.0, pins: int = 2,
     ax, n = best
     k = "XYZ".index(ax)
     at = [mins[k] + size[k] * i / n for i in range(1, n)]
-    return split(part, ax, at, pins=pins)
+    return split(part, ax, at, pins=pins, joint=joint)
 
 
 __all__ = ["Split", "split", "split_to_fit"]

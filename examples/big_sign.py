@@ -1,4 +1,5 @@
-"""A sign longer than the printer: split_to_fit cuts it into pieces with alignment pins."""
+"""A sign longer than the printer: split_to_fit cuts it into pieces joined by a sliding
+dovetail (slide them together from the top; they lock and line up by themselves)."""
 from layercad import *
 
 params = Params(

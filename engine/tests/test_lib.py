@@ -200,7 +200,7 @@ def test_split_to_fit_with_pins():
     from layercad import split_part, split_to_fit
 
     sign = extrude(SlotOverall(400, 60), 8, dir=(0, 0, 1))
-    s = split_to_fit(sign)
+    s = split_to_fit(sign, joint="pins")      # dovetails are the default (test_dovetails.py)
     assert len(s.pieces) == 2 and len(s.pins) == 2
     assert all(p.bounding_box().size.X <= 246 for p in s.pieces)  # P1S 256 - 10 margin
     # holes on both sides of the cut, each a bit bigger than its pin

@@ -101,7 +101,10 @@ Use size >= 4 (bold) so strokes print; LayerCAD warns about text that's too smal
 s = split_to_fit(part)                 cuts for the active printer, fewest pieces
 s = split_part(part, "X", at=[0])      or cut where you choose ("X", "Y", "Z")
 return Scene(*s.bodies("sign", color="#2C6FD3"))   pieces + printed alignment pins
-Every cut gets matching pin holes on both faces and separate pins (snug fit).
+Vertical cuts (across X or Y) get sliding dovetails: one piece grows a flared tongue, the other a
+slot; they slide together from the top, lock sideways and print without supports. Cuts
+across Z (and faces under ~20 mm wide) get pin holes and separate pins. joint="pins" |
+"dovetail" | "none" chooses.
 The build_volume check tells you when a part is too big.
 
 ## Gridfinity, SKADIS, real-world sizes

@@ -113,7 +113,8 @@ def test_3mf_objects_are_packed_onto_the_plate(tmp_path):
     model = zipfile.ZipFile(out["exported"]).read("3D/3dmodel.model").decode()
     xy = [tuple(map(float, m)) for m in re.findall(
         r'transform="1 0 0 0 1 0 0 0 1 ([\d.\-]+) ([\d.\-]+) [\d.\-]+" printable', model)]
-    assert len(xy) == 3 and all(0 < x < 256 and 0 < y < 256 for x, y in xy)
+    # two pieces joined by a dovetail (no separate pins any more)
+    assert len(xy) == 2 and all(0 < x < 256 and 0 < y < 256 for x, y in xy)
 
 
 def test_p3c_presets_resolve_to_names_bambu_studio_has(tmp_path):
