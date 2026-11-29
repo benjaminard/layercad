@@ -53,6 +53,34 @@ the script signs every binary in the bundled Python with the hardened runtime
 `.github/workflows/desktop.yml` builds the dmg on tags `v*` and uses the same variables as
 secrets.
 
+## Releases and updates
+
+Installed apps update themselves. Publishing a release:
+
+```bash
+scripts/set-version.sh 0.2.0           # one version everywhere; commit it
+desktop/scripts/release-mac.sh "What's new, in a sentence or two"
+```
+
+That builds the app, packs `LayerCAD.app` into `LayerCAD-<v>-mac-<arch>.app.tar.gz`, signs
+it with `~/.tauri/layercad-updater.key` (minisign, made by `npx tauri signer generate`), and
+publishes the dmg, the update, its `.sig` and `latest.json` as release `v<v>` of the public
+[benjaminard/layercad-releases](https://github.com/benjaminard/layercad-releases) repo. The
+code repo is private, and an app can't download from it without a token, so the binaries
+live there.
+
+The app checks `latest.json` (tauri.conf.json > plugins > updater) a few seconds after it
+starts, and from LayerCAD > Check for Updates…. It shows the notes, and **Update & Restart**
+downloads with progress, verifies the signature against the public key built into the app,
+replaces the app, stops the engine and relaunches. Models and settings are untouched.
+
+**The private key is the only way to ship updates to existing installs.** Back up
+`~/.tauri/layercad-updater.key` (a password manager is fine). If it's lost, people have
+to download a new version by hand once.
+
+We pack the update ourselves (not Tauri's `createUpdaterArtifacts`) because the bundled
+Python is added to the app after `tauri build`.
+
 ## Testing a build without touching your setup
 
 ```bash
@@ -76,6 +104,7 @@ LAYERCAD_HOME), pointing them at whichever build you clicked it in.
 ## Not done yet
 
 - Windows and Linux builds (Tauri supports both; the Python bundling step needs porting).
-- Auto-update (Tauri updater + signed GitHub releases).
+- Smaller updates: most releases only change LayerCAD's own Python code (~2 MB), but each
+  update downloads the whole app (~290 MB) because Python is bundled inside.
 - A smaller download: build123d pulls in large packages (threejs-materials 90 MB, scipy,
   sympy, scikit-learn) the app never uses.

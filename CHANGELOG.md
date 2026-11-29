@@ -1,6 +1,12 @@
 # Changelog
 
-## 0.1.0 — unreleased
+## 0.1.1
+
+- The desktop app updates itself: signed releases from benjaminard/layercad-releases,
+  Update & Restart with download progress, LayerCAD > Check for Updates….
+  `scripts/set-version.sh`, `desktop/scripts/release-mac.sh`.
+
+## 0.1.0
 
 - LayerCAD.app for macOS: a .dmg with its own Python; starts and stops the engine,
   offers to connect Claude, menus for the models folder and engine log. `layercad open`

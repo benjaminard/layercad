@@ -118,7 +118,8 @@ from Ben's wishlist on 2026-11-29.
     gallery; then flip the repo public.
 13. **Desktop app** — *partly done (2026-11-29)*: LayerCAD.app for macOS (Tauri 2 +
     bundled Python, .dmg, Connect to Claude, engine lifecycle; desktop/README.md).
-    Left: an Apple Developer ID to sign and notarize, auto-update, Windows and Linux
+    Auto-update done (signed updates from benjaminard/layercad-releases).
+    Left: an Apple Developer ID to sign and notarize, engine-only updates, Windows and Linux
     builds, a smaller download (358 MB dmg; trim unused build123d dependencies).
 14. **OpenSCAD backend** (`.scad` with BOSL2).
 15. **Constraint 2D sketcher** (planegcs; sketches saved as code).

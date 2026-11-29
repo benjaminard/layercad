@@ -20,6 +20,7 @@ use std::time::{Duration, Instant};
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::{AppHandle, Manager, RunEvent, Url, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+use tauri_plugin_updater::UpdaterExt;
 
 /// The engine process this app started (None if it reused one that was already running).
 struct Engine(Mutex<Option<Child>>);
@@ -230,6 +231,7 @@ fn open_path(p: &std::path::Path) {
 fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let sep = || PredefinedMenuItem::separator(app);
     let connect = MenuItem::with_id(app, "connect_claude", "Connect to Claude…", true, None::<&str>)?;
+    let updates = MenuItem::with_id(app, "check_updates", "Check for Updates…", true, None::<&str>)?;
     let folder = MenuItem::with_id(app, "models_folder", "Open Models Folder", true, Some("CmdOrCtrl+Shift+O"))?;
     let browser = MenuItem::with_id(app, "open_browser", "Open in Browser", true, None::<&str>)?;
     let log = MenuItem::with_id(app, "engine_log", "Show Engine Log", true, None::<&str>)?;
@@ -240,6 +242,7 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         true,
         &[
             &PredefinedMenuItem::about(app, None, None)?,
+            &updates,
             &sep()?,
             &connect,
             &folder,
@@ -285,13 +288,112 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     Menu::with_items(app, &[&app_menu, &edit, &view, &window])
 }
 
+/// A small status line at the bottom of the window (update download progress).
+/// Empty text removes it.
+fn status(app: &AppHandle, text: &str) {
+    if let Some(w) = app.get_webview_window("main") {
+        let js = format!(
+            r#"(function(t){{var d=document.getElementById('__lc_update');if(!t){{if(d)d.remove();return}}if(!d){{d=document.createElement('div');d.id='__lc_update';d.style.cssText='position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:99999;background:#1f2b3d;color:#dfe8f5;border:1px solid #3a5a8a;border-radius:8px;padding:8px 14px;font:13px -apple-system,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.5)';document.body.appendChild(d)}}d.textContent=t}})({})"#,
+            serde_json::to_string(text).unwrap()
+        );
+        let _ = w.eval(&js);
+    }
+}
+
+/// Look for a newer LayerCAD on the update feed (tauri.conf.json > plugins > updater).
+/// Updates are signed; the updater refuses anything not signed with LayerCAD's key.
+/// `manual`: from the menu, so also say "you're up to date" and report errors.
+fn check_for_updates(app: &AppHandle, manual: bool) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let title = "Software Update";
+        let say = |app: &AppHandle, msg: String, kind: MessageDialogKind| {
+            let a = app.clone();
+            tauri::async_runtime::spawn_blocking(move || {
+                a.dialog().message(msg).title(title).kind(kind).blocking_show();
+            });
+        };
+        let checked = match app.updater() {
+            Ok(u) => u.check().await.map_err(|e| e.to_string()),
+            Err(e) => Err(e.to_string()),
+        };
+        let update = match checked {
+            Ok(Some(u)) => u,
+            Ok(None) => {
+                if manual {
+                    let v = app.package_info().version.to_string();
+                    say(&app, format!("LayerCAD {v} is the latest version."), MessageDialogKind::Info);
+                }
+                return;
+            }
+            Err(e) => {
+                if manual {
+                    say(&app, format!("Couldn't check for updates: {e}"), MessageDialogKind::Error);
+                }
+                return;
+            }
+        };
+        let version = update.version.clone();
+        let notes = update.body.clone().unwrap_or_default();
+        let question = format!(
+            "LayerCAD {} is available. You have {}.\n\n{}\n\nUpdate now? LayerCAD restarts when \
+             it's done; your models and settings stay as they are.",
+            version, update.current_version, notes.trim()
+        );
+        let a = app.clone();
+        let yes = tauri::async_runtime::spawn_blocking(move || {
+            a.dialog()
+                .message(question)
+                .title(title)
+                .buttons(MessageDialogButtons::OkCancelCustom("Update & Restart".into(), "Later".into()))
+                .blocking_show()
+        })
+        .await
+        .unwrap_or(false);
+        if !yes {
+            return;
+        }
+        let progress_app = app.clone();
+        let (mut got, mut shown) = (0u64, u64::MAX);
+        status(&app, &format!("Downloading LayerCAD {version}…"));
+        let result = update
+            .download_and_install(
+                move |chunk, total| {
+                    got += chunk as u64;
+                    if let Some(t) = total.filter(|t| *t > 0) {
+                        let pct = got * 100 / t;
+                        if pct != shown {
+                            shown = pct;
+                            status(&progress_app, &format!("Downloading LayerCAD {version}… {pct}%"));
+                        }
+                    }
+                },
+                || {},
+            )
+            .await;
+        match result {
+            Ok(()) => {
+                status(&app, "Installed. Restarting LayerCAD…");
+                stop_engine(&app);
+                app.restart();
+            }
+            Err(e) => {
+                status(&app, "");
+                say(&app, format!("The update didn't install: {e}"), MessageDialogKind::Error);
+            }
+        }
+    });
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Engine(Mutex::new(None)))
         .menu(|app| build_menu(app))
         .on_menu_event(|app, event| match event.id().as_ref() {
             "connect_claude" => connect_claude(app, false),
+            "check_updates" => check_for_updates(app, true),
             "models_folder" => {
                 if let Some(ws) = state().and_then(|s| s["workspace"].as_str().map(PathBuf::from)) {
                     open_path(&ws);
@@ -331,6 +433,11 @@ fn main() {
                     if !asked_flag().exists() {
                         std::thread::sleep(Duration::from_millis(1500));
                         connect_claude(&handle, true);
+                    } else if bundle_path(&handle).is_some() {
+                        // a quiet check a few seconds after start; it only speaks up if
+                        // there's a newer version (not from `tauri dev` / a raw binary)
+                        std::thread::sleep(Duration::from_secs(4));
+                        check_for_updates(&handle, false);
                     }
                 }
                 Err(e) => {

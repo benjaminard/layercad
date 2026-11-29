@@ -53,6 +53,7 @@ cd app && npm install && npx tsc -b && npx vite build            # typecheck + b
 ./scripts/sync-package-assets.sh   # after changing app/ or examples/ (a test enforces it)
 cd engine && uv build --wheel      # the installable package (UI, starters, profiles inside)
 desktop/scripts/build-mac.sh       # LayerCAD.app + .dmg (needs Rust); see desktop/README.md
+scripts/set-version.sh X.Y.Z && desktop/scripts/release-mac.sh "notes"   # ship an update
 ```
 
 ## How a request flows
