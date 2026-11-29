@@ -107,11 +107,14 @@ def focus_model(st: dict, model: str) -> None:
 
 def show(st: dict, model: str | None = None) -> None:
     """Bring the running app forward: the desktop window, or a browser tab."""
-    app = st.get("desktop_app")
-    if app and Path(app).exists():
+    # The app window shows whichever engine is running, so prefer it whenever it's
+    # installed, even for an engine started from a terminal.
+    app = st.get("desktop_app") if st.get("desktop_app") and Path(st["desktop_app"]).exists() \
+        else desktop_app()
+    if app:
         if model:
             focus_model(st, model)
-        subprocess.Popen(["open", app])
+        subprocess.Popen(["open", str(app)])
     else:
         webbrowser.open(app_url(st["port"], model))
 
