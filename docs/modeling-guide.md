@@ -77,6 +77,29 @@ part -= on(face(part, "-X", "largest"), at=(0, 10)) * hole(screw="M4", through=T
 All sizes adapt to the active printer and material, including compensation for printed
 holes coming out small. Calibrate your own printer with `examples/fit_test.py`.
 
+## Print settings and materials
+
+Say what the part is for at the top of the file, and LayerCAD picks the slicer settings,
+reports them in every build, and writes them into the 3MF:
+
+```python
+print_settings = PrintSettings("strong")            # 4 walls, 40% gyroid, 6/5 shells
+print_settings = PrintSettings("cosmetic", infill=10)
+```
+
+| Intent | For | Walls | Infill |
+|---|---|---|---|
+| standard | everyday parts | 2 | 15% grid |
+| strong | load-bearing: brackets, hooks | 4 | 40% gyroid |
+| light | prototypes, fit tests | 2 | 8% grid |
+| flexible | TPU, bendy parts | 2 | 10% gyroid |
+| cosmetic | display pieces: ironed top | 3 | 12% gyroid |
+| watertight | cups, planters | 4 (6 top/bottom) | 20% gyroid |
+
+Tall parts on small bases get a 5 mm brim automatically (`brim=0` to turn off).
+Materials: PLA, PETG, ABS, ASA, PCTG, PC, PLA-CF, PETG-CF, PA-CF, TPU
+(`layercad config material petg`); each has its own overhang limits and fits.
+
 ## Text, labels and logos
 
 | Call | Makes |

@@ -97,9 +97,20 @@ class Engine:
             rep = run_checks(self.printed(ref), ref.profile())
             out["checks"] = rep.to_dict()
             out["checks_summary"] = rep.summary()
+            out["print_settings"] = self._settings(r.scene, rep)
         out["seconds"] = round(time.perf_counter() - t0, 3)
         out["summary"] = _summary(out)
         return out
+
+    @staticmethod
+    def _settings(scene: Scene, rep) -> dict[str, Any]:
+        from .api import PrintSettings
+        from .api.printsettings import describe
+
+        ps = scene.print_settings or PrintSettings()
+        needs_brim = any(f.check == "bed_contact" for f in rep.findings)
+        s = ps.resolved(needs_brim=needs_brim)
+        return {**s, "summary": describe(s)}
 
     def scene(self, ref: ModelRef) -> Scene:
         """The scene as modelled (for selectors and topology)."""
@@ -236,6 +247,7 @@ class Engine:
             buf = io.BytesIO()
             render_view(scene, "iso", 512).save(buf, "PNG")
             kw = {"thumbnail": buf.getvalue(), "title": Path(ref.path).stem,
+                  "settings": self._settings(scene, rep),
                   "pauses": [f.value for f in rep.findings if f.check == "captive_insert"]}
         path = export(scene, Path(out).expanduser(), prof, fmt, **kw)
         return {"ok": True, "exported": str(path), "format": fmt, "checks": rep.to_dict(),
@@ -273,6 +285,8 @@ def _summary(out: dict[str, Any]) -> str:
                      f"{s[0]} x {s[1]} x {s[2]} mm, {b['volume_mm3'] / 1000:.2f} cm^3")
     if out["warnings"]:
         lines += [f"warning: {w}" for w in out["warnings"]]
+    if "print_settings" in out:
+        lines.append("Print settings: " + out["print_settings"]["summary"])
     if "checks_summary" in out:
         lines.append(out["checks_summary"])
     return "Built OK in %.2fs.\n" % out["build_seconds"] + "\n".join(lines)

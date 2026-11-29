@@ -7,6 +7,8 @@ params = Params(
     length=Param(120, min=60, max=220),
 )
 
+print_settings = PrintSettings("cosmetic")  # ironed top for a smooth face
+
 
 def model(p):
     plate = Box(p.length, 32, 4, align=(Align.CENTER, Align.CENTER, Align.MIN))

@@ -8,6 +8,8 @@ params = Params(
     screw=Param("M4", options=["M3", "M4", "M5"]),
 )
 
+print_settings = PrintSettings("strong")  # it carries a load: 4 walls, 40% gyroid
+
 
 def model(p):
     base = Box(p.leg, p.width, p.thickness, align=(Align.MIN, Align.CENTER, Align.MIN))

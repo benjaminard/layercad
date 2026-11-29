@@ -75,7 +75,8 @@ def as_printed(scene: Scene) -> Scene:
         zmin = min(_bounds([r])[0][2] for r in rotated)
         for b, r in zip(bodies, rotated):
             new_bodies[b.name] = _shift(r, (0, 0, -zmin))
-    out = Scene(*[new_bodies[b.name] for b in scene.bodies])
+    out = Scene(*[new_bodies[b.name] for b in scene.bodies],
+                print_settings=scene.print_settings)
     return out
 
 

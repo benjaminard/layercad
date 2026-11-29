@@ -68,9 +68,12 @@ class Scene:
     bodies: list[Body] = field(default_factory=list)
     # Default print orientation for every object (model files set `print_orientation`).
     print_orientation: tuple[float, float, float] | None = None
+    # PrintSettings from the model file's `print_settings` (None = standard).
+    print_settings: Any = None
 
-    def __init__(self, *bodies: Body | Any, print_orientation=None):
+    def __init__(self, *bodies: Body | Any, print_orientation=None, print_settings=None):
         self.print_orientation = _orient(print_orientation)
+        self.print_settings = print_settings
         self.bodies = []
         for i, b in enumerate(bodies):
             self.bodies.append(b if isinstance(b, Body) else Body(b, name=f"body_{i + 1}"))

@@ -464,10 +464,13 @@ def _bed_contact(name: str, tm: trimesh.Trimesh, bed_z: float) -> list[Finding]:
                         "nothing flat touches the bed, so the first layer has nothing to "
                         "stick to", value=contact,
                         hint="add a flat base or rotate so a flat face is down")]
-    if height > 3 * math.sqrt(contact) and contact < 0.15 * footprint:
+    # Tall relative to what holds it down (a narrow tower, or a wide part on a small foot)
+    if height > 4 * math.sqrt(contact) or (height > 3 * math.sqrt(contact)
+                                           and contact < 0.15 * footprint):
         return [Finding("bed_contact", "info", name,
                         f"tall part on a small base ({contact:.0f} mm^2); it may tip or let go",
-                        value=contact, hint="add a brim in the slicer or widen the base")]
+                        value=contact, hint="LayerCAD adds a 5 mm brim to the 3MF (set "
+                        "PrintSettings(brim=0) to turn it off), or widen the base")]
     return []
 
 

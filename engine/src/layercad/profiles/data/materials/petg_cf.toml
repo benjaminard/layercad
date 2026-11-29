@@ -1,0 +1,14 @@
+id = "petg_cf"
+name = "PETG-CF (stiff, tough; hardened nozzle)"
+max_overhang_deg = 40
+max_bridge_mm = 12
+hole_shrink_mm = 0.20
+slicer_filament = "Bambu PETG-CF"
+slicer_type = "PETG-CF"
+
+[fits]
+press = 0.08
+snug = 0.15
+sliding = 0.25
+loose = 0.35
+print_in_place = 0.45

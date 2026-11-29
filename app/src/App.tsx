@@ -605,6 +605,7 @@ export default function App() {
                     Printed rotated ({r.join(", ")}){Object.keys(result.orientation).length > 1 ? ` — ${g}` : ""}
                   </p>
                 ))}
+              <p className="muted">Print settings: {result.print_settings.summary}</p>
               <p className="muted">Built in {result.build_seconds.toFixed(2)} s</p>
             </div>
           )}

@@ -121,7 +121,8 @@ def _layout(scene: Scene, profile: Profile, quality: str) -> list[_Object]:
 def export_3mf(scene: Scene, path: str | Path, profile: Profile, *,
                dialect: str = "bambu", quality: str = "export",
                thumbnail: bytes | None = None, title: str = "",
-               pauses: list[float] | None = None) -> Path:
+               pauses: list[float] | None = None,
+               settings: dict | None = None) -> Path:
     if dialect not in APP:
         raise ValueError(f"dialect must be one of {list(APP)}")
     path = Path(path)
@@ -189,7 +190,8 @@ def export_3mf(scene: Scene, path: str | Path, profile: Profile, *,
         top_rels.append(("/Metadata/plate_1.png", REL_THUMB))
     files["_rels/.rels"] = _rels(top_rels)
     if slicer:
-        files["Metadata/project_settings.config"] = _project_settings(scene, profile, APP[dialect])
+        files["Metadata/project_settings.config"] = _project_settings(scene, profile, APP[dialect],
+                                                                      settings)
         files["Metadata/model_settings.config"] = _model_settings(objects, bool(thumbnail))
         if pauses:
             files["Metadata/custom_gcode_per_layer.xml"] = _pauses_xml(
@@ -208,7 +210,8 @@ def export_3mf(scene: Scene, path: str | Path, profile: Profile, *,
     return path
 
 
-def _project_settings(scene: Scene, profile: Profile, app: str) -> str:
+def _project_settings(scene: Scene, profile: Profile, app: str,
+                      settings: dict | None = None) -> str:
     """Preset names only. Slot N gets the colour of the first body printing with it."""
     n_slots = max(b.filament for b in scene.bodies)
     colours = []
@@ -236,6 +239,10 @@ def _project_settings(scene: Scene, profile: Profile, app: str) -> str:
     full = filament_arrays(cfg["filament_settings_id"][0], n_slots)
     if full:
         cfg = {**full, **cfg}
+    if settings:  # walls, infill, shells, brim, ironing from the model's print intent
+        from ..api.printsettings import bambu_keys
+
+        cfg.update(bambu_keys(settings))
     return json.dumps(cfg, indent=4)
 
 

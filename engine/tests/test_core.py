@@ -82,3 +82,22 @@ def test_stl_and_step(tmp_path):
     scene = evaluate(EX / "coaster.py").scene
     assert export(scene, tmp_path / "c.stl", P).stat().st_size > 1000
     assert b"ISO-10303-21" in export(scene, tmp_path / "c.step", P).read_bytes()[:100]
+
+
+def test_print_settings_flow_into_build_and_3mf(tmp_path):
+    from layercad.engine import Engine, ModelRef
+
+    m = tmp_path / "tower.py"
+    m.write_text('from layercad import *\n\nprint_settings = PrintSettings("strong", infill=35)\n\n'
+                 "def model():\n    return Box(10, 10, 60, align=(Align.CENTER, Align.CENTER, Align.MIN))\n")
+    e = Engine()
+    ref = ModelRef.from_dict({"path": str(m)})
+    b = e.build(ref)
+    assert "strong" in b["print_settings"]["summary"] and b["print_settings"]["brim"] == 5.0
+    out = e.export(ref, str(tmp_path / "t.3mf"))
+    cfg = json.loads(zipfile.ZipFile(out["exported"]).read("Metadata/project_settings.config"))
+    assert cfg["wall_loops"] == "4" and cfg["sparse_infill_density"] == "35%"
+    assert cfg["brim_type"] == "outer_only"
+    with pytest.raises(ValueError):
+        from layercad import PrintSettings
+        PrintSettings("ultra")

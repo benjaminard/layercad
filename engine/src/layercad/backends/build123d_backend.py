@@ -59,6 +59,11 @@ def evaluate(path: str | Path, code: str | None = None,
                 raise ModelError("api", str(e), file=path) from None
             result = fn(values) if inspect.signature(fn).parameters else fn()
             scene = Scene.coerce(result)
+            ps = ns.get("print_settings")
+            if scene.print_settings is None and ps is not None:
+                from ..api import PrintSettings
+
+                scene.print_settings = PrintSettings(ps) if isinstance(ps, str) else ps
             if scene.print_orientation is None and ns.get("print_orientation") is not None:
                 from ..api.scene import _orient
 

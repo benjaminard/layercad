@@ -64,7 +64,8 @@ from Ben's wishlist on 2026-11-29.
    real time/filament/support/slicer errors; a one-page preflight report; strength-aware
    orientation (layers not split by the load, e.g. hooks). (wishlist: check system,
    best prints possible)
-3. **Print recipe embedded in the 3MF.** Model states intent (strong / flexible /
+3. PARTLY DONE (intents -> walls/infill/shells/brim/ironing in the 3MF; ASA, PCTG, PC,
+   PLA-CF, PETG-CF, PA-CF; per-part materials not yet): **Print recipe embedded in the 3MF.** Model states intent (strong / flexible /
    cosmetic / fast); LayerCAD picks infill %, pattern, walls, layer height, brim and writes
    them into the project. More materials (PCTG, ASA, PC, PLA-CF, PETG-CF, PA-CF, TPU
    grades) and per-part materials with compatibility checks. (wishlist: embedded infill,

@@ -79,6 +79,7 @@ export type BuildResult =
       build_seconds: number;
       checks: { verdict: string; findings: Finding[]; supports: Supports };
       orientation: Record<string, number[]>;
+      print_settings: { summary: string };
       summary: string;
     };
 

@@ -115,6 +115,13 @@ Sizes: 3x2 4x2 5x2 5x3 6x2 6x3 8x2 8x3 10x2 10x3 10x5 12x3 12x5 15x3 20x3 20x5 (
 Leave >= 0.6 mm (3 layers) under and over a captive pocket; its axis must be vertical
 as printed. check_print reports the pause height.
 
+## Print settings (travel in the 3MF; say what the part is FOR)
+print_settings = PrintSettings("strong")          module level; intents: standard, strong,
+    light, flexible, cosmetic (ironed top), watertight (holds liquid)
+PrintSettings("strong", infill=30, walls=5, pattern="gyroid", brim=0)   override any value
+A 5 mm brim is added automatically for tall parts on small bases (brim=0 turns it off).
+Materials: pla petg abs asa pctg pc pla_cf petg_cf pa_cf tpu (list_printers_and_materials).
+
 ## Support-free printing
 print_orientation = (90, 0, 0)   module-level: how the part lies on the bed (Rot x,y,z about
     its centre); design coordinates stay the same. Per object: Body(..., orientation=...).

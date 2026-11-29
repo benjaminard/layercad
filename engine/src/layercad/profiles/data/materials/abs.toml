@@ -1,5 +1,5 @@
 id = "abs"
-name = "ABS / ASA"
+name = "ABS"
 max_overhang_deg = 45
 max_bridge_mm = 20
 hole_shrink_mm = 0.20

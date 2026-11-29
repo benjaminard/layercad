@@ -17,7 +17,7 @@ A model file is plain Python:
 
 from build123d import *  # noqa: F401,F403  (the modeling language)
 
-from .api import API_VERSION, Body, Param, Params, Scene
+from .api import API_VERSION, Body, Param, Params, PrintSettings, Scene
 from .lib import (
     GF_PITCH, GF_UNIT_H, gridfinity_baseplate, gridfinity_bin, skadis_mount,
     MeshPart, remix,
