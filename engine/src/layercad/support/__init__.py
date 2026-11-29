@@ -20,7 +20,7 @@ import numpy as np
 from ..api import Scene
 from ..checks import run_checks
 from ..codeedit import (body_vars, insert_before_return, set_body_orientation,
-                        set_print_orientation)
+                        set_print_orientation, set_print_orientations)
 from ..profiles import Profile
 from ..scene.orient import as_printed, group_orientations, matrix
 from .fixes import Fix, suggest, try_fix
@@ -76,7 +76,10 @@ class Plan:
 
 def make_support_free(scene: Scene, profile: Profile, code: str | None) -> Plan:
     current = group_orientations(scene)
-    before = run_checks(as_printed(scene), profile, only=["overhang"]).supports["area_mm2"]
+    first = run_checks(as_printed(scene), profile, only=["overhang", "island"])
+    before = first.supports["area_mm2"]
+    obj = {b.name: b.object_name for b in scene.bodies}
+    needy = {obj[b] for b in first.supports["bodies"] if b in obj}
     plan = Plan(before_area=before, after_orient_area=before, orientations=[])
     load = getattr(scene.print_settings, "load", None) if scene.print_settings else None
     if before <= 0.5 and load is None:
@@ -85,12 +88,14 @@ def make_support_free(scene: Scene, profile: Profile, code: str | None) -> Plan:
     # 1. orientation, object by object
     trial = scene
     for g in current:
+        if load is None and g not in needy:
+            continue  # already prints without supports: leave it as designed (and save time)
         res = best_orientation(trial, profile, g, current[g])
         plan.orientations.append(res)
         if res.improved:
             trial = _with_orientation(trial, g, res.rotation)
     new_orients = group_orientations(trial)
-    rep = run_checks(as_printed(trial), profile, only=["overhang"])
+    rep = run_checks(as_printed(trial), profile, only=["overhang", "island"])
     plan.after_orient_area = rep.supports["area_mm2"]
 
     # 2. fixes for what's left, worked out in model coordinates
@@ -126,8 +131,14 @@ def make_support_free(scene: Scene, profile: Profile, code: str | None) -> Plan:
             if len(groups) == 1:
                 new = set_print_orientation(new, next(iter(changed.values())))
             else:
-                new = set_body_orientation(new, changed,
-                                           {b.name: b.object_name for b in scene.bodies})
+                try:
+                    patched = set_body_orientation(new, changed,
+                                                   {b.name: b.object_name for b in scene.bodies})
+                except ValueError:
+                    patched = new
+                # Body(...) calls built in a loop can't be edited in place: fall back to
+                # the module-level table, which works for any code
+                new = patched if patched != new else set_print_orientations(new, changed)
         lines = [f.code for f in plan.fixes if f.code]
         if lines:
             new = insert_before_return(new, lines)

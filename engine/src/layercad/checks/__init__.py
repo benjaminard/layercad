@@ -50,7 +50,7 @@ class Report:
     def supports(self) -> dict[str, Any]:
         """Does this print need supports, and how much?"""
         need = [f for f in self.findings
-                if f.check == "overhang" and f.severity in ("warning", "error")]
+                if f.check in ("overhang", "island") and f.severity in ("warning", "error")]
         area = round(sum(f.area or 0.0 for f in need), 1)
         return {"needed": bool(need), "area_mm2": area,
                 "faces": sorted({x for f in need for x in f.faces}),
@@ -146,6 +146,62 @@ def _watertight(ctx: Ctx) -> list[Finding]:
                     f"the mesh has holes or bad edges{where}, so slicers may fail or guess",
                     hint="usually where two features meet in a thin edge or a 0-1 mm step: "
                          "overlap them a little or line them up exactly")]
+
+
+@check("island")
+def _islands(ctx: Ctx) -> list[Finding]:
+    """Places where a layer starts with nothing under it: the lowest point of a region
+    that isn't on the bed (a tab hanging under a lip, a ball's underside). The overhang
+    check measures how far a surface reaches out; this catches what starts in mid-air.
+    Found on the garage ramp, whose hook tab Bambu Studio called a "floating region"."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+
+    tm = ctx.mesh
+    v, e = tm.vertices, tm.edges_unique
+    if len(v) == 0:
+        return []
+    z = v[:, 2]
+    flat = np.abs(z[e[:, 0]] - z[e[:, 1]]) < 1e-3
+    g = coo_matrix((np.ones(int(flat.sum())), (e[flat, 0], e[flat, 1])), shape=(len(v), len(v)))
+    n, lab = connected_components(g, directed=False)
+    # a level patch with any lower neighbour continues downward: not where a layer starts
+    ne = e[~flat]
+    higher = np.where(z[ne[:, 0]] > z[ne[:, 1]], ne[:, 0], ne[:, 1])
+    has_lower = np.zeros(n, bool)
+    has_lower[lab[higher]] = True
+    down = tm.face_normals[:, 2] < -0.3          # the patch must face down (not a hole floor)
+    faces_down = np.zeros(n, bool)
+    faces_down[lab[tm.faces[down].ravel()]] = True
+    comp_z = np.zeros(n)
+    comp_z[lab] = z
+    cand = np.flatnonzero(~has_lower & faces_down & (comp_z > ctx.bed_z + 0.05))
+    out = []
+    for c in cand:
+        idx = np.flatnonzero(lab == c)
+        p = v[idx].mean(0)
+        touching = np.isin(tm.faces, idx).any(1) & down
+        centers = tm.triangles_center[touching]
+        if len(centers) and _supported_by_neighbours(ctx, centers).mean() > 0.5:
+            continue  # another body of the same object is right under it (an inlay)
+        area = float(tm.area_faces[touching].sum())
+        pts = tm.vertices[tm.faces[touching].ravel()] if touching.any() else v[idx]
+        span = np.ptp(pts[:, :2], axis=0) if len(pts) else np.zeros(2)
+        # narrower than one line: the slicer drops it anyway (a sliver, not a real island)
+        sev = "info" if span.min() < ctx.profile.line_width else "warning"
+        out.append(Finding(
+            "island", sev, ctx.body.name,
+            f"a region starts in mid-air at {p[2] - ctx.bed_z:.1f} mm above the bed "
+            f"(x {p[0]:.0f}, y {p[1]:.0f}): nothing is printed under it yet",
+            value=round(float(p[2] - ctx.bed_z), 2), area=max(area, 10.0),
+            faces=_faces(ctx, touching),
+            hint="lay the part another way (Make support-free finds one), extend it down "
+                 "to something below, or turn supports on for it"))
+    if ctx.profile.support_free:
+        for f in out:
+            if f.severity == "warning":
+                f.severity = "error"
+    return out
 
 
 @check("cavity")

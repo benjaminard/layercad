@@ -139,10 +139,15 @@ PrintSettings("strong", load=(0, 0, -1))   direction of the main force in model 
 Materials: pla petg abs asa pctg pc pla_cf petg_cf pa_cf tpu (list_printers_and_materials).
 
 ## Support-free printing
+print_orientations = {"ramp": (0, -90, 0)}   module-level, per piece (group name): works
+    however bodies are built (loops too); make_support_free writes it for kits
 print_orientation = (90, 0, 0)   module-level: how the part lies on the bed (Rot x,y,z about
     its centre); design coordinates stay the same. Per object: Body(..., orientation=...).
 hole(d=8, depth=10, teardrop=True)   sideways hole with a 45 deg top (no support needed)
 part -= teardrop(hole_face, up=(0, 0, 1))   turn an existing sideways hole into a teardrop
+The island check finds regions that start in mid-air (a tab under a lip, a ball's
+underside); they count as needing supports. If a piece still needs supports at export, the
+3MF turns supports on for that piece only.
 Prefer the make_support_free tool: it picks the orientation, adds teardrops / gussets
 (chamfer on the inside corner under a ledge) and verifies. check_print says if supports
 are needed; support_free=true makes that an error.

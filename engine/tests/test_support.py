@@ -174,3 +174,48 @@ def model():
     after = e.build(ModelRef.from_dict({"path": str(f)}))
     assert not any(x["check"] == "layer_strength" for x in after["checks"]["findings"])
     assert not after["checks"]["supports"]["needed"]
+
+
+def test_islands_are_found_and_fixed_by_orientation(tmp_path):
+    """A tab hanging under a lip starts in mid-air (the garage ramp's hook): the islands
+    check finds it, it counts as needing supports, and make_support_free lays the part so
+    nothing floats, writing print_orientations even when bodies are built in a loop."""
+    import zipfile
+
+    f = tmp_path / "hook.py"
+    f.write_text('''from layercad import *
+
+
+def model():
+    block = Box(40, 30, 30, align=(Align.CENTER, Align.MIN, Align.MIN))
+    lip = Pos(0, -6, 26) * Box(40, 6, 4, align=(Align.CENTER, Align.MIN, Align.MIN))
+    tab = Pos(0, -4, 24) * Box(30, 1.5, 2.01, align=(Align.CENTER, Align.MIN, Align.MIN))
+    pieces = {"hook": block + lip + tab}
+    return Scene(*[Body(s, name=n, group=n) for n, s in pieces.items()])
+''')
+    e = Engine()
+    b = e.build(ModelRef.from_dict({"path": str(f)}))
+    assert any(x["check"] == "island" for x in b["checks"]["findings"])
+    assert b["checks"]["supports"]["needed"]
+    out = e.export(ModelRef.from_dict({"path": str(f)}), str(tmp_path / "hook.3mf"), "3mf")
+    ms = zipfile.ZipFile(out["exported"]).read("Metadata/model_settings.config").decode()
+    assert 'key="enable_support" value="1"' in ms     # the slicer gets supports for it
+    res = e.support_free(ModelRef.from_dict({"path": str(f)}))
+    assert "print_orientation" in res["code"]   # one piece: the model-wide setting
+    f.write_text(res["code"])
+    after = e.build(ModelRef.from_dict({"path": str(f)}))
+    assert not after["checks"]["supports"]["needed"]
+    out = e.export(ModelRef.from_dict({"path": str(f)}), str(tmp_path / "hook2.3mf"), "3mf")
+    ms = zipfile.ZipFile(out["exported"]).read("Metadata/model_settings.config").decode()
+    assert "enable_support" not in ms
+
+
+def test_print_orientations_table_patches_pieces_built_in_a_loop():
+    from layercad.codeedit import set_print_orientations
+
+    code = "from layercad import *\n\n\ndef model():\n    return Box(1, 1, 1)\n"
+    c = set_print_orientations(code, {"ramp": (0, -90, 0)})
+    c = set_print_orientations(c, {"roof": (180, 0, 0)})          # merges, doesn't duplicate
+    assert c.count("print_orientations =") == 1
+    assert "'ramp': (0, -90, 0)" in c and "'roof': (180, 0, 0)" in c
+    ast.parse(c)

@@ -298,7 +298,11 @@ class Engine:
             render_view(scene, "iso", 512).save(buf, "PNG")
             kw = {"thumbnail": buf.getvalue(), "title": Path(ref.path).stem,
                   "settings": self._settings(scene, rep),
-                  "pauses": [f.value for f in rep.findings if f.check == "captive_insert"]}
+                  "pauses": [f.value for f in rep.findings if f.check == "captive_insert"],
+                  # pieces that still need supports get them switched on in the slicer, so
+                  # nothing prints in mid-air (Make support-free avoids needing them)
+                  "supports": {b.object_name for b in scene.bodies
+                               if b.name in rep.supports["bodies"]}}
         path = export(scene, Path(out).expanduser(), prof, fmt, **kw)
         return {"ok": True, "exported": str(path), "format": fmt, "checks": rep.to_dict(),
                 "summary": f"Exported {path}.\n{rep.summary()}"}

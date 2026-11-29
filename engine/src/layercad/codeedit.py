@@ -87,6 +87,37 @@ def set_print_orientation(code: str, rot) -> str:
     return "".join(src[:after]) + "\n" + new + "".join(src[after:])
 
 
+def set_print_orientations(code: str, groups: dict[str, tuple]) -> str:
+    """Set entries of the module-level `print_orientations = {"piece": (x, y, z)}`
+    (merged with what's there). Works however the model builds its bodies (loops too)."""
+    tree = ast.parse(code)
+    src = code.splitlines(keepends=True)
+    current: dict[str, tuple] = {}
+    existing = None
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(
+                isinstance(t, ast.Name) and t.id == "print_orientations" for t in node.targets):
+            existing = node
+            try:
+                current = dict(ast.literal_eval(node.value))
+            except ValueError:
+                current = {}
+    current.update(groups)
+    body = ", ".join(f"{k!r}: {_fmt_rot(v)}" for k, v in current.items())
+    new = (f"print_orientations = {{{body}}}  # how pieces lie on the bed "
+           "(found by make_support_free)\n")
+    if existing is not None:
+        return "".join(src[: existing.lineno - 1]) + new + "".join(src[existing.end_lineno:])
+    after = 0
+    for node in tree.body:
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            after = node.end_lineno
+        if isinstance(node, ast.Assign) and any(
+                isinstance(t, ast.Name) and t.id == "params" for t in node.targets):
+            after = node.end_lineno
+    return "".join(src[:after]) + "\n" + new + "".join(src[after:])
+
+
 def set_body_orientation(code: str, groups: dict[str, tuple], body_groups: dict[str, str]) -> str:
     """Add/replace `orientation=(...)` on the Body(...) calls of the given groups.
     `body_groups` maps body name -> group name (as the scene reports them)."""

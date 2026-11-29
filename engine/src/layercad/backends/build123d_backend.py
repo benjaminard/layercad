@@ -68,6 +68,18 @@ def evaluate(path: str | Path, code: str | None = None,
                 from ..api.scene import _orient
 
                 scene.print_orientation = _orient(ns["print_orientation"])
+            per_piece = ns.get("print_orientations")
+            if per_piece:  # {"piece": (x, y, z)}: wins over Body(orientation=...)
+                from ..api.scene import _orient
+
+                names = {b.object_name for b in scene.bodies}
+                unknown = set(per_piece) - names
+                if unknown:
+                    raise ModelError("api", f"print_orientations names {sorted(unknown)}, "
+                                     f"but the pieces are {sorted(names)}", file=path)
+                for b in scene.bodies:
+                    if b.object_name in per_piece:
+                        b.orientation = _orient(per_piece[b.object_name])
     except ModelError:
         raise
     except Exception as e:  # anything raised by the model's own code or the kernel

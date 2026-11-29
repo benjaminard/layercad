@@ -177,7 +177,8 @@ def export_3mf(scene: Scene, path: str | Path, profile: Profile, *,
                dialect: str = "bambu", quality: str = "export",
                thumbnail: bytes | None = None, title: str = "",
                pauses: list[float] | None = None,
-               settings: dict | None = None) -> Path:
+               settings: dict | None = None,
+               supports: set[str] | None = None) -> Path:
     if dialect not in APP:
         raise ValueError(f"dialect must be one of {list(APP)}")
     path = Path(path)
@@ -247,7 +248,7 @@ def export_3mf(scene: Scene, path: str | Path, profile: Profile, *,
     if slicer:
         files["Metadata/project_settings.config"] = _project_settings(scene, profile, APP[dialect],
                                                                       settings)
-        files["Metadata/model_settings.config"] = _model_settings(objects, bool(thumbnail))
+        files["Metadata/model_settings.config"] = _model_settings(objects, bool(thumbnail), supports or set())
         if pauses:
             files["Metadata/custom_gcode_per_layer.xml"] = _pauses_xml(
                 sorted(set(pauses)), multi=len(scene.filaments) > 1)
@@ -338,7 +339,7 @@ def _rels(targets: list[tuple[str, str]]) -> str:
             f"{body}</Relationships>\n")
 
 
-def _model_settings(objects: list[_Object], thumb: bool) -> str:
+def _model_settings(objects: list[_Object], thumb: bool, supports: set[str] = frozenset()) -> str:
     out = ['<?xml version="1.0" encoding="UTF-8"?>\n<config>\n']
     for o in objects:
         first = min(p.body.filament for p in o.parts if p.body.role == "part") \
@@ -348,6 +349,9 @@ def _model_settings(objects: list[_Object], thumb: bool) -> str:
                    f'    <metadata key="name" value={quoteattr(o.name)}/>\n'
                    f'    <metadata key="extruder" value="{first}"/>\n'
                    f'    <metadata face_count="{faces}"/>\n')
+        if o.name in supports:  # per-object override: supports on, tree style, for this piece
+            out.append('    <metadata key="enable_support" value="1"/>\n'
+                       '    <metadata key="support_type" value="tree(auto)"/>\n')
         for p in o.parts:
             n = len(p.mesh.faces)
             out.append(

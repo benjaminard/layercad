@@ -154,7 +154,7 @@ def best_orientation(scene: Scene, profile: Profile, group: str,
 
     def real_area(rot: tuple[float, float, float]) -> float:
         trial = _with_orientation(scene, group, rot)
-        sup = run_checks(as_printed(trial), profile, only=["overhang"]).supports
+        sup = run_checks(as_printed(trial), profile, only=["overhang", "island"]).supports
         return sup["area_mm2"] if group in _groups_of(trial, sup["bodies"]) else 0.0
 
     before = real_area(current)

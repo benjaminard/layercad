@@ -124,6 +124,8 @@ function, a tool, a guide rule), add a test, and add a row here.
 | Two-story garage | Assembled preview shown dropped on the bed | viewer Assembled / Print plate; `render_views(layout=)` |
 | Two-story garage | Checking the app needed screen control | `app_snapshot` MCP tool |
 | Garage door | Roll-up door built by hand | `rollup_door` / `rollup_track`, `max_flex_strain` per material |
+| Two-story garage | Ramp's hook tab started in mid-air; Bambu called it a floating region | `island` check; counts as needing supports; 3MF turns supports on per piece |
+| Two-story garage | Planner found the fix but couldn't patch Bodies built in a loop | `print_orientations = {piece: rot}` fallback; planner skips pieces that are fine |
 | Garage | 92 mm lintel too wide to bridge | guide: flat-printed door panels in slots |
 | Garage | Plane.YZ extrude went the wrong way | guide: always pass `dir=` |
 | Garage | Knob floating 0.01 mm off the wall | `fused_gaps` flags it (message to clarify: loose piece) |
