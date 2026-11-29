@@ -38,8 +38,12 @@ class Body:
     filament: int = 1
     role: Role = "part"
     group: str | None = None
+    # How this body's object lies on the bed, as Rot(x, y, z) degrees about its centre.
+    # None = as modelled (or the model's `print_orientation`). Bodies in one group share it.
+    orientation: tuple[float, float, float] | None = None
 
     def __post_init__(self) -> None:
+        self.orientation = _orient(self.orientation)
         if self.filament < 1:
             raise ValueError(f"body '{self.name}': filament slots start at 1")
         if self.color is None:
@@ -60,8 +64,11 @@ class Scene:
     """Everything a model produces: Scene(Body(...), Body(...))."""
 
     bodies: list[Body] = field(default_factory=list)
+    # Default print orientation for every object (model files set `print_orientation`).
+    print_orientation: tuple[float, float, float] | None = None
 
-    def __init__(self, *bodies: Body | Any):
+    def __init__(self, *bodies: Body | Any, print_orientation=None):
+        self.print_orientation = _orient(print_orientation)
         self.bodies = []
         for i, b in enumerate(bodies):
             self.bodies.append(b if isinstance(b, Body) else Body(b, name=f"body_{i + 1}"))
@@ -108,3 +115,13 @@ def _norm_color(c: str) -> str:
     if len(h) not in (6, 8) or any(ch not in "0123456789abcdefABCDEF" for ch in h):
         raise ValueError(f"colour {c!r} is not a valid hex colour")
     return "#" + h[:6].upper()
+
+
+def _orient(o) -> tuple[float, float, float] | None:
+    if o is None:
+        return None
+    try:
+        x, y, z = (float(v) for v in o)
+    except (TypeError, ValueError):
+        raise ValueError(f"orientation must be (x, y, z) rotation in degrees, got {o!r}") from None
+    return (x, y, z)

@@ -22,6 +22,7 @@ DEFAULTS: dict[str, Any] = {
     "workspace": str(Path.home() / "LayerCAD"),
     "printer": "bambu_p1s",
     "material": "pla",
+    "support_free": False,  # treat overhangs that need support as errors
 }
 
 WORKSPACE_README = """# Your LayerCAD models
@@ -91,6 +92,10 @@ def set_value(key: str, value: str) -> None:
             raise ValueError(f"unknown material '{value}'; known: {sorted(materials())}")
     if key == "workspace":
         value = str(Path(value).expanduser().resolve())
+    if isinstance(DEFAULTS[key], bool):
+        if str(value).lower() not in ("true", "false", "yes", "no", "on", "off", "1", "0"):
+            raise ValueError(f"{key} must be true or false")
+        value = str(value).lower() in ("true", "yes", "on", "1")
     cfg = load()
     cfg[key] = value
     save(cfg)

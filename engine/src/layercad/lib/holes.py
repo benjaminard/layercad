@@ -50,6 +50,7 @@ def hole(
     depth: float | None = None,
     through: bool = False,
     head: str = "none",
+    teardrop: bool = False,
 ) -> Part:
     """A round hole tool.
 
@@ -58,6 +59,9 @@ def hole(
     hole(screw="M3", fit="tap", depth=8)        pilot hole an M3 screw threads into
     hole(screw="M4", head="socket", through=True)      counterbored for a socket-head cap screw
     hole(screw="M4", head="countersunk", through=True) 90 degree countersink
+    hole(d=5, depth=10, teardrop=True)          horizontal hole that prints without
+        support: a 45-degree point towards the tool's +Y, which on() aims at world
+        up on side faces
 
     For screws, fit is "clearance" (default; screw slides through), "close" (locates the
     screw) or "tap" (screw cuts its own thread in plastic).
@@ -80,6 +84,10 @@ def hole(
     else:
         dia = _comp(d + (2 * profile().fit(fit) if fit else 0.0))
     tool = Pos(0, 0, _EPS) * Cylinder(dia / 2, depth + _EPS, align=_TOP)
+    if teardrop:
+        from build123d import extrude
+
+        tool += Pos(0, 0, -depth) * extrude(_kite(dia / 2), depth + 2 * _EPS, dir=(0, 0, 1))
     if head != "none":
         if not s:
             raise ValueError("head= needs screw=, so the head size is known")
@@ -115,3 +123,66 @@ def nut_trap(screw: str = "M3", *, depth: float | None = None, fit: str = "snug"
 
 
 __all__ = ["SCREWS", "THROUGH", "hole", "insert_hole", "nut_trap"]
+
+
+def _kite(r: float):
+    """Teardrop roof over a circle of radius r: tangent at 45 degrees, point up (+Y)."""
+    from build123d import Polygon
+
+    s = math.sqrt(0.5)
+    return Polygon((r * s, r * s), (0, r * math.sqrt(2)), (-r * s, r * s), (0, 0), align=None)
+
+
+def teardrop(face, up: tuple[float, float, float] = (0, 0, 1)) -> Part:
+    """Cut tool that turns an existing horizontal round hole into a teardrop, so it prints
+    without support: `part -= teardrop(hole_face)`.
+
+    `face` is the hole's cylindrical face (pick it in the app, or list_faces). `up` is the
+    print's up direction in model coordinates (default +Z; make_support_free fills it in
+    when the part is printed rotated).
+    """
+    from build123d import Plane, Vector, extrude
+    from OCP.BRepAdaptor import BRepAdaptor_Surface
+    from OCP.GeomAbs import GeomAbs_Cylinder
+
+    surf = BRepAdaptor_Surface(face.wrapped)
+    if surf.GetType() != GeomAbs_Cylinder:
+        raise ValueError("teardrop() needs the cylindrical face of a round hole")
+    cyl = surf.Cylinder()
+    r = cyl.Radius()
+    ax = cyl.Axis()
+    o = Vector(ax.Location().X(), ax.Location().Y(), ax.Location().Z())
+    a = Vector(ax.Direction().X(), ax.Direction().Y(), ax.Direction().Z()).normalized()
+    upv = Vector(*up).normalized()
+    w = upv - a * upv.dot(a)
+    if w.length < 0.2:
+        raise ValueError("this hole is vertical for printing; it doesn't need a teardrop")
+    w = w.normalized()
+    ts = [(Vector(*v) - o).dot(a) for v in (tuple(p) for p in face.vertices())]
+    if not ts:  # full cylinder without vertices: use the bounding box
+        bb = face.bounding_box()
+        ts = [(c - o).dot(a) for c in (bb.min, bb.max)]
+    t0, t1 = min(ts), max(ts)
+    solid = _owner_solid(face)
+
+    def open_end(t: float, sign: float) -> bool:
+        """Is there air just past this end of the hole, up where the teardrop point is?"""
+        if solid is None:
+            return True
+        p = o + a * (t + sign * 0.3) + w * (r * 1.2)
+        return not solid.is_inside(p)
+
+    # Run past ends that open into air (clean cut); stop exactly at ends that meet
+    # material or another hole, so no paper-thin slivers are left behind.
+    t0 -= r if open_end(t0, -1) else 0.0
+    t1 += r if open_end(t1, 1) else 0.0
+    plane = Plane(origin=o + a * t0, x_dir=w.cross(a), z_dir=a)  # so plane +Y = w (up)
+    return plane * extrude(_kite(r), t1 - t0, dir=(0, 0, 1))
+
+
+def _owner_solid(face):
+    """The solid a face belongs to, if build123d kept the link (topo_parent)."""
+    parent = getattr(face, "topo_parent", None)
+    while parent is not None and not hasattr(parent, "is_inside"):
+        parent = getattr(parent, "topo_parent", None)
+    return parent

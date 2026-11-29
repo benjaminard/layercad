@@ -80,6 +80,15 @@ peg(d=5, h=6)                                 chamfered peg on z=0
 hole(d=5, depth=7, fit="snug")                matching hole: d + 2*fit + shrink compensation
 Print-in-place parts must keep >= fit("print_in_place") gaps (the fused_gaps check).
 
+## Support-free printing
+print_orientation = (90, 0, 0)   module-level: how the part lies on the bed (Rot x,y,z about
+    its centre); design coordinates stay the same. Per object: Body(..., orientation=...).
+hole(d=8, depth=10, teardrop=True)   sideways hole with a 45 deg top (no support needed)
+part -= teardrop(hole_face, up=(0, 0, 1))   turn an existing sideways hole into a teardrop
+Prefer the make_support_free tool: it picks the orientation, adds teardrops / gussets
+(chamfer on the inside corner under a ledge) and verifies. check_print says if supports
+are needed; support_free=true makes that an error.
+
 ## Multiple colours / parts
 Return Scene(Body(a, name="base", filament=1, color="#222"), Body(b, name="inlay", filament=2, color="#F2B705"))
 - Names must be unique. filament = AMS / tool slot (1-based).

@@ -100,7 +100,8 @@ class Hub:
         if method == "info":
             cfg = load_config()
             return {"workspace": str(self.workspace), "version": _version(),
-                    "printer": cfg["printer"], "material": cfg["material"]}
+                    "printer": cfg["printer"], "material": cfg["material"],
+                    "support_free": bool(cfg["support_free"])}
         if method == "profiles":
             return {
                 "printers": {k: {"name": v.name, "build_volume": list(v.build_volume),
@@ -151,6 +152,18 @@ class Hub:
             return await self.call_worker("selector", ref, body=params.get("body"),
                                           kind=params.get("kind", "face"),
                                           index=int(params["index"]))
+        if method == "support_free":
+            res = await self.call_worker("support_free", ref)
+            if params.get("apply") and res.get("code"):
+                path = Path(ref["path"])
+                if not self.inside(path):
+                    raise PermissionError(f"models can only be written inside {self.workspace}")
+                path.write_text(res["code"])
+                self.watched[str(path)] = path.stat().st_mtime
+                await self.broadcast({"event": "file_changed", "path": str(path),
+                                      "by": source})
+                res["applied"] = True
+            return res
         if method == "export":
             fmt = params.get("format") or "3mf"
             out = Path(params.get("out") or f"exports/{Path(ref['path']).stem}.{fmt}").expanduser()

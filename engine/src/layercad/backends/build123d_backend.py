@@ -47,6 +47,10 @@ def evaluate(path: str | Path, code: str | None = None,
                 raise ModelError("api", str(e), file=path) from None
             result = fn(values) if inspect.signature(fn).parameters else fn()
             scene = Scene.coerce(result)
+            if scene.print_orientation is None and ns.get("print_orientation") is not None:
+                from ..api.scene import _orient
+
+                scene.print_orientation = _orient(ns["print_orientation"])
     except ModelError:
         raise
     except Exception as e:  # anything raised by the model's own code or the kernel

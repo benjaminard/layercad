@@ -40,6 +40,25 @@ export type Finding = {
   hint: string | null;
 };
 
+export type Supports = { needed: boolean; area_mm2: number; faces: number[]; bodies: string[] };
+
+export type SupportFix = {
+  body: string;
+  face: number;
+  kind: "teardrop" | "gusset" | "bottom_fillet" | "manual";
+  description: string;
+  code: string | null;
+};
+
+export type SupportPlan = {
+  before_area_mm2: number;
+  after_area_mm2: number;
+  orientations: { group: string; rotation: number[]; before_mm2: number; after_mm2: number; improved: boolean }[];
+  fixes: SupportFix[];
+  code: string | null;
+  summary: string;
+};
+
 export type ModelErrorInfo = {
   kind: string;
   message: string;
@@ -58,7 +77,8 @@ export type BuildResult =
       warnings: string[];
       logs: string;
       build_seconds: number;
-      checks: { verdict: string; findings: Finding[] };
+      checks: { verdict: string; findings: Finding[]; supports: Supports };
+      orientation: Record<string, number[]>;
       summary: string;
     };
 
@@ -79,6 +99,7 @@ export type ModelRef = {
   params?: Record<string, unknown>;
   printer?: string;
   material?: string;
+  support_free?: boolean;
 };
 
 export type EngineEvent =

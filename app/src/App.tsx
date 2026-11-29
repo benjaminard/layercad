@@ -6,6 +6,7 @@ import EditorWorker from "monaco-editor/esm/vs/editor/editor.worker?worker";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   engine,
+  type SupportPlan,
   type BuildResult,
   type Finding,
   type MeshBody,
@@ -24,6 +25,8 @@ type Profiles = {
 };
 
 type SelInfo = {
+  var: string;
+  hole?: boolean;
   body: string;
   kind: "face" | "edge";
   index: number;
@@ -44,6 +47,9 @@ export default function App() {
   const [params, setParams] = useState<Record<string, unknown>>({});
   const [printer, setPrinter] = useState("bambu_p1s");
   const [material, setMaterial] = useState("pla");
+  const [supportFree, setSupportFree] = useState(false);
+  const [plan, setPlan] = useState<SupportPlan | null>(null);
+  const [planBusy, setPlanBusy] = useState(false);
   const [result, setResult] = useState<BuildResult | null>(null);
   const [meshes, setMeshes] = useState<MeshBody[]>([]);
   const [busy, setBusy] = useState(false);
@@ -66,9 +72,10 @@ export default function App() {
       params,
       printer,
       material,
+      support_free: supportFree,
       ...(withCode && dirty ? { code } : {}),
     }),
-    [path, params, printer, material, code, dirty],
+    [path, params, printer, material, supportFree, code, dirty],
   );
 
   // --- connection, model list, profiles ---------------------------------------------
@@ -84,11 +91,12 @@ export default function App() {
     });
     engine.call<Profiles>("profiles").then(setProfiles);
     engine
-      .call<{ workspace: string; printer: string; material: string }>("info")
+      .call<{ workspace: string; printer: string; material: string; support_free: boolean }>("info")
       .then((i) => {
         setWorkspace(i.workspace);
         setPrinter(i.printer);
         setMaterial(i.material);
+        setSupportFree(i.support_free);
       });
   }, [connected]);
 
@@ -132,7 +140,20 @@ export default function App() {
       }
     }, 450);
     return () => clearTimeout(t);
-  }, [path, code, params, printer, material, ref]);
+  }, [path, code, params, printer, material, supportFree, ref]);
+
+  useEffect(() => setPlan(null), [path]);
+
+  const makeSupportFree = async () => {
+    setPlanBusy(true);
+    try {
+      setPlan(await engine.call<SupportPlan>("support_free", { model: ref(true) }));
+    } catch (e) {
+      flash(String(e));
+    } finally {
+      setPlanBusy(false);
+    }
+  };
 
   // --- live updates from disk and from the AI -----------------------------------------
   useEffect(
@@ -278,6 +299,10 @@ export default function App() {
               </option>
             ))}
         </select>
+        <label className="toggle" title="Treat overhangs that need support as errors">
+          <input type="checkbox" checked={supportFree} onChange={(e) => setSupportFree(e.target.checked)} />
+          Support-free
+        </label>
         <div className="spacer" />
         {aiNote && <span className="ai-note">● {aiNote}</span>}
         <button onClick={() => doExport("3mf")} className="primary">
@@ -364,22 +389,69 @@ export default function App() {
                 <button onClick={() => insert(sel.selector)}>Insert</button>
                 {sel.kind === "edge" && (
                   <>
-                    <button className="primary" onClick={() => insert(`part = fillet(${sel.selector}, 2)`, true)}>
+                    <button className="primary" onClick={() => insert(`${sel.var} = fillet(${sel.selector}, 2)`, true)}>
                       Fillet
                     </button>
-                    <button onClick={() => insert(`part = chamfer(${sel.selector}, 1)`, true)}>Chamfer</button>
+                    <button onClick={() => insert(`${sel.var} = chamfer(${sel.selector}, 1)`, true)}>Chamfer</button>
                   </>
+                )}
+                {sel.kind === "face" && sel.hole && (
+                  <button onClick={() => insert(`${sel.var} -= teardrop(${sel.selector})`, true)}>
+                    Teardrop
+                  </button>
                 )}
                 {sel.kind === "face" && sel.flat && (
                   <button
                     className="primary"
-                    onClick={() => insert(`part -= on(${sel.selector}) * hole(screw="M3", depth=6)`, true)}
+                    onClick={() => insert(`${sel.var} -= on(${sel.selector}) * hole(screw="M3", depth=6)`, true)}
                   >
                     Hole here
                   </button>
                 )}
               </div>
-              <p className="muted">Features go just above <i>return</i> and assume your shape is named <i>part</i>.</p>
+              <p className="muted">Features go just above <i>return</i>, applied to <i>{sel.var}</i>.</p>
+            </div>
+          )}
+
+          {plan && (
+            <div className="card plan">
+              <h3>Make support-free</h3>
+              <p>
+                Support needed: <b>{Math.round(plan.before_area_mm2)} mm²</b> →{" "}
+                <b>{Math.round(plan.after_area_mm2)} mm²</b>
+              </p>
+              {plan.orientations
+                .filter((o) => o.improved)
+                .map((o) => (
+                  <div key={o.group} className="fix">
+                    <b>Lay it differently</b>: rotate ({o.rotation.join(", ")})
+                    {plan.orientations.length > 1 ? ` (${o.group})` : ""}. The design doesn't change.
+                  </div>
+                ))}
+              {plan.fixes.map((f, i) => (
+                <div key={i} className={`fix ${f.code ? "" : "advice"}`}>
+                  <b>{f.kind.replace("_", " ")}</b>: {f.description}
+                  {f.code && <code>{f.code}</code>}
+                </div>
+              ))}
+              {!plan.code && plan.before_area_mm2 > 0 && (
+                <p className="muted">No automatic change found; see the advice above.</p>
+              )}
+              <div className="row">
+                {plan.code && (
+                  <button
+                    className="primary"
+                    onClick={() => {
+                      setCode(plan.code!);
+                      setPlan(null);
+                      flash("Changes added to the editor. Save to keep them.");
+                    }}
+                  >
+                    Apply changes
+                  </button>
+                )}
+                <button onClick={() => setPlan(null)}>Dismiss</button>
+              </div>
             </div>
           )}
 
@@ -407,6 +479,16 @@ export default function App() {
               <h3>
                 Print checks <span className={`verdict ${result.checks.verdict}`}>{result.checks.verdict}</span>
               </h3>
+              <div className={`support-badge ${result.checks.supports.needed ? "need" : "ok"}`}>
+                {result.checks.supports.needed
+                  ? `Needs supports under ${Math.round(result.checks.supports.area_mm2)} mm²`
+                  : "✓ Prints without supports"}
+                {result.checks.supports.needed && (
+                  <button className="primary" disabled={planBusy} onClick={makeSupportFree}>
+                    {planBusy ? "Working…" : "Make support-free"}
+                  </button>
+                )}
+              </div>
               {result.checks.findings.length === 0 && <p className="muted">Nothing found.</p>}
               {result.checks.findings.map((f, i) => (
                 <div
@@ -436,6 +518,13 @@ export default function App() {
                   </span>
                 </div>
               ))}
+              {Object.entries(result.orientation)
+                .filter(([, r]) => r.some((v) => v !== 0))
+                .map(([g, r]) => (
+                  <p key={g} className="muted">
+                    Printed rotated ({r.join(", ")}){Object.keys(result.orientation).length > 1 ? ` — ${g}` : ""}
+                  </p>
+                ))}
               <p className="muted">Built in {result.build_seconds.toFixed(2)} s</p>
             </div>
           )}

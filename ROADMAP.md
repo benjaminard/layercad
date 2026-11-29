@@ -35,7 +35,15 @@ Last updated: 2026-11-28.
   desktop app; build/export by model name; exports to `exports/`.
 - MCP: models by name, `open_in_app`, `open_in_slicer`, `list_printers_and_materials`,
   `layercad://guide` resource, readable tool errors, reconnects when the app starts/stops.
-- Tests: 19 pytest tests (engine, checks, export structure, server security, threads/joints fit).
+- Support-free printing: support verdict in every check report; strict `support_free`
+  setting (config, app toggle, MCP); print orientation (`print_orientation` /
+  `Body(orientation=)`) used by checks, export, renders and viewer; best-orientation
+  search (support/orient.py); fixes: teardrop (`teardrop()`, `hole(teardrop=True)`),
+  gussets via inside-corner chamfer, advice for bottom fillets; engine `support_free`,
+  MCP `make_support_free`, app badge + "Make support-free" panel + Teardrop button;
+  selector code uses each body's real variable name. Bridges now require support at both
+  ends; tessellated cylinders no longer count as flat ceilings.
+- Tests: 19 pytest tests (support-free tests still TODO) (engine, checks, export structure, server security, threads/joints fit).
 
 ## Next (in rough order)
 
@@ -59,6 +67,10 @@ Last updated: 2026-11-28.
 10. Browser-only demo (OCP compiled to WebAssembly) — no foundation changes needed.
 
 ## Known issues
+
+- Support-free: no pytest coverage yet (verified manually: app flow + MCP flow); a
+  teardrop where two holes cross leaves a sub-0.1 mm sliver (reported as small details);
+  gusset fix only for straight inside corners.
 
 - Bambu filament slot 2+ shows as "(file.3mf)" instead of the preset name; values are correct.
 - Bambu Studio CLI `--slice` segfaults on our 3MF (GUI fine).

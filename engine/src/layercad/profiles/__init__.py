@@ -44,6 +44,7 @@ class Profile:
     material: Material
     nozzle: float
     layer_height: float = 0.2
+    support_free: bool = False  # overhangs that need support become errors
 
     @property
     def line_width(self) -> float:
@@ -80,6 +81,7 @@ class Profile:
             "max_overhang_deg": self.material.max_overhang_deg,
             "max_bridge_mm": self.material.max_bridge_mm,
             "fits": {k: self.fit(k) for k in self.material.fits},
+            "support_free": self.support_free,
         }
 
 
@@ -127,7 +129,7 @@ def materials() -> dict[str, Material]:
 
 def make_profile(
     printer: str = "bambu_p1s", material: str = "pla", nozzle: float | None = None,
-    layer_height: float = 0.2,
+    layer_height: float = 0.2, support_free: bool = False,
 ) -> Profile:
     ps, ms = printers(), materials()
     if printer not in ps:
@@ -138,7 +140,8 @@ def make_profile(
     n = nozzle if nozzle is not None else p.default_nozzle
     if n not in p.nozzles:
         raise ValueError(f"{p.name} takes nozzles {list(p.nozzles)}, not {n}")
-    return Profile(printer=p, material=ms[material], nozzle=n, layer_height=layer_height)
+    return Profile(printer=p, material=ms[material], nozzle=n, layer_height=layer_height,
+                   support_free=support_free)
 
 
 _active: contextvars.ContextVar[Profile | None] = contextvars.ContextVar("profile", default=None)

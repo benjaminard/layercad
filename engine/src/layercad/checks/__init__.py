@@ -35,6 +35,7 @@ class Finding:
     limit: float | None = None
     faces: list[int] = field(default_factory=list)
     hint: str | None = None
+    area: float | None = None  # mm^2 involved (overhangs: the area that needs support)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -46,18 +47,33 @@ class Report:
     profile: dict[str, Any]
 
     @property
+    def supports(self) -> dict[str, Any]:
+        """Does this print need supports, and how much?"""
+        need = [f for f in self.findings
+                if f.check == "overhang" and f.severity in ("warning", "error")]
+        area = round(sum(f.area or 0.0 for f in need), 1)
+        return {"needed": bool(need), "area_mm2": area,
+                "faces": sorted({x for f in need for x in f.faces}),
+                "bodies": sorted({f.body for f in need})}
+
+    @property
     def verdict(self) -> str:
         sev = {f.severity for f in self.findings}
         return "errors" if "error" in sev else "warnings" if "warning" in sev else "ok"
 
     def to_dict(self) -> dict[str, Any]:
         return {"verdict": self.verdict, "profile": self.profile,
+                "supports": self.supports,
                 "findings": [f.to_dict() for f in self.findings]}
 
     def summary(self) -> str:
+        sup = self.supports
+        support_line = ("Supports: not needed." if not sup["needed"] else
+                        f"Supports: NEEDED under {sup['area_mm2']:.0f} mm^2 "
+                        f"({len(sup['faces'])} faces). make_support_free can usually fix this.")
         if not self.findings:
-            return "Print checks: ok, nothing found."
-        lines = [f"Print checks: {self.verdict}"]
+            return "Print checks: ok, nothing found.\n" + support_line
+        lines = [f"Print checks: {self.verdict}", support_line]
         for f in self.findings:
             faces = f" faces {f.faces}" if f.faces else ""
             lines.append(f"- [{f.severity}] {f.body}{faces}: {f.message}"
@@ -180,9 +196,10 @@ def _overhang(ctx: Ctx) -> list[Finding]:
         if area < 0.5:
             continue
         worst = float(ang[sel].max())
-        if worst > 89:  # flat ceiling: a bridge if held at both ends
-            span = _short_span(tm, sel)
-            if span <= prof.material.max_bridge_mm:
+        if float(ang[sel].min()) > 89:  # a truly flat ceiling (not just the flat strip
+            # at the top of a tessellated cylinder): a bridge only if held at both ends
+            span, axis = _short_span(tm, sel, with_axis=True)
+            if span <= prof.material.max_bridge_mm and _held_both_ends(tm, sel, axis):
                 out.append(Finding(
                     "overhang", "info", ctx.body.name,
                     f"flat ceiling {span:.1f} mm across; bridges fine if held up at both ends",
@@ -200,13 +217,15 @@ def _overhang(ctx: Ctx) -> list[Finding]:
                 hint="a 45 deg chamfer instead of a fillet on bottom edges avoids it; "
                      "for horizontal holes use a teardrop"))
         else:
+            strict = prof.support_free
             out.append(Finding(
-                "overhang", "warning", ctx.body.name,
+                "overhang", "error" if strict else "warning", ctx.body.name,
                 f"{area:.0f} mm^2 overhangs up to {worst:.0f} deg (limit "
                 f"{prof.material.max_overhang_deg:.0f} deg), reaching {reach:.1f} mm; "
-                "needs support", value=worst, limit=prof.material.max_overhang_deg,
-                faces=[fid],
-                hint="add a 45 deg chamfer underneath, reorient the part, or enable supports"))
+                "needs support" + (" (support-free mode is on)" if strict else ""),
+                value=worst, limit=prof.material.max_overhang_deg, faces=[fid], area=area,
+                hint="make_support_free reorients the part and adds teardrops / 45 deg "
+                     "gussets; or enable supports in the slicer"))
     return out
 
 
@@ -222,14 +241,50 @@ def _reach(tm: trimesh.Trimesh, sel: np.ndarray) -> float:
     return 2 * a_xy / length if length > 0 else 0.0
 
 
-def _short_span(tm: trimesh.Trimesh, sel: np.ndarray) -> float:
-    """Smallest width of the selected triangles' XY footprint."""
+def _short_span(tm: trimesh.Trimesh, sel: np.ndarray, with_axis: bool = False):
+    """Smallest width of the selected triangles' XY footprint (and that direction)."""
     pts = tm.triangles[sel].reshape(-1, 3)[:, :2]
     if len(pts) < 3:
-        return 0.0
+        return (0.0, np.array([1.0, 0.0])) if with_axis else 0.0
     pts = pts - pts.mean(0)
-    return min(float(np.ptp(pts @ np.array([math.cos(a), math.sin(a)])))
-               for a in np.radians(np.arange(0, 180, 5)))
+    best, axis = math.inf, np.array([1.0, 0.0])
+    for a in np.radians(np.arange(0, 180, 5)):
+        d = np.array([math.cos(a), math.sin(a)])
+        w = float(np.ptp(pts @ d))
+        if w < best:
+            best, axis = w, d
+    return (best, axis) if with_axis else best
+
+
+def _held_both_ends(tm: trimesh.Trimesh, sel: np.ndarray, axis: np.ndarray) -> bool:
+    """A flat ceiling bridges only if material holds it up on both sides of its short
+    span. Probe just outside and below each boundary edge: inside the solid = held there."""
+    faces = tm.faces[sel]
+    e = np.sort(faces[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2), axis=1)
+    owner = np.repeat(np.arange(len(faces)), 3)
+    uniq, idx, counts = np.unique(e, axis=0, return_index=True, return_counts=True)
+    boundary, owners = uniq[counts == 1], owner[idx[counts == 1]]
+    if len(boundary) == 0:
+        return False
+    a, b = tm.vertices[boundary[:, 0]], tm.vertices[boundary[:, 1]]
+    mid = (a + b) / 2
+    centroid = tm.vertices[faces[owners]].mean(axis=1)
+    edge_dir = (b - a)[:, :2]
+    out = np.stack([edge_dir[:, 1], -edge_dir[:, 0]], 1)
+    out /= np.linalg.norm(out, axis=1, keepdims=True) + 1e-12
+    flip = ((mid[:, :2] - centroid[:, :2]) * out).sum(1) < 0
+    out[flip] *= -1
+    probes = mid.copy()
+    probes[:, :2] += out * 0.3
+    probes[:, 2] -= 0.3
+    held = tm.contains(probes)
+    if not held.any():
+        return False
+    proj_all = tm.triangles[sel].reshape(-1, 3)[:, :2] @ axis
+    lo, hi = proj_all.min(), proj_all.max()
+    proj = mid[held][:, :2] @ axis
+    tol = 0.2 * (hi - lo) + 0.5
+    return bool(proj.min() <= lo + tol and proj.max() >= hi - tol)
 
 
 @check("wall_thickness")

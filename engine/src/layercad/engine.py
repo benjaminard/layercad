@@ -34,6 +34,7 @@ class ModelRef:
     printer: str = ""  # empty = the user's default from ~/.layercad/config.toml
     material: str = ""
     nozzle: float | None = None
+    support_free: bool = False
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> "ModelRef":
@@ -42,15 +43,18 @@ class ModelRef:
         cfg = load()
         return cls(path=str(Path(d["path"]).expanduser().resolve()), code=d.get("code"),
                    params=d.get("params") or {}, printer=d.get("printer") or cfg["printer"],
-                   material=d.get("material") or cfg["material"], nozzle=d.get("nozzle"))
+                   material=d.get("material") or cfg["material"], nozzle=d.get("nozzle"),
+                   support_free=bool(d["support_free"]) if d.get("support_free") is not None
+                   else bool(cfg["support_free"]))
 
     def profile(self) -> Profile:
-        return make_profile(self.printer, self.material, self.nozzle)
+        return make_profile(self.printer, self.material, self.nozzle,
+                            support_free=self.support_free)
 
     def key(self) -> str:
         src = self.code if self.code is not None else Path(self.path).read_text()
         blob = json.dumps([self.path, src, self.params, self.printer, self.material,
-                           self.nozzle], sort_keys=True, default=str)
+                           self.nozzle, self.support_free], sort_keys=True, default=str)
         return hashlib.sha256(blob.encode()).hexdigest()
 
 
@@ -83,13 +87,14 @@ class Engine:
             "ok": True,
             "params": r.params,
             "values": r.values,
-            "bodies": [_body_info(b) for b in r.scene.bodies],
+            "bodies": [_body_info(b) for b in self.printed(ref).bodies],
+            "orientation": _orientations(r.scene),
             "warnings": r.warnings,
             "logs": r.logs[-4000:],
             "build_seconds": round(r.seconds, 3),
         }
         if checks:
-            rep = run_checks(r.scene, ref.profile())
+            rep = run_checks(self.printed(ref), ref.profile())
             out["checks"] = rep.to_dict()
             out["checks_summary"] = rep.summary()
         out["seconds"] = round(time.perf_counter() - t0, 3)
@@ -97,13 +102,26 @@ class Engine:
         return out
 
     def scene(self, ref: ModelRef) -> Scene:
+        """The scene as modelled (for selectors and topology)."""
         return self._build(ref).scene
+
+    def printed(self, ref: ModelRef) -> Scene:
+        """The scene as it will be printed (print orientation applied, on the bed). Checks,
+        export, renders and the viewer use this."""
+        from .scene.orient import as_printed
+
+        r = self._build(ref)
+        cached = getattr(r, "_printed", None)
+        if cached is None:
+            cached = as_printed(r.scene)
+            r._printed = cached  # type: ignore[attr-defined]
+        return cached
 
     # --- for the viewer ----------------------------------------------------------------
     def meshes(self, ref: ModelRef, quality: str = "preview") -> dict[str, Any]:
         from .scene import display_mesh
 
-        scene = self.scene(ref)
+        scene = self.printed(ref)
         bodies = []
         for b in scene.bodies:
             m = display_mesh(b, quality)
@@ -121,7 +139,7 @@ class Engine:
                highlight_checks: bool = True) -> bytes:
         from .scene.render import render_sheet
 
-        scene = self.scene(ref)
+        scene = self.printed(ref)
         hl = None
         if highlight_checks:
             rep = run_checks(scene, ref.profile())
@@ -132,7 +150,7 @@ class Engine:
         return render_sheet(scene, tuple(views or ("iso", "front", "right", "top")), size, hl)
 
     def check(self, ref: ModelRef) -> dict[str, Any]:
-        rep = run_checks(self.scene(ref), ref.profile())
+        rep = run_checks(self.printed(ref), ref.profile())
         return {**rep.to_dict(), "summary": rep.summary()}
 
     def topology(self, ref: ModelRef, body: str | None = None, kind: str = "faces",
@@ -151,23 +169,59 @@ class Engine:
 
         scene = self.scene(ref)
         b = scene.body(body) if body else scene.bodies[0]
+        if var == "part":  # use the variable the model actually holds this body in
+            from .codeedit import body_vars
+
+            src = ref.code if ref.code is not None else Path(ref.path).read_text()
+            try:
+                var = body_vars(src).get(b.name, "part")
+            except SyntaxError:
+                pass
         fn = face_selector if kind == "face" else edge_selector
         items = b.shape.faces() if kind == "face" else b.shape.edges()
         item = items[index]
-        info: dict[str, Any] = {"body": b.name, "kind": kind, "index": index,
+        info: dict[str, Any] = {"body": b.name, "kind": kind, "index": index, "var": var,
                                 "selector": fn(b.shape, index, var),
                                 "type": item.geom_type.name.lower()}
         if kind == "face":
             info["area"] = round(item.area, 2)
             info["flat"] = item.geom_type.name == "PLANE"
+            info["hole"] = item.geom_type.name == "CYLINDER"
         else:
             info["length"] = round(item.length, 2)
         return info
 
+    def support_free(self, ref: ModelRef) -> dict[str, Any]:
+        """Plan (and verify) making the model print without supports: best orientation,
+        then teardrops / gussets / advice. Returns the patched code but writes nothing."""
+        from .support import make_support_free
+
+        src = ref.code if ref.code is not None else Path(ref.path).read_text()
+        plan = make_support_free(self.scene(ref), ref.profile(), src)
+        out = plan.to_dict()
+        if plan.code:  # prove the patched model builds, and measure what's left
+            patched = ModelRef(path=ref.path, code=plan.code, params=ref.params,
+                               printer=ref.printer, material=ref.material,
+                               nozzle=ref.nozzle, support_free=ref.support_free)
+            b = self.build(patched)
+            if not b["ok"]:
+                out["code"] = None
+                out["summary"] += ("\nThe patched model didn't build, so nothing was "
+                                   f"changed: {b['summary']}")
+            else:
+                left = b["checks"]["supports"]
+                out["after_area_mm2"] = left["area_mm2"]
+                out["summary"] += ("\nResult: prints without supports." if not left["needed"]
+                                   else f"\nResult: still needs support under "
+                                        f"{left['area_mm2']:.0f} mm^2 (see advice above).")
+        else:
+            out["after_area_mm2"] = out["after_orientation_area_mm2"]
+        return out
+
     def export(self, ref: ModelRef, out: str, fmt: str | None = None,
                force: bool = False) -> dict[str, Any]:
         """Export, running print checks first. Errors block the export unless force=True."""
-        scene = self.scene(ref)
+        scene = self.printed(ref)
         prof = ref.profile()
         rep = run_checks(scene, prof)
         if rep.verdict == "errors" and not force:
@@ -185,6 +239,12 @@ class Engine:
         path = export(scene, Path(out).expanduser(), prof, fmt, **kw)
         return {"ok": True, "exported": str(path), "format": fmt, "checks": rep.to_dict(),
                 "summary": f"Exported {path}.\n{rep.summary()}"}
+
+
+def _orientations(scene: Scene) -> dict[str, list[float]]:
+    from .scene.orient import group_orientations
+
+    return {g: list(o) for g, o in group_orientations(scene).items()}
 
 
 def _b64(a: np.ndarray) -> str:

@@ -112,8 +112,11 @@ async def _call(method: str, params: dict[str, Any]) -> Any:
         raise ToolError(msg) from None
 
 
-def _model(name: str, params: dict | None, printer: str | None, material: str | None) -> dict:
+def _model(name: str, params: dict | None, printer: str | None, material: str | None,
+           support_free: bool | None = None) -> dict:
     m: dict[str, Any] = {"path": name, "params": params or {}}
+    if support_free is not None:
+        m["support_free"] = support_free
     if printer:
         m["printer"] = printer
     if material:
@@ -240,10 +243,27 @@ async def list_edges(name: str, body: str | None = None, params: dict | None = N
 
 @mcp.tool()
 async def check_print(name: str, params: dict | None = None, printer: str | None = None,
-                      material: str | None = None) -> str:
+                      material: str | None = None, support_free: bool | None = None) -> str:
     """Run print checks (overhangs, wall thickness, cavities, bed contact, build volume,
-    overlapping colours, print-in-place gaps) for a printer and material."""
-    return (await _call("check", _model(name, params, printer, material)))["summary"]
+    overlapping colours, print-in-place gaps) for a printer and material. Says whether
+    supports are needed. support_free=true makes any overhang needing support an error."""
+    return (await _call("check", _model(name, params, printer, material,
+                                        support_free)))["summary"]
+
+
+@mcp.tool()
+async def make_support_free(name: str, apply: bool = True, params: dict | None = None,
+                            printer: str | None = None, material: str | None = None) -> str:
+    """Make a model print without supports: finds the best way to lay it on the bed
+    (sets print_orientation, design unchanged), then adds teardrops to sideways holes and
+    45 deg gussets under ledges, and verifies the result. apply=true saves the changes to
+    the model file; apply=false only reports the plan. Some overhangs can't be fixed
+    automatically; they're listed with advice."""
+    r = await _call("support_free", {**_model(name, params, printer, material),
+                                     "apply": apply})
+    head = "Applied and saved." if r.get("applied") else (
+        "Plan only (not saved)." if r.get("code") else "")
+    return (head + "\n" + r["summary"]).strip()
 
 
 @mcp.tool()
