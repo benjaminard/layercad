@@ -9,6 +9,7 @@ and expects clean print checks), so keep them printable.
 | `coaster.py` | two-colour inlay: two Bodies on filaments 1 and 2, `extrude(..., dir=(0,0,1))` |
 | `hinge.py` | print-in-place `pin_hinge` with countersunk screw holes |
 | `jar.py` | coarse custom threads with `threaded_rod` and `tap`; jar and lid as separate objects (groups) |
+| `nameplate.py` | two-colour text with `inlay()` |
 | `fit_test.py` | calibration coupon: one hole per named fit plus a test peg |
 
 Run one: `cd engine && uv run layercad build ../examples/jar.py`, or open the folder

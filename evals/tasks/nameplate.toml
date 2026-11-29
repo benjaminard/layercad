@@ -1,0 +1,8 @@
+prompt = "A desk nameplate about 120 mm long that says LAYERCAD, with the letters in a second colour flush with the surface."
+[expect]
+max_errors = 0
+support_free = true
+filaments_min = 2
+text = true
+size_min = [100, 20, 2]
+size_max = [180, 60, 15]

@@ -1,4 +1,6 @@
 """Threads, joints and fits: printed parts must actually go together."""
+from pathlib import Path
+
 import pytest
 from layercad import (Align, Body, Box, Pos, Scene, fit, hole, on, peg, pin_hinge,
                          snap_hook, tap, threaded_rod, top)
@@ -39,3 +41,28 @@ def test_fitted_hole_is_bigger_than_its_peg():
     assert 5 < snug < loose
     assert snug == pytest.approx(5 + 2 * fit("snug") + P.material.hole_shrink_mm, abs=1e-6)
     assert peg(d=5, h=6).is_valid and snap_hook().is_valid
+
+
+def test_text_tools_and_logo(tmp_path):
+    from layercad import engrave, inlay, logo, text
+    from layercad.backends import evaluate
+
+    plate = Box(60, 20, 3, align=(Align.CENTER, Align.CENTER, Align.MIN))
+    raised = plate + on(top(plate)) * text("HI", size=8, height=0.8)
+    assert raised.bounding_box().size.Z == pytest.approx(3.8, abs=0.01)
+    cut = plate - on(top(plate)) * engrave("HI", size=8, depth=0.6)
+    assert cut.volume < plate.volume and cut.bounding_box().size.Z == pytest.approx(3)
+    name = on(top(plate)) * inlay("HI", size=8, depth=0.6)
+    assert (plate - name).volume + name.volume == pytest.approx(plate.volume, rel=1e-4)
+    svg = Path(__file__).parent / "star.svg"
+    lg = logo(svg, width=30)
+    bb = lg.bounding_box()
+    assert bb.size.X == pytest.approx(30, abs=0.01) and bb.size.Z == pytest.approx(0.8)
+    assert abs(bb.center().X) < 0.01 and abs(bb.center().Y) < 0.01
+    # tiny text is reported as a build warning, with the model line
+    m = tmp_path / "tiny.py"
+    m.write_text("from layercad import *\n\ndef model():\n"
+                 "    p = Box(20, 10, 2)\n    p -= on(top(p)) * engrave('x', size=2)\n"
+                 "    return p\n")
+    r = evaluate(m)
+    assert any("thinner than one" in w and "line 5" in w for w in r.warnings), r.warnings

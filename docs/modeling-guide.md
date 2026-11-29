@@ -77,6 +77,18 @@ part -= on(face(part, "-X", "largest"), at=(0, 10)) * hole(screw="M4", through=T
 All sizes adapt to the active printer and material, including compensation for printed
 holes coming out small. Calibrate your own printer with `examples/fit_test.py`.
 
+## Text, labels and logos
+
+| Call | Makes |
+|---|---|
+| `on(face) * text("HI", size=8, height=0.8)` | raised letters (add with `+=`) |
+| `on(face) * engrave("HI", size=8, depth=0.6)` | engraved letters (cut with `-=`) |
+| `on(face) * inlay("HI", size=8, depth=0.6)` | flush letters for a second colour: cut it from the part and return it as its own Body |
+| `on(face) * logo("logo.svg", width=30)` | raised SVG artwork (filled paths), path relative to the model |
+
+Text smaller than about 4 mm (bold) has strokes thinner than the nozzle; LayerCAD warns
+with the line number. `examples/nameplate.py` shows a two-colour inlay.
+
 ## Threads
 
 ```python

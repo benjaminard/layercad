@@ -489,7 +489,14 @@ export default function App() {
                   </button>
                 )}
               </div>
-              {result.checks.findings.length === 0 && <p className="muted">Nothing found.</p>}
+              {result.warnings.map((w, i) => (
+                <div key={`w${i}`} className="finding warning">
+                  {w}
+                </div>
+              ))}
+              {result.checks.findings.length === 0 && result.warnings.length === 0 && (
+                <p className="muted">Nothing found.</p>
+              )}
               {result.checks.findings.map((f, i) => (
                 <div
                   key={i}

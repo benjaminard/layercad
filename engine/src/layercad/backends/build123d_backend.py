@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import contextlib
+import contextvars
 import inspect
+import warnings
 import io
 import time
 from pathlib import Path
@@ -13,6 +15,13 @@ from ..api import API_VERSION, Params, Scene
 from .base import EvalResult, ModelError, hint_for, model_frames
 
 NAME = "build123d"
+_MODEL_DIR: contextvars.ContextVar[Path | None] = contextvars.ContextVar("model_dir",
+                                                                        default=None)
+
+
+def model_dir() -> Path:
+    """Folder of the model being built (for relative file paths in models)."""
+    return _MODEL_DIR.get() or Path.cwd()
 
 
 def evaluate(path: str | Path, code: str | None = None,
@@ -28,8 +37,11 @@ def evaluate(path: str | Path, code: str | None = None,
 
     ns: dict[str, Any] = {"__name__": "__layercad_model__", "__file__": path}
     out = io.StringIO()
+    token = _MODEL_DIR.set(Path(path).parent)
+    caught: list[warnings.WarningMessage] = []
     try:
-        with contextlib.redirect_stdout(out):
+        with contextlib.redirect_stdout(out), warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
             exec(compiled, ns)
             params = ns.get("params", Params())
             if not isinstance(params, Params):
@@ -58,11 +70,23 @@ def evaluate(path: str | Path, code: str | None = None,
         msg = f"{type(e).__name__}: {e}"
         raise ModelError("runtime", msg, line=line, file=path, trace=trace,
                          hint=hint_for(msg)) from None
+    finally:
+        _MODEL_DIR.reset(token)
 
-    warnings = _validate(scene)
+    # Warnings raised by library calls (tiny text, fine threads...) go to the user/AI,
+    # with the model line that triggered them.
+    notes = []
+    for w in caught:
+        if issubclass(w.category, (DeprecationWarning, PendingDeprecationWarning)):
+            continue
+        where = f" (line {w.lineno})" if Path(w.filename).resolve() == Path(path).resolve() else ""
+        msg = f"{w.message}{where}"
+        if msg not in notes:
+            notes.append(msg)
+    warnings_ = notes + _validate(scene)
     return EvalResult(
         scene=scene, params=params.schema(), values=vars(values), logs=out.getvalue(),
-        seconds=time.perf_counter() - t0, backend=NAME, warnings=warnings,
+        seconds=time.perf_counter() - t0, backend=NAME, warnings=warnings_,
     )
 
 
@@ -88,7 +112,4 @@ def _validate(scene: Scene) -> list[str]:
         if not b.shape.is_valid:
             warnings.append(f"body '{b.name}': the kernel reports invalid geometry; "
                             "export may fail or contain holes")
-        if len(solids) > 1:
-            warnings.append(f"body '{b.name}' is {len(solids)} separate pieces; that's fine "
-                            "for printing, but check it's intended")
     return warnings

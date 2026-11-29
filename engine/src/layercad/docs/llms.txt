@@ -80,6 +80,14 @@ peg(d=5, h=6)                                 chamfered peg on z=0
 hole(d=5, depth=7, fit="snug")                matching hole: d + 2*fit + shrink compensation
 Print-in-place parts must keep >= fit("print_in_place") gaps (the fused_gaps check).
 
+## Text, labels and logos (centred; sit on / cut below z=0; place with on(face))
+part += on(top(part)) * text("HELLO", size=8, height=0.8)      raised letters
+part -= on(top(part)) * engrave("HELLO", size=8, depth=0.6)    engraved
+name = on(top(part)) * inlay("HELLO", size=8, depth=0.6)       flush, second colour:
+    part -= name; Scene(Body(part, ...), Body(name, name="name", filament=2, color=...))
+part += on(face) * logo("logo.svg", width=30, height=0.8)      SVG artwork (filled paths)
+Use size >= 4 (bold) so strokes print; LayerCAD warns about text that's too small.
+
 ## Support-free printing
 print_orientation = (90, 0, 0)   module-level: how the part lies on the bed (Rot x,y,z about
     its centre); design coordinates stay the same. Per object: Body(..., orientation=...).
