@@ -152,3 +152,11 @@ from Ben's wishlist on 2026-11-29.
 - `layercad setup claude` without the `claude` CLI edits ~/.claude.json directly; Claude
   Code may rewrite that file while running, so restart Claude afterwards.
 - `open_in_slicer` / `open_in_app` tested on macOS only.
+- The watertight check runs on the preview mesh, so a model can pass build_model and
+  then fail at export (export-resolution mesh). Seen with a ramp meeting a 1 mm notch in
+  the garage test. Fix: also check the export tessellation (cached) before saying "ok".
+- Living-hinge parts (the garage's roll-up door) aren't checked for bend strain yet; the
+  door was sized by hand (0.5 mm strip, 20 mm bend radius, ~2% strain).
+- Real-world tests 2026-11-29: MakerWorld MV7 stand imported and extended with a
+  screw-on 1 inch extension (threads copied from the original, zero interference);
+  Hot Wheels garage with a roll-up door designed from a description. Neither printed yet.
