@@ -152,9 +152,6 @@ from Ben's wishlist on 2026-11-29.
 - `layercad setup claude` without the `claude` CLI edits ~/.claude.json directly; Claude
   Code may rewrite that file while running, so restart Claude afterwards.
 - `open_in_slicer` / `open_in_app` tested on macOS only.
-- fused_gaps calls any separate solid in a body a "moving part"; a piece floating 0.01 mm
-  off the rest (an accident) should say "loose piece".
-- Pause-at-layer (captive magnets) is written for plate 1 only in multi-plate exports.
 - The plate packer doesn't rotate pieces 90 degrees to fit more per plate.
 - Real-world tests 2026-11-29: MakerWorld MV7 stand imported and extended with a
   screw-on 1 inch extension (threads copied from the original, zero interference);

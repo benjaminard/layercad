@@ -224,11 +224,12 @@ def model():
             self.snapshots[rid] = fut
             for ws in list(self.app_clients):
                 try:
-                    await ws.send_json({"event": "snapshot_request", "id": rid})
+                    await ws.send_json({"event": "snapshot_request", "id": rid,
+                                        "view": params.get("view")})
                 except Exception:
                     self.app_clients.discard(ws)
             try:
-                return await asyncio.wait_for(fut, 10)
+                return await asyncio.wait_for(fut, 20)
             except asyncio.TimeoutError:
                 raise RuntimeError("The app didn't answer in time (is its window minimized?)") from None
             finally:

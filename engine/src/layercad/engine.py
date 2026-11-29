@@ -298,7 +298,9 @@ class Engine:
             render_view(scene, "iso", 512).save(buf, "PNG")
             kw = {"thumbnail": buf.getvalue(), "title": Path(ref.path).stem,
                   "settings": self._settings(scene, rep),
-                  "pauses": [f.value for f in rep.findings if f.check == "captive_insert"],
+                  # (piece, height): the export puts each pause on that piece's plate
+                  "pauses": [(scene.body(f.body).object_name, f.value) for f in rep.findings
+                             if f.check == "captive_insert"],
                   # pieces that still need supports get them switched on in the slicer, so
                   # nothing prints in mid-air (Make support-free avoids needing them)
                   "supports": {b.object_name for b in scene.bodies

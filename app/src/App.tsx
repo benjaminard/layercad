@@ -72,6 +72,7 @@ export default function App() {
   // Assembled: the model as designed. Print plate: exactly what the 3MF export holds,
   // each piece lying as it prints, packed over as many plates as needed.
   const [viewMode, setViewMode] = useState<"assembled" | "plate">("assembled");
+  const shownLayout = useRef<string>("");   // the layout of the meshes on screen now
   const [busy, setBusy] = useState(false);
   const [pick, setPick] = useState<Pick>(null);
   const [sel, setSel] = useState<SelInfo | null>(null);
@@ -162,6 +163,7 @@ export default function App() {
           if (seq === buildSeq.current) {
             setMeshes(m.bodies);
             setPlates(m.plates ?? []);
+            shownLayout.current = layout;
           }
         }
       } catch (e) {
@@ -219,8 +221,18 @@ export default function App() {
   };
   useEffect(
     () =>
-      engine.on((ev: any) => {
+      engine.on(async (ev: any) => {
         if (ev.event !== "snapshot_request") return;
+        if (ev.view === "assembled" || ev.view === "plate") {
+          // switch the view, then wait (up to ~9 s) for its meshes to be on screen
+          setViewMode(ev.view);
+          if (ev.view === "assembled") setColorMode("body");
+          const want = ev.view === "plate" ? "plate" : "designed";
+          for (let i = 0; i < 90 && shownLayout.current !== want; i++) {
+            await new Promise((r) => setTimeout(r, 100));
+          }
+          await new Promise((r) => setTimeout(r, 300));   // let the camera re-fit
+        }
         let png = "";
         try {
           png = ((window as any).__layercadCapture?.() ?? "").replace(/^data:image\/png;base64,/, "");

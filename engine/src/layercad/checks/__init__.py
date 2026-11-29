@@ -513,6 +513,15 @@ def _fused_gaps(ctx: Ctx) -> list[Finding]:
     worst = min(solids[i].distance_to(solids[j])
                 for i in range(len(solids)) for j in range(i + 1, len(solids)))
     worst = round(worst, 3)
+    if worst < 0.05:
+        # Almost touching: nearly always meant to be one piece (a knob placed 0.01 mm off
+        # a wall on the garage). It prints as a loose or half-stuck bit.
+        return [Finding("fused_gaps", "error", ctx.body.name,
+                        f"a separate piece floats {worst:.2f} mm from the rest of the part, so "
+                        "it will print loose or half-stuck",
+                        value=worst, limit=fuse,
+                        hint="if it should be attached, overlap it into the part (0.5 mm is "
+                             f"plenty); if it should move, leave a {want:.2f} mm gap")]
     if worst < fuse:
         return [Finding("fused_gaps", "error", ctx.body.name,
                         f"moving parts are only {worst:.2f} mm apart and will fuse together",

@@ -176,7 +176,7 @@ def _layout(scene: Scene, profile: Profile, quality: str) -> list[_Object]:
 def export_3mf(scene: Scene, path: str | Path, profile: Profile, *,
                dialect: str = "bambu", quality: str = "export",
                thumbnail: bytes | None = None, title: str = "",
-               pauses: list[float] | None = None,
+               pauses: list[float | tuple[str, float]] | None = None,
                settings: dict | None = None,
                supports: set[str] | None = None) -> Path:
     if dialect not in APP:
@@ -250,8 +250,14 @@ def export_3mf(scene: Scene, path: str | Path, profile: Profile, *,
                                                                       settings)
         files["Metadata/model_settings.config"] = _model_settings(objects, bool(thumbnail), supports or set())
         if pauses:
+            # a pause belongs to the plate its piece is on (plain heights: plate 1)
+            plate_of = {o.name: o.plate for o in objects}
+            by_plate: dict[int, set[float]] = {}
+            for p in pauses:
+                piece, z = p if isinstance(p, tuple) else (None, p)
+                by_plate.setdefault(plate_of.get(piece, 1), set()).add(z)
             files["Metadata/custom_gcode_per_layer.xml"] = _pauses_xml(
-                sorted(set(pauses)), multi=len(scene.filaments) > 1)
+                {k: sorted(v) for k, v in by_plate.items()}, multi=len(scene.filaments) > 1)
         version = APP[dialect].split("-", 1)[1]
         files["Metadata/slice_info.config"] = (
             '<?xml version="1.0" encoding="UTF-8"?>\n<config>\n  <header>\n'
@@ -316,15 +322,17 @@ def _project_settings(scene: Scene, profile: Profile, app: str,
     return json.dumps(cfg, indent=4)
 
 
-def _pauses_xml(heights: list[float], multi: bool) -> str:
-    """Pause-at-layer entries in Bambu Studio's format (type 1 = PausePrint; the G-code
-    is the Bambu printers' machine_pause_gcode)."""
-    layers = "".join(f'<layer top_z="{z:g}" type="1" extruder="1" color="" extra="" '
-                     'gcode="M400 U1"/>\n' for z in heights)
+def _pauses_xml(by_plate: dict[int, list[float]], multi: bool) -> str:
+    """Pause-at-layer entries in Bambu Studio's format, one <plate> block per plate (type 1
+    = PausePrint; the G-code is the Bambu printers' machine_pause_gcode)."""
     mode = "MultiAsSingle" if multi else "SingleExtruder"
-    return ('<?xml version="1.0" encoding="utf-8"?>\n<custom_gcodes_per_layer>\n<plate>\n'
-            f'<plate_info id="1"/>\n{layers}<mode value="{mode}"/>\n</plate>\n'
-            '</custom_gcodes_per_layer>\n')
+    blocks = []
+    for k in sorted(by_plate):
+        layers = "".join(f'<layer top_z="{z:g}" type="1" extruder="1" color="" extra="" '
+                         'gcode="M400 U1"/>\n' for z in by_plate[k])
+        blocks.append(f'<plate>\n<plate_info id="{k}"/>\n{layers}<mode value="{mode}"/>\n</plate>\n')
+    return ('<?xml version="1.0" encoding="utf-8"?>\n<custom_gcodes_per_layer>\n'
+            + "".join(blocks) + '</custom_gcodes_per_layer>\n')
 
 
 def _esc(s: str) -> str:

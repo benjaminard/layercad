@@ -214,3 +214,47 @@ def model(p):
     assert any(x["check"] == "assembly" for x in hit["checks"]["findings"])
     ok = e.build(ModelRef.from_dict({"path": str(f), "params": {"gap": 0.2}}))
     assert not any(x["check"] == "assembly" for x in ok["checks"]["findings"])
+
+
+def test_a_nearly_touching_piece_is_called_loose_not_moving():
+    from layercad import Body, Box, Pos, Scene
+    from layercad.checks import run_checks
+    from layercad.profiles import make_profile
+
+    wall = Box(20, 4, 20)
+    knob = Pos(0, -2.01 - 1, 0) * Box(2, 2, 2)   # 0.01 mm off the wall
+    rep = run_checks(Scene(Body(wall + knob, name="wall")), make_profile(), only=["fused_gaps"])
+    assert any("floats" in f.message for f in rep.findings)
+
+
+def test_magnet_pause_goes_on_its_pieces_plate(tmp_path):
+    """Multi-plate export: a captive magnet's pause is written for the plate its piece is on."""
+    import re
+    import zipfile
+
+    from layercad.engine import Engine, ModelRef
+
+    f = tmp_path / "kit.py"
+    f.write_text('''from layercad import *
+
+
+def model():
+    pieces = [Body(Box(110, 110, 10, align=(Align.CENTER, Align.CENTER, Align.MIN)),
+                   name=f"tile {i}", group=f"tile {i}") for i in range(4)]
+    tag = Box(110, 110, 6, align=(Align.CENTER, Align.CENTER, Align.MIN))
+    tag -= Pos(0, 0, 1) * magnet_pocket("8x2", captive=True)
+    pieces.append(Body(tag, name="tag", group="tag"))
+    return Scene(*pieces)
+''')
+    out = Engine().export(ModelRef.from_dict({"path": str(f)}), str(tmp_path / "kit.3mf"), "3mf")
+    z = zipfile.ZipFile(out["exported"])
+    pauses = z.read("Metadata/custom_gcode_per_layer.xml").decode()
+    ms = z.read("Metadata/model_settings.config").decode()
+    plate_of_tag = None
+    for blk in re.findall(r"<plate>(.*?)</plate>", ms, re.S):
+        pid = re.search(r'plater_id" value="(\d+)', blk).group(1)
+        tag_id = re.search(r'<object id="(\d+)">\s*<metadata key="name" value="tag"', ms).group(1)
+        if f'object_id" value="{tag_id}"' in blk:
+            plate_of_tag = pid
+    assert plate_of_tag == "2"
+    assert re.search(r'<plate_info id="2"/>\s*<layer top_z=', pauses)

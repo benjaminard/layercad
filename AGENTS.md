@@ -122,13 +122,13 @@ function, a tool, a guide rule), add a test, and add a row here.
 | Two-story garage | Ramp collided with wall trim; found by hand | `assembly` check (pieces colliding where placed) |
 | Two-story garage | Eight pieces piled on one plate; one in the purge corner | multi-plate 3MF export; printers' `bed_exclude` zones |
 | Two-story garage | Assembled preview shown dropped on the bed | viewer Assembled / Print plate; `render_views(layout=)` |
-| Two-story garage | Checking the app needed screen control | `app_snapshot` MCP tool |
+| Two-story garage | Checking the app needed screen control | `app_snapshot(view=)` MCP tool (can switch to the plate view) |
 | Garage door | Roll-up door built by hand | `rollup_door` / `rollup_track`, `max_flex_strain` per material |
 | Two-story garage | Ramp's hook tab started in mid-air; Bambu called it a floating region | `island` check; counts as needing supports; 3MF turns supports on per piece |
 | Two-story garage | Planner found the fix but couldn't patch Bodies built in a loop | `print_orientations = {piece: rot}` fallback; planner skips pieces that are fine |
 | Garage | 92 mm lintel too wide to bridge | guide: flat-printed door panels in slots |
 | Garage | Plane.YZ extrude went the wrong way | guide: always pass `dir=` |
-| Garage | Knob floating 0.01 mm off the wall | `fused_gaps` flags it (message to clarify: loose piece) |
+| Garage | Knob floating 0.01 mm off the wall | `fused_gaps`: under 0.05 mm it's "a separate piece floats", with both fixes |
 | MV7 stand | Redrawn threads rarely fit | guide: copy mating geometry from the original |
 | MV7 stand | 3MF import missing deps / mixed-up parts | lib3mf reader, `remix_parts` |
 | P3C / P1P | Preset names differ per printer | presets resolved against Bambu Studio |

@@ -244,12 +244,13 @@ async def render_views(name: str, params: dict | None = None,
 
 
 @mcp.tool()
-async def app_snapshot() -> list:
+async def app_snapshot(view: str | None = None) -> list:
     """What the LayerCAD app shows right now: a picture of its 3D view and its state (model,
     parameters, printer, view mode, build result and print checks, any message on screen).
     Use it to check the app itself, e.g. after open_in_app, without needing screen control.
-    For pictures of a model use render_views; this shows the app as the user sees it."""
-    r = await _call("app_snapshot", {})
+    view="assembled" or "plate" switches the app's view first (plate = exactly what the
+    3MF export holds, one bed per plate). For pictures of a model use render_views."""
+    r = await _call("app_snapshot", {"view": view} if view else {})
     out: list = []
     if r.get("png_base64"):
         out.append(Image(data=base64.b64decode(r["png_base64"]), format="png"))
