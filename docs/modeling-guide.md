@@ -129,6 +129,9 @@ LayerCAD copies it into `imports/` and creates a model that loads it with `remix
   the mesh on the left: `m - hole(...)`), move with `Pos`/`Rot`, `scaled()`, `resized(z=40)`,
   `cut_below(z)`, and place things on its bounding box with `m.at("+Z", at=(x, y))`.
   Meshes that aren't closed solids are refused with a hint to repair them in the slicer.
+- **Threads that are too tight** as downloaded: `m.loosen_thread(origin, axis, length=,
+  d=, external=True/False)` thins a bolt or widens a hole by `by=` mm per side (default
+  half the sliding fit), keeping the author's pitch and phase. Do both mating parts.
 
 MakerWorld and Printables don't offer downloads to other apps, so download the file
 yourself; keep the license and credit the author when you share a remix.

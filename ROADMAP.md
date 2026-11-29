@@ -165,3 +165,6 @@ from Ben's wishlist on 2026-11-29.
 - Real-world tests 2026-11-29: MakerWorld MV7 stand imported and extended with a
   screw-on 1 inch extension (threads copied from the original, zero interference);
   Hot Wheels garage with a roll-up door designed from a description. Neither printed yet.
+- MV7 stand threads: the original had 0.05 mm radial clearance (very tight); the model now
+  loosens every thread by 0.1 mm per side (0.25 mm total, `thread_clearance` param) with
+  `MeshPart.loosen_thread`. Not printed yet; LayerCAD.app needs a rebuild to have it.

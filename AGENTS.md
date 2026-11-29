@@ -133,6 +133,7 @@ function, a tool, a guide rule), add a test, and add a row here.
 | Garage | Knob floating 0.01 mm off the wall | `fused_gaps`: under 0.05 mm it's "a separate piece floats", with both fixes |
 | MV7 stand | Redrawn threads rarely fit | guide: copy mating geometry from the original |
 | MV7 stand | 3MF import missing deps / mixed-up parts | lib3mf reader, `remix_parts` |
+| MV7 stand | Copied threads fit, but the original's 0.05 mm clearance was far too tight | `MeshPart.loosen_thread` (moves only surface facing the mate, so run-outs don't collide) |
 | P3C / P1P | Preset names differ per printer | presets resolved against Bambu Studio |
 | Towel hook | "Fix orientation" result shown off-screen | plan card under the button, scrolled into view |
 

@@ -190,6 +190,11 @@ walls -= rollup_track(door_y, floor_z, bend_z, run_end_y, inner_half, radius=20,
 Copy the mating geometry from the original instead of redrawing it: intersect the original
 mesh with a cylinder around the thread (m & Cylinder(...)) and move the copy. A redrawn thread
 almost never matches the author's clearance; a copied one fits exactly.
+Too tight as downloaded? Loosen the copy instead of redrawing (do both mating parts):
+m = m.loosen_thread(origin, (0, 0, 1), length=8, d=15, external=True)   bolt/post thinner
+m = m.loosen_thread(origin, axis, length=7, d=15, external=False)       hole wider
+    origin = on the axis where the thread starts; by= mm per side (default: half the
+    "sliding" fit, like threaded_rod/tap). Pitch and phase stay the author's.
 
 ## Printability rules of thumb (the checks enforce these)
 - Walls >= 2 x line width (0.84 mm on a 0.4 nozzle); horizontal layers >= 2 layers.

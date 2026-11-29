@@ -160,6 +160,57 @@ class MeshPart:
         return self.scaled(tuple((w / cur[i]) if w is not None else 1.0
                                  for i, w in enumerate(want)))
 
+    def loosen_thread(self, origin, direction, *, length: float, d: float,
+                      external: bool, by: float | None = None) -> "MeshPart":
+        """Give an imported thread more clearance without redrawing it.
+
+        Moves the thread's surface radially by `by` mm (default: half the profile's
+        "sliding" fit, the same each side gets in threaded_rod/tap): an external thread
+        (bolt, post) gets thinner, an internal one (nut, threaded hole) gets wider. Pitch,
+        phase and profile stay the author's, so the parts still line up the same way.
+
+        origin: a point on the thread's axis where the thread starts; direction: the axis,
+        pointing along the thread; length: how far it runs; d: its major diameter (approx.).
+        Only surface within d/2 + 0.25 mm of the axis is moved; do both mating parts.
+        """
+        from ..profiles import fit
+
+        by = round(fit("sliding") / 2, 3) if by is None else float(by)
+        if by <= 0:
+            raise ValueError("by must be a positive clearance in mm")
+        o = np.asarray(origin, float)
+        a = np.asarray(direction, float)
+        a = a / np.linalg.norm(a)
+        v = np.asarray(self.mesh.vertices, float)
+        rel = v - o
+        t = rel @ a
+        radial = rel - np.outer(t, a)
+        r = np.linalg.norm(radial, axis=1)
+        r_max = d / 2 + 0.25
+        span = (t >= -1e-4) & (t <= length + 1e-4)
+        unit = np.divide(radial, r[:, None], out=np.zeros_like(radial), where=r[:, None] > 1e-9)
+        # only surface facing the mating part (out of a bolt, into a hole) moves: at thread
+        # run-outs the other part can sit on the far side, and moving that would collide
+        facing = np.einsum("ij,ij->i", np.asarray(self.mesh.vertex_normals), unit)
+        facing = facing if external else -facing
+        sel = span & (r <= r_max) & (facing > 0)
+        if not sel.any():
+            raise ValueError(f"no surface within {r_max:.2f} mm of that axis over its "
+                             f"{length} mm; check origin, direction and d")
+        if not external:  # moving outward must not pass the wall around the thread
+            near = span & (r > r_max) & (r <= r_max + by + 0.05)
+            if near.any():
+                raise ValueError(
+                    f"other surface sits {r_max:.2f}-{r_max + by + 0.05:.2f} mm from the "
+                    "axis, so widening the hole would cut into it; check d or use a smaller by")
+        # full shift from r = d/4 outwards, fading to 0 on the axis (no folded triangles)
+        w = np.clip(r / (d / 4), 0.0, 1.0)
+        step = (-by if external else by) * w
+        v2 = v.copy()
+        v2[sel] += unit[sel] * step[sel, None]
+        return MeshPart(trimesh.Trimesh(v2, np.asarray(self.mesh.faces), process=False),
+                        self.source)
+
     def on_bed(self) -> "MeshPart":
         """Move so the lowest point sits on z = 0."""
         mat = np.eye(4)

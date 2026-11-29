@@ -121,6 +121,39 @@ def test_remix_mesh_and_step(tmp_path):
         remix(tmp_path / "bad.stl")
 
 
+def test_loosen_thread_on_an_imported_mesh():
+    """A downloaded thread that's too tight: the post gets thinner and the hole wider by
+    half the sliding fit each, only over the thread; everything else stays put."""
+    import numpy as np
+    import trimesh as tm_
+
+    from layercad import MeshPart
+    from layercad.profiles import fit
+
+    def radius_at(m, z):
+        v = m.mesh.section(plane_origin=[0, 0, z], plane_normal=[0, 0, 1]).vertices
+        return np.hypot(v[:, 0], v[:, 1])
+
+    def cyl(r, z0, z1):
+        c = tm_.creation.cylinder(radius=r, height=z1 - z0, sections=64)
+        return MeshPart(c.apply_translation((0, 0, (z0 + z1) / 2)), "cyl")
+
+    post = cyl(6, -10, 0) + cyl(5, 0, 10)  # a shoulder with a "thread" on top
+    by = fit("sliding") / 2
+    thin = post.loosen_thread((0, 0, 0), (0, 0, 1), length=10, d=10, external=True)
+    assert radius_at(thin, 5).max() == pytest.approx(5 - by, abs=1e-3)
+    assert radius_at(thin, -5).max() == pytest.approx(6, abs=1e-3)  # the shoulder stays
+    block = MeshPart(tm_.creation.box((30, 30, 10)), "block") - MeshPart(
+        tm_.creation.cylinder(radius=5, height=12, sections=64), "hole")
+    wide = block.loosen_thread((0, 0, -5), (0, 0, 1), length=10, d=10, external=False)
+    assert wide.size.X == pytest.approx(30, abs=1e-6)  # the box outside didn't move
+    assert radius_at(wide, 0).min() - radius_at(block, 0).min() == pytest.approx(by, abs=0.005)
+    assert wide.volume < block.volume
+    tube = MeshPart(tm_.creation.annulus(r_min=5, r_max=5.3, height=10, sections=64), "tube")
+    with pytest.raises(ValueError, match="cut into it"):  # the wall is too close to widen
+        tube.loosen_thread((0, 0, -5), (0, 0, 1), length=10, d=10, external=False)
+
+
 def test_remix_parts_of_a_multi_object_3mf(tmp_path):
     """MakerWorld-style 3MFs hold several named objects: each comes back on its own, in
     place, under its slicer name (this needs trimesh's 3MF reader: networkx + lxml)."""

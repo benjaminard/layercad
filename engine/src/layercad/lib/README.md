@@ -12,7 +12,7 @@ Everything here is exported from `layercad/__init__.py` and documented for the A
 | `joints.py` | `pin_hinge(...)` (print-in-place), `hinge_swing(...)` (its moving leaf's `Swing`, for the `swing` check), `snap_hook(...)`, `peg(...)` |
 | `text.py` | `text()` raised, `engrave()` cut, `inlay()` flush second-colour letters, `logo()` from SVG; warns when strokes are thinner than the nozzle |
 | `magnets.py` | `magnet_pocket()` open or captive, `captive_nut()`, `MAGNETS` sizes; `match_captive()` lets the cavity check recognise sealed inserts and the exporter add a pause |
-| `remix.py` | `remix(path)`: STEP → solid, STL/3MF/OBJ → `MeshPart` (Manifold booleans, move/scale/trim, `at(side)` placement) |
+| `remix.py` | `remix(path)`: STEP → solid, STL/3MF/OBJ → `MeshPart` (Manifold booleans, move/scale/trim, `at(side)` placement, `loosen_thread` for too-tight imported threads) |
 | `frameworks.py` | `gridfinity_bin()`, `gridfinity_baseplate()`, `skadis_mount()` |
 | `split.py` | `split_to_fit()` / `split()` (exported as `split_part`): cut oversized parts, add alignment pin holes and pins |
 | `selectors.py` | `face_selector`, `edge_selector`, `describe_faces/edges` — verified selector code for picked geometry |
