@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.4
+
+- Stacked screw-on parts line up when screwed tight: `thread_stud(z, ...)` and
+  `thread_socket(part, z, ...)` are phase-matched threads at a shared joint height, for
+  twisted or faceted columns built in sections (from the MV7 prism stand).
+
 ## 0.1.3
 
 - Split parts join with sliding dovetails (vertical cuts): locked sideways, slide in from the
