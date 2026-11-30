@@ -135,6 +135,7 @@ function, a tool, a guide rule), add a test, and add a row here.
 | MV7 stand | Redrawn threads rarely fit | guide: copy mating geometry from the original |
 | MV7 stand | 3MF import missing deps / mixed-up parts | lib3mf reader, `remix_parts` |
 | MV7 stand | Copied threads fit, but the original's 0.05 mm clearance was far too tight | `MeshPart.loosen_thread` (moves only surface facing the mate, so run-outs don't collide) |
+| MV7 prism stand | Stacked twisted parts need phase-matched threads (`threaded_rod`/`tap` mesh at a random angle; an internal IsoThread at the same z is half a turn out) | `thread_stud(z, …)` / `thread_socket(part, z, …)`: turned 180°, socket raised by 80% of its play so facets line up screwed tight, chamfer cut after the teeth (no floating tooth), cone roof (no bridge) |
 | P3C / P1P | Preset names differ per printer | presets resolved against Bambu Studio |
 | Towel hook | "Fix orientation" result shown off-screen | plan card under the button, scrolled into view |
 

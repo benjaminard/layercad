@@ -5,13 +5,22 @@
     jar = threaded_rod(d=60, pitch=4, length=10)         # big custom threads print best
 
 Both sides get half of the active profile's "sliding" clearance, so a printed bolt
-threads into a printed nut. Threads finer than ~0.7 mm pitch don't print well on a
+threads into a printed nut.
+
+Stacked parts whose outsides must line up when screwed tight (twisted columns, faceted
+extensions) use a phase-matched pair at the same joint height z:
+
+    lower = column + thread_stud(45, d=16, pitch=3, length=10)        # stud up from z=45
+    upper = thread_socket(segment, 45, d=16, pitch=3, depth=11)      # socket up from z=45
+
+Modelled where they sit screwed home, the two threads mesh exactly, so the facets meet
+at the angle you drew them. Threads finer than ~0.7 mm pitch don't print well on a
 0.4 mm nozzle; for small screws into plastic use insert_hole() or hole(fit="tap").
 """
 
 from __future__ import annotations
 
-from build123d import Align, Cylinder, Location, Part, Pos
+from build123d import Align, Cone, Cylinder, Location, Part, Pos, Rot
 from bd_warehouse.thread import IsoThread
 
 from ..profiles import profile
@@ -77,4 +86,71 @@ def tap(part: Part, at: Location, size: str | None = None, depth: float = 10, *,
     return out + at * down * th
 
 
-__all__ = ["ISO_COARSE", "threaded_rod", "tap"]
+# An external and an internal IsoThread of the same size built at the same z don't mesh:
+# the internal one's helix is half a turn out. Turned 180 deg about the axis they mesh with
+# the gap even on both flanks (measured clear for about +-14 deg at 0.1 mm per side).
+_MESH_TURN = 180.0
+_TAN30 = 0.57735
+
+
+def _joint_clearance(clearance: float | None) -> float:
+    """Gap per side for a stacking joint: a bit over half the sliding fit (0.125 mm in
+    PLA); IsoThread's compensation moves each flank's crest, so this is the real gap."""
+    if clearance is None:
+        return round(profile().fit("sliding") / 2 * 1.25, 3)
+    if clearance < 0:
+        raise ValueError(f"clearance={clearance} is negative; give a gap per side in mm")
+    return clearance
+
+
+def thread_stud(z: float, size: str | None = None, length: float = 10, *,
+                d: float | None = None, pitch: float | None = None,
+                clearance: float | None = None) -> Part:
+    """An externally threaded stud standing up from the joint plane z (axis on Z),
+    phase-matched with thread_socket() at the same z: add it to the lower part.
+
+        base = column + thread_stud(45, d=16, pitch=3, length=10)
+    """
+    dia, p = _size(size, d, pitch)
+    _warn_fine(p)
+    if length <= 0:
+        raise ValueError(f"length={length}: give the stud's length in mm (> 0)")
+    th = IsoThread(major_diameter=dia, pitch=p, length=length, external=True,
+                   end_finishes=("chamfer", "chamfer"),
+                   manufacturing_compensation=_joint_clearance(clearance))
+    return Pos(0, 0, z) * (Cylinder(th.root_radius, length, align=_BOTTOM) + th)
+
+
+def thread_socket(part: Part, z: float, size: str | None = None, depth: float = 11, *,
+                  d: float | None = None, pitch: float | None = None,
+                  clearance: float | None = None, seat: float = 0.8) -> Part:
+    """Cut a threaded socket into the bottom of `part`, from the joint plane z up `depth`
+    mm, that takes thread_stud(z, ...) of the same size. Returns the new part.
+
+        upper = thread_socket(segment, 45, d=16, pitch=3, depth=11)
+
+    Make depth about 1 mm more than the stud so the joint closes on its shoulder. The
+    thread is turned to mesh with the stud and raised by `seat` (fraction, 0..1) of its
+    axial play, so it bears on the stud when tightened against the shoulder: the parts
+    then line up at the angle they're modelled at. seat=0 centres it (unloaded joints).
+    The top is a 45 degree cone (no bridge) and the mouth has a lead-in chamfer."""
+    dia, p = _size(size, d, pitch)
+    _warn_fine(p)
+    if depth <= 0:
+        raise ValueError(f"depth={depth}: give the socket's depth in mm (> 0)")
+    if not 0 <= seat <= 1:
+        raise ValueError(f"seat={seat}: give a fraction of the axial play from 0 to 1")
+    c = _joint_clearance(clearance)
+    th = IsoThread(major_diameter=dia, pitch=p, length=depth, external=False,
+                   end_finishes=("fade", "fade"), manufacturing_compensation=c)
+    rr = th.root_radius
+    lift = round(seat * 2 * c * _TAN30, 4)
+    bore = Pos(0, 0, z - 0.02) * Cylinder(rr, depth + 0.04, align=_BOTTOM)
+    roof = Pos(0, 0, z + depth) * Cone(rr, 0.01, rr, align=_BOTTOM)
+    mouth = Pos(0, 0, z - 0.01) * Cone(rr + 0.8, rr, 0.8, align=_BOTTOM)
+    # The chamfer is cut after the teeth go in, so it trims the first tooth instead of
+    # leaving a sliver of it floating.
+    return part - bore - roof + Pos(0, 0, z + lift) * Rot(0, 0, _MESH_TURN) * th - mouth
+
+
+__all__ = ["ISO_COARSE", "threaded_rod", "tap", "thread_stud", "thread_socket"]

@@ -164,6 +164,21 @@ lid_thread = threaded_rod(d=60, pitch=4, length=10)   # big coarse threads print
 
 Pitches under ~0.7 mm don't print well on a 0.4 mm nozzle; use inserts instead.
 
+**Stacked parts that must line up** (a twisted or faceted column in screw-on sections):
+`threaded_rod`/`tap` leave the thread phase to chance, so the outsides end up at a random
+angle. Use the phase-matched pair at the same joint height `z`, in assembled coordinates:
+
+```python
+lower = column + thread_stud(45, d=16, pitch=3, length=10)       # stud up from z=45
+upper = thread_socket(segment, 45, d=16, pitch=3, depth=11)     # socket up from z=45
+```
+
+Screwed home, the parts sit at the angle you modelled them. The socket is about 1 mm
+deeper than the stud so the joint closes on its shoulder; its thread is raised by most of
+its axial play (`seat=0.8`) so it bears when tightened (`seat=0` centres it). Clearance
+per side defaults to a bit over half `fit("sliding")`; pass `clearance=` to change it.
+The socket gets a lead-in chamfer and a 45° cone roof, so it prints without a bridge.
+
 ## Joints
 
 - `pin_hinge(length, d, leaf, thickness, knuckles, gap)` — prints flat in one piece.

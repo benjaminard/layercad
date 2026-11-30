@@ -8,7 +8,7 @@ Everything here is exported from `layercad/__init__.py` and documented for the A
 |---|---|
 | `place.py` | `on(face, at=(right, up), spin=)` → Location with +Z out of the face; `face(part, facing, pick)`; `top()`, `bottom()` |
 | `holes.py` | `hole(d=… or screw="M3", fit=, depth=/through=, head="socket"/"countersunk")`, `insert_hole()`, `nut_trap()`, `SCREWS` table (ISO 273/4762/10642/4032 + common inserts) |
-| `threads.py` | `threaded_rod(size or d+pitch, length)`, `tap(part, at, size, depth)`, `ISO_COARSE` (bd_warehouse IsoThread with FDM compensation) |
+| `threads.py` | `threaded_rod(size or d+pitch, length)`, `tap(part, at, size, depth)`, `thread_stud(z, …)` / `thread_socket(part, z, …)` (phase-matched pair for stacked parts that must line up screwed tight), `ISO_COARSE` (bd_warehouse IsoThread with FDM compensation) |
 | `joints.py` | `pin_hinge(...)` (print-in-place), `hinge_swing(...)` (its moving leaf's `Swing`, for the `swing` check), `snap_hook(...)`, `peg(...)` |
 | `text.py` | `text()` raised, `engrave()` cut, `inlay()` flush second-colour letters, `logo()` from SVG; warns when strokes are thinner than the nozzle |
 | `magnets.py` | `magnet_pocket()` open or captive, `captive_nut()`, `MAGNETS` sizes; `match_captive()` lets the cavity check recognise sealed inserts and the exporter add a pause |

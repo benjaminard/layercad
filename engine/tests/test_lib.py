@@ -3,7 +3,8 @@ from pathlib import Path
 
 import pytest
 from layercad import (Align, Body, Box, Pos, Scene, fit, hole, on, peg, pin_hinge,
-                         snap_hook, tap, threaded_rod, top)
+                         Cylinder, Rot, snap_hook, tap, thread_socket, thread_stud,
+                         threaded_rod, top)
 from layercad.checks import run_checks
 from layercad.profiles import make_profile
 
@@ -18,6 +19,40 @@ def test_bolt_threads_into_nut_without_overlap():
     overlap = (rod & nut).volume
     assert overlap < 1.0, f"printed bolt and nut overlap by {overlap:.2f} mm^3"
     assert rod.distance_to(nut) == pytest.approx(0, abs=0.5)  # but they're close
+
+
+def _stacked_joint(z=45.0, **socket_kw):
+    """A stud on a lower part and a socket in the part stacked on it, both at joint z."""
+    stud = thread_stud(z, d=16, pitch=3, length=10)
+    upper = Pos(0, 0, z) * Cylinder(14, 20, align=(Align.CENTER, Align.CENTER, Align.MIN))
+    return stud, thread_socket(upper, z, d=16, pitch=3, depth=11, **socket_kw)
+
+
+def test_stud_and_socket_at_the_same_joint_mesh():
+    # MV7 prism stand: stacked twisted parts need phase-matched threads.
+    stud, upper = _stacked_joint()
+    assert stud.is_valid and upper.is_valid and len(upper.solids()) == 1  # no floating tooth
+    overlap = (stud & upper).volume
+    assert overlap < 1e-3, f"stud and socket overlap by {overlap:.3f} mm^3"
+    assert stud.distance_to(upper) < 0.3  # meshed, not just a loose hole
+    # seat=0 centres the thread: it stays clear turned either way, so it's in the middle
+    # of the gap rather than on one flank
+    _, centred = _stacked_joint(seat=0)
+    for turn in (-10, 10):
+        overlap = (stud & Rot(0, 0, turn) * centred).volume
+        assert overlap < 1e-3, f"centred socket turned {turn} deg overlaps by {overlap:.3f}"
+
+
+def test_socket_thread_not_turned_half_a_turn_collides(monkeypatch):
+    # Known-bad: an internal IsoThread built at the same z as the external one is half a
+    # turn out of phase; without thread_socket's 180 deg turn the teeth collide.
+    from layercad.lib import threads
+
+    monkeypatch.setattr(threads, "_MESH_TURN", 0.0)
+    stud, upper = _stacked_joint()
+    assert (stud & upper).volume > 50
+    with pytest.raises(ValueError, match="seat"):
+        thread_socket(upper, 45, d=16, pitch=3, seat=2)
 
 
 def test_custom_coarse_thread_and_bad_size():

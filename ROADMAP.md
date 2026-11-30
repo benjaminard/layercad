@@ -14,6 +14,9 @@ Last updated: 2026-11-29 (overnight session).
   heat-set insert holes, nut traps, `hole(d, fit=...)`, `on(face, at=)`, `face(part, facing, pick)`,
   `top`/`bottom`, verified selector generation.
 - Threads: `threaded_rod` (ISO coarse M3–M36 or custom d/pitch), `tap` (internal), FDM clearance.
+- Phase-matched stacking threads (2026-11-29, from the MV7 prism stand's twisted
+  extensions): `thread_stud(z, …)` / `thread_socket(part, z, …)` mesh at the same joint z,
+  so stacked parts line up at their modelled angle when screwed tight.
 - Joints: print-in-place `pin_hinge`, `snap_hook`, `peg`.
 - Print checks: watertight, build volume, overhang (with bridges, reach, neighbour support),
   wall thickness (walls vs layers, parallel-wall test), sealed cavity, bed contact,
@@ -144,6 +147,9 @@ from Ben's wishlist on 2026-11-29.
 
 ## Known issues
 
+- Stacking threads (`thread_stud`/`thread_socket`) work along Z only, stud pointing up
+  into a socket in the part above; a sideways or upside-down joint needs its parts built
+  upright and rotated afterwards.
 - Swing check: one body moves at a time (two doors swinging into each other are each
   checked against the other's closed pose); obstacles thinner than a `step` can slip between
   steps; ~/LayerCAD/garage.py doesn't declare its doors' swings yet.

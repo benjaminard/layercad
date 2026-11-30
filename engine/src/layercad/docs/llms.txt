@@ -72,6 +72,18 @@ profile() -> active printer/nozzle/material: .min_wall, .line_width, .layer_heig
 threaded_rod("M8", length=20)                 external thread standing on z=0
 threaded_rod(d=60, pitch=4, length=10)        custom coarse thread (jars, caps: prints best)
 part = tap(part, on(face), "M8", depth=8)     internal thread into a face (returns the part)
+Stacked parts that screw together and must LINE UP screwed tight (twisted or faceted
+columns, extensions): use the phase-matched pair at the same joint height z, not
+threaded_rod/tap (their phase is arbitrary):
+lower += thread_stud(z, d=16, pitch=3, length=10)              stud up from the joint plane z
+upper = thread_socket(upper, z, d=16, pitch=3, depth=11)        socket up into the part from z
+    Both in assembled coordinates; the faces line up at the rotation you modelled. Make
+    depth ~1 mm more than the stud (it closes on the shoulder). clearance= mm per side
+    (default a bit over half fit("sliding")); seat=0.8 raises the socket thread by that
+    share of its play so it bears when tightened (seat=0: centred). Size "M16" works too.
+    The socket has a lead-in chamfer and a 45 deg cone roof (no bridge). For a repeated
+    piece, build it once with its joints at the same z's and Pos() whole copies by the
+    joint spacing: a column's twist must also repeat every joint spacing.
 ISO coarse sizes M3..M36. Pitches under ~0.7 mm print poorly on a 0.4 nozzle: use
 insert_hole() or hole(screw=..., fit="tap") for small screws instead.
 

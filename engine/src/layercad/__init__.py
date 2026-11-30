@@ -26,7 +26,8 @@ from .lib import (
     rollup_door, rollup_strain, rollup_track, rollup_width,
     engrave, inlay, logo, text,
     ISO_COARSE, SCREWS, THROUGH, bottom, face, hole, insert_hole, nut_trap, on, peg,
-    hinge_swing, pin_hinge, snap_hook, tap, teardrop, threaded_rod, top,
+    hinge_swing, pin_hinge, snap_hook, tap, teardrop, thread_socket, thread_stud, threaded_rod,
+    top,
 )
 from .profiles import fit, profile
 from .reference import find as find_size
