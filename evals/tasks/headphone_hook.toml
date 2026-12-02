@@ -1,0 +1,8 @@
+prompt = "A hook that screws under my desk with two countersunk M4 screws and holds over-ear headphones. The headband is 40 mm wide. It should be strong."
+[expect]
+max_errors = 0
+support_free = true
+intent = ["strong"]
+holes = [{d_min = 4.2, d_max = 5.2, count = 2}]
+size_min = [38, 30, 30]
+size_max = [90, 90, 90]

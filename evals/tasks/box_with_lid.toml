@@ -5,3 +5,4 @@ support_free = true
 bodies = 2
 size_max = [160, 120, 40]
 volume_max = 60000
+holds = [{size = [50, 30, 18]}]

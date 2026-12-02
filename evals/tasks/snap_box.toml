@@ -1,0 +1,8 @@
+prompt = "A little electronics box with a lid that snaps on without screws. Inside it needs room for a 50 x 30 x 15 mm circuit board. Print the box and the lid separately."
+[expect]
+max_errors = 0
+support_free = true
+bodies = 2
+holds = [{size = [50, 30, 15]}]
+size_max = [160, 120, 40]
+volume_max = 50000

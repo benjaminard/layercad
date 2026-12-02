@@ -1,0 +1,9 @@
+prompt = "An open tray for a Raspberry Pi 4 that I can screw the board into: M2.5 standoffs under the board's mounting holes and walls around it."
+[expect]
+max_errors = 0
+support_free = true
+hole_spacing = [58, 49]
+holes = [{d_min = 1.9, d_max = 3.6, count = 4}]
+holds = [{size = [85, 56, 10]}]
+size_max = [110, 80, 45]
+volume_max = 60000

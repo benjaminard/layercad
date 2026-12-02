@@ -1,0 +1,9 @@
+prompt = "A slim vase for one or two stems, about 150 mm tall, that really holds water."
+[expect]
+max_errors = 0
+support_free = true
+intent = ["watertight"]
+holds = [{d = 15, length = 100}]
+size_min = [30, 30, 140]
+size_max = [100, 100, 160]
+volume_max = 250000

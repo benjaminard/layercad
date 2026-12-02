@@ -3,6 +3,7 @@ from layercad import *
 
 params = Params(depth=Param(150, min=80, max=250), width=Param(25, min=15, max=50))
 
+print_settings = PrintSettings("strong")
 print_orientation = (90, 0, 0)  # lie on its side: the triangle prints flat, no supports
 
 

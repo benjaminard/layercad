@@ -3,3 +3,4 @@ prompt = "A desk phone stand that holds a phone up to 12 mm thick at about 65 de
 max_errors = 0
 support_free = true
 size_max = [120, 120, 140]
+lean = {angle = 65, tol = 4, area_min = 1500}

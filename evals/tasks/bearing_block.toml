@@ -1,0 +1,7 @@
+prompt = "A pillow block that holds a 608 skateboard bearing with a press fit and bolts down with two M4 screws. An 8 mm shaft has to pass all the way through."
+[expect]
+max_errors = 0
+support_free = true
+holes = [{d_min = 21.9, d_max = 22.4}, {d_min = 8.5, d_max = 21}, {d_min = 4.2, d_max = 5.0, count = 2}]
+size_min = [40, 28, 9]
+size_max = [90, 50, 45]

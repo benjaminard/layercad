@@ -1,0 +1,8 @@
+prompt = "A small round jar with a screw-on lid for M3 screws. The inside should be at least 40 mm across and 30 mm deep."
+[expect]
+max_errors = 0
+support_free = true
+bodies = 2
+holds = [{d = 40, length = 30}]
+size_max = [160, 110, 70]
+volume_max = 90000

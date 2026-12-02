@@ -2,7 +2,14 @@
 
 Each task in `tasks/` is a plain-language request (`prompt`) plus checkable expectations
 (`[expect]`: builds, no print errors, no supports, size, holes, bodies, colours, params…;
-the full list is in `engine/src/layercad/evals.py`).
+the full list is in `engine/src/layercad/evals.py`). There are 31.
+
+Expectations should test that the part **does its job**, not just that it's the right size:
+`holds` (a deck of cards really fits inside, with walls around it), `hole_spacing` (the VESA
+or NEMA 17 pattern is right), `lean` (the phone leans at 65 degrees), `works_with` (still
+builds when a parameter the request named changes), `intent` (a vase is set to hold water).
+They work however the model is built or turned (`evalgeom.py`). The first phone stand
+reference leaned at 86 degrees and scored 100% until `lean` existed.
 
 `solutions/` holds a hand-written reference model per task. CI scores them all
 (`engine/tests/test_evals.py`), which proves every task is achievable and keeps the
@@ -18,12 +25,18 @@ uv run layercad eval ../evals/tasks/towel_hook.toml ~/LayerCAD/towel_hook.py
 ## Running an AI against all tasks
 
 `run_agent.py` gives each prompt to an agent with the LayerCAD MCP server in a fresh
-folder, then scores whatever model it saved. It's written for the Claude Code CLI
-(`claude -p`); any agent that can take a prompt on the command line works.
+folder, then scores the model it saved last. Claude Code is the default; `--agent` takes any
+other command that accepts a prompt as its last argument.
 
 ```bash
-python evals/run_agent.py --agent "claude -p" --out evals/results/2026-11-29.json
+uv run --project engine python evals/run_agent.py --model sonnet --tasks funnel key_tag
+uv run --project engine python evals/run_agent.py --out evals/results/2026-12-02.json
+uv run --project engine python evals/run_agent.py --compare evals/results/2026-12-02.json
 ```
+
+Each task gets its own models folder and LayerCAD home, so an open LayerCAD app isn't
+touched. `claude` must be logged in on its own (`claude`, then `/login`). Every task is a
+whole design session: a full run uses a lot of tokens.
 
 Track the overall score over time; a change to the API, `llms.txt` or the tools should
 not lower it.

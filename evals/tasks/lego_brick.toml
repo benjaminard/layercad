@@ -1,0 +1,7 @@
+prompt = "A 2 x 4 brick that clicks onto LEGO bricks, with studs on top and tubes underneath."
+[expect]
+max_errors = 0
+support_free = true
+size_min = [31.4, 15.4, 11]
+size_max = [32, 16, 11.6]
+volume_max = 3500

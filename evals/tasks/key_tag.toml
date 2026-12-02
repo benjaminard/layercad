@@ -1,0 +1,9 @@
+prompt = "A keychain tag about 60 mm long that says GARAGE in a second colour, with a 5 mm hole for the ring. It should survive in a pocket."
+[expect]
+max_errors = 0
+support_free = true
+filaments_min = 2
+text = true
+holes = [{d_min = 4.8, d_max = 6}]
+size_min = [50, 12, 2.4]
+size_max = [75, 35, 5]

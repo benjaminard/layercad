@@ -1,0 +1,8 @@
+prompt = "A desktop stand for my drill bits: 3, 4, 5, 6, 8 and 10 mm. They should stand up and drop in easily, with the size marked next to each hole."
+[expect]
+max_errors = 0
+support_free = true
+holes = [{d_min = 3.1, d_max = 3.9}, {d_min = 4.1, d_max = 4.9}, {d_min = 5.1, d_max = 5.9}, {d_min = 6.1, d_max = 6.9}, {d_min = 8.1, d_max = 8.9}, {d_min = 10.1, d_max = 10.9}]
+text = true
+size_min = [20, 15, 50]
+size_max = [160, 100, 60]

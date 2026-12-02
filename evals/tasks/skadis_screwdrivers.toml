@@ -1,0 +1,7 @@
+prompt = "A holder for four screwdrivers with 8 mm shafts that hangs on an IKEA SKADIS pegboard."
+[expect]
+max_errors = 0
+support_free = true
+holes = [{d_min = 8.2, d_max = 12, count = 4}]
+size_min = [70, 25, 25]
+size_max = [200, 90, 90]

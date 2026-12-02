@@ -1,0 +1,7 @@
+prompt = "An open-topped box for a deck of playing cards (64 x 89 mm, 20 mm thick) with a finger notch in one side so I can pull the cards out."
+[expect]
+max_errors = 0
+support_free = true
+holds = [{size = [64, 89, 20], sides = 4}]
+size_max = [110, 110, 80]
+volume_max = 90000

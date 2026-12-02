@@ -4,3 +4,4 @@ max_errors = 0
 support_free = true
 size_min = [100, 20, 100]
 holes = [{d_min = 5.2, d_max = 6.5, count = 2}]
+intent = ["strong"]

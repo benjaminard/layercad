@@ -1,0 +1,8 @@
+prompt = "A 400 x 80 mm cable tray, 40 mm deep, open at the top. My printer is a Bambu P1S, so it has to come in pieces that join together."
+printer = "bambu_p1s"
+[expect]
+max_errors = 0
+support_free = true
+bodies_min = 2
+holds = [{size = [100, 60, 30], sides = 3}]
+volume_max = 450000

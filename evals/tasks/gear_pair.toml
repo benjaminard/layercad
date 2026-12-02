@@ -1,0 +1,10 @@
+prompt = "Two meshing spur gears, module 1.5, with 20 and 40 teeth and 8 mm thick, each with a 5 mm bore. Show them meshed at the right centre distance."
+[expect]
+max_errors = 0
+support_free = true
+bodies = 2
+hole_spacing = [45]
+hole_spacing_tol = 0.4
+holes = [{d_min = 5, d_max = 5.8, count = 2}]
+size_min = [92, 62, 8]
+size_max = [97, 65, 14]

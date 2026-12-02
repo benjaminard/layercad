@@ -1,0 +1,8 @@
+prompt = "A funnel 80 mm across at the top with a 10 mm spout, for filling bottles. It has to print without supports."
+[expect]
+max_errors = 0
+support_free = true
+holds = [{d = 8, length = 60, sides = 4}]
+size_min = [78, 78, 60]
+size_max = [90, 90, 130]
+volume_max = 45000

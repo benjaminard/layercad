@@ -1,0 +1,8 @@
+prompt = "A flat adapter plate, 5 mm thick, to mount a monitor with 75 x 75 VESA holes on an arm with 100 x 100 VESA holes. M4 screws everywhere."
+[expect]
+max_errors = 0
+support_free = true
+hole_spacing = [75, 100]
+holes = [{d_min = 4.2, d_max = 5.0, count = 8}]
+size_min = [108, 108, 5]
+size_max = [150, 150, 8]

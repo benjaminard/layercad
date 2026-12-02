@@ -1,0 +1,7 @@
+prompt = "A replacement knob for an oven dial with a 6 mm D-shaped shaft (5 mm across the flat), 35 mm across, easy to grip, with a pointer line on top."
+[expect]
+max_errors = 0
+support_free = true
+holes = [{d_min = 6, d_max = 6.6}]
+size_min = [33, 33, 12]
+size_max = [42, 42, 35]

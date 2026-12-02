@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
 """Run an AI agent on every eval task and score what it builds.
 
-For each task: make an empty models folder, point the LayerCAD MCP server at it, give
-the agent the prompt, then score the model it saved (the first .py file in the folder).
+For each task: an empty models folder and its own LayerCAD home (so a LayerCAD app you have
+open is never touched), the prompt to the agent, then a score for the model it saved.
 
-    python evals/run_agent.py --agent "claude -p" --out evals/results/run.json
+    uv run --project engine python evals/run_agent.py                        # Claude Code
+    uv run --project engine python evals/run_agent.py --model sonnet --tasks funnel key_tag
+    uv run --project engine python evals/run_agent.py --agent "my-agent --mcp {mcp_config}"
+    ... --compare evals/results/earlier.json                                 # what changed
 
-The agent command gets the prompt appended as its last argument and must have the
-LayerCAD MCP server available (e.g. `layercad setup claude`). LAYERCAD_WORKSPACE is set
-for each task so the agent's models land in that task's folder.
+A custom agent command gets the prompt as its last argument; {mcp_config} becomes the path of
+an MCP config file that starts this checkout's LayerCAD for the task. Every task is a whole
+design session: a full run uses a lot of tokens, so try a few with --tasks first.
 """
 
 from __future__ import annotations
@@ -17,6 +20,7 @@ import argparse
 import json
 import os
 import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -29,46 +33,114 @@ INSTRUCTION = ("Use the LayerCAD tools to design this part and save it as a mode
                "Request: ")
 
 
+# The agent must not open windows on the machine that runs the evals.
+NO_WINDOWS = "mcp__layercad__open_in_app,mcp__layercad__open_in_slicer"
+
+
+def find_claude() -> str:
+    exe = shutil.which("claude")
+    if exe:
+        return exe
+    apps = sorted((Path.home() / "Library/Application Support/Claude/claude-code").glob(
+        "*/*/claude.app/Contents/MacOS/claude"), key=lambda p: p.stat().st_mtime)
+    if not apps:
+        sys.exit("The claude command isn't installed; pass --agent with another agent.")
+    return str(apps[-1])
+
+
+def claude_command(model: str | None) -> list[str]:
+    return [find_claude(), "-p", "--mcp-config", "{mcp_config}", "--strict-mcp-config",
+            "--allowedTools=mcp__layercad__*", f"--disallowedTools={NO_WINDOWS}",
+            "--output-format", "json", *(["--model", model] if model else [])]
+
+
+def prepare(root: Path) -> tuple[Path, dict[str, str], Path]:
+    """A models folder, the environment and the MCP config for one task."""
+    ws, home = root / "models", root / "home"
+    ws.mkdir()
+    home.mkdir()
+    (home / "config.toml").write_text(f"workspace = {json.dumps(str(ws))}\n")
+    env = {"LAYERCAD_HOME": str(home), "LAYERCAD_WORKSPACE": str(ws),
+           "LAYERCAD_NO_DESKTOP": "1"}
+    cfg = root / "mcp.json"
+    cfg.write_text(json.dumps({"mcpServers": {"layercad": {
+        "command": sys.executable, "args": ["-m", "layercad.cli", "mcp"], "env": env}}}))
+    return ws, env, cfg
+
+
+def compare(old: dict, new: dict) -> list[str]:
+    before = {r["task"]: r["score"] for r in old["results"]}
+    rows = [(r["task"], before[r["task"]], r["score"]) for r in new["results"]
+            if r["task"] in before and before[r["task"]] != r["score"]]
+    return [f"{t:24s} {a:5.0f}% -> {b:3.0f}%" for t, a, b in rows] or ["no task's score changed"]
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--agent", required=True, help='command, e.g. "claude -p"')
+    ap.add_argument("--agent", help="agent command (default: Claude Code)")
+    ap.add_argument("--model", help="model for Claude Code, e.g. sonnet")
+    ap.add_argument("--compare", help="an earlier results file to compare with")
     ap.add_argument("--tasks", nargs="*", help="task ids (default: all)")
     ap.add_argument("--out", default=str(HERE / "results" / f"{time.strftime('%Y-%m-%d-%H%M')}.json"))
     ap.add_argument("--timeout", type=int, default=900)
     a = ap.parse_args()
 
-    sys.path.insert(0, str(HERE.parent / "engine" / "src"))
+    agent = shlex.split(a.agent) if a.agent else claude_command(a.model)
     from layercad.evals import load_task, score
 
     tasks = sorted((HERE / "tasks").glob("*.toml"))
     if a.tasks:
+        unknown = set(a.tasks) - {t.stem for t in tasks}
+        if unknown:
+            sys.exit(f"no such task: {', '.join(sorted(unknown))}")
         tasks = [t for t in tasks if t.stem in a.tasks]
+    earlier = json.loads(Path(a.compare).read_text()) if a.compare else None
     results = []
     for t in tasks:
         task = load_task(t)
-        ws = Path(tempfile.mkdtemp(prefix=f"layercad-eval-{t.stem}-"))
-        env = {**os.environ, "LAYERCAD_WORKSPACE": str(ws)}
-        cmd = shlex.split(a.agent) + [INSTRUCTION + task["prompt"]]
+        root = Path(tempfile.mkdtemp(prefix=f"layercad-eval-{t.stem}-"))
+        ws, env, cfg = prepare(root)
+        cmd = [c.replace("{mcp_config}", str(cfg)) for c in agent] + [INSTRUCTION + task["prompt"]]
         t0 = time.time()
+        said: dict = {}
+        note = None
         try:
-            subprocess.run(cmd, env=env, cwd=ws, timeout=a.timeout,
-                           capture_output=True, text=True)
+            p = subprocess.run(cmd, env={**os.environ, **env}, cwd=ws, timeout=a.timeout,
+                               capture_output=True, text=True, stdin=subprocess.DEVNULL)
+            (root / "agent.log").write_text(p.stdout + "\n--- stderr ---\n" + p.stderr)
+            if p.returncode and "Not logged in" in p.stdout + p.stderr:
+                sys.exit("Claude Code isn't logged in, so nothing was scored. Run this once in a "
+                         f"terminal, then /login:\n  {shlex.quote(cmd[0])}")
+            if p.returncode:
+                note = f"the agent exited with {p.returncode}: {(p.stderr or p.stdout)[-300:]}"
+            try:
+                said = json.loads(p.stdout)
+            except ValueError:
+                pass
         except subprocess.TimeoutExpired:
-            pass
-        models = sorted(ws.glob("*.py"))
+            note = f"the agent ran out of time ({a.timeout} s)"
+        models = sorted(ws.glob("*.py"), key=lambda f: f.stat().st_mtime, reverse=True)
         if not models:
             r = {"task": t.stem, "score": 0.0, "passed": [], "failed": ["no model saved"]}
         else:
             r = score(task, models[0]).to_dict()
         r["seconds"] = round(time.time() - t0, 1)
-        r["workspace"] = str(ws)
+        r["workspace"] = str(root)
+        if note:
+            r["note"] = note
+        if isinstance(said, dict) and "total_cost_usd" in said:
+            r["turns"], r["cost_usd"] = said.get("num_turns"), round(said["total_cost_usd"], 3)
         results.append(r)
-        print(f"{t.stem:24s} {r['score']:5.0f}%  {r['seconds']:6.0f}s")
+        print(f"{t.stem:24s} {r['score']:5.0f}%  {r['seconds']:6.0f}s"
+              + "".join(f"\n    {f}" for f in r["failed"]) + (f"\n    {note}" if note else ""))
     overall = round(sum(r["score"] for r in results) / max(len(results), 1), 1)
     print(f"{'overall':24s} {overall:5.0f}%")
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
-    Path(a.out).write_text(json.dumps({"agent": a.agent, "overall": overall,
-                                       "results": results}, indent=2))
+    run = {"agent": a.agent or f"claude ({a.model or 'default model'})", "overall": overall,
+           "results": results}
+    Path(a.out).write_text(json.dumps(run, indent=2))
+    if earlier:
+        print("\n".join(compare(earlier, run)))
     return 0
 
 

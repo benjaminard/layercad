@@ -16,6 +16,17 @@ Expectations (all optional):
     filaments_min = 2                  colours / filament slots used
     params = ["width", "rod"]          parameters the model must expose
     holes = [{d_min = 4.4, d_max = 5.2, count = 2}]   round holes by diameter
+    hole_spacing = [58, 49]            distances that must exist between parallel holes
+                                       (within hole_spacing_tol = 0.3 mm)
+    holds = [{size = [60, 40, 20]}]    an object this big fits inside one piece, with
+                                       material on at least `sides` of its 6 sides
+                                       (default 5: an open-topped box). Round things:
+                                       {d = 10.5, length = 40}
+    lean = {angle = 65, tol = 4, area_min = 1000}   two large flat faces at this angle
+    bodies_min = 2                     at least this many bodies
+    solids_min = 2                     separate solids (print-in-place parts stay free)
+    intent = ["watertight"]            print settings intent is one of these
+    works_with = [{rod = 12}]          also builds, with no print errors, with these params
     text = true                        has engraved/embossed text (many small faces)
     captive_inserts = 2                sealed magnet/nut pockets recognised (print pauses)
     volume_max = 50000                 mm^3, to catch solid blocks where a shell was asked
@@ -29,6 +40,7 @@ from pathlib import Path
 from typing import Any
 
 from .engine import Engine, ModelRef
+from .evalgeom import best_hold, face_angles, holes, spacings
 
 
 @dataclass
@@ -58,35 +70,6 @@ def load_task(path: str | Path) -> dict[str, Any]:
     d.setdefault("id", Path(path).stem)
     d.setdefault("expect", {})
     return d
-
-
-def _holes(shape) -> list[float]:
-    """Diameters of round holes (concave cylindrical faces), one per hole."""
-    from .support.fixes import _axis, _is_hole
-
-    out = []
-    seen: list[tuple] = []
-    for f in shape.faces():
-        if f.geom_type.name != "CYLINDER":
-            continue
-        try:
-            if not _is_hole(f):
-                continue
-        except Exception:
-            continue
-        from OCP.BRepAdaptor import BRepAdaptor_Surface
-
-        cyl = BRepAdaptor_Surface(f.wrapped).Cylinder()
-        loc = cyl.Axis().Location()
-        key = (round(cyl.Radius(), 2), round(loc.X(), 1), round(loc.Y(), 1), round(loc.Z(), 1),
-               tuple(round(abs(c), 2) for c in _axis(f)))
-        # a hole split into several faces (e.g. two half-cylinders) counts once
-        if any(k[0] == key[0] and k[4] == key[4] and
-               sum(abs(a - b) for a, b in zip(k[1:4], key[1:4])) < 0.5 for k in seen):
-            continue
-        seen.append(key)
-        out.append(2 * cyl.Radius())
-    return out
 
 
 def score(task: dict[str, Any], model_path: str | Path, engine: Engine | None = None) -> Result:
@@ -127,6 +110,9 @@ def score(task: dict[str, Any], model_path: str | Path, engine: Engine | None = 
               f"at most {want} mm (got {[round(s, 1) for s in size]})")
     if "bodies" in ex:
         check(len(b["bodies"]) == ex["bodies"], f"{ex['bodies']} bodies (got {len(b['bodies'])})")
+    if "bodies_min" in ex:
+        check(len(b["bodies"]) >= ex["bodies_min"],
+              f">= {ex['bodies_min']} bodies (got {len(b['bodies'])})")
     if "filaments_min" in ex:
         n = len({bd["filament"] for bd in b["bodies"]})
         check(n >= ex["filaments_min"], f">= {ex['filaments_min']} colours (got {n})")
@@ -139,13 +125,53 @@ def score(task: dict[str, Any], model_path: str | Path, engine: Engine | None = 
         vol = sum(bd["volume_mm3"] for bd in b["bodies"])
         check(vol <= ex["volume_max"], f"volume <= {ex['volume_max']} mm^3 (got {vol:.0f})")
     scene = e.scene(ref)
+    breps = [bd.shape for bd in scene.bodies if bd.is_brep]
+    found = [h for s in breps for h in holes(s)] if {"holes", "hole_spacing"} & ex.keys() else []
     if "holes" in ex:
-        diams = [d for bd in scene.bodies if bd.is_brep for d in _holes(bd.shape)]
+        diams = [h.d for h in found]
         for h in ex["holes"]:
             n = sum(h.get("d_min", 0) <= d <= h.get("d_max", 1e9) for d in diams)
             check(n >= h.get("count", 1),
                   f"{h.get('count', 1)} hole(s) {h.get('d_min', 0)}-{h.get('d_max', 'any')} mm "
                   f"(found {n}; all holes: {[round(d, 2) for d in diams]})")
+    if "hole_spacing" in ex:
+        have_d = spacings(found)
+        tol = ex.get("hole_spacing_tol", 0.3)
+        for want_d in ex["hole_spacing"]:
+            near = min(have_d, key=lambda d: abs(d - want_d), default=None)
+            check(near is not None and abs(near - want_d) <= tol,
+                  f"holes {want_d} mm apart (closest: "
+                  f"{'no parallel holes' if near is None else f'{near:.2f}'})")
+    for h in ex.get("holds", []):
+        from .scene import print_mesh
+
+        groups: dict[str, list] = {}
+        for bd in scene.bodies:
+            if bd.role == "part":
+                groups.setdefault(bd.object_name, []).append(print_mesh(bd, "preview"))
+        item = [h["d"], h["length"]] if "d" in h else h["size"]
+        sides = max((best_hold(ms, item, round_="d" in h) for ms in groups.values()), default=-1)
+        need = h.get("sides", 5)
+        what = f"{h['d']} x {h['length']} mm round" if "d" in h else f"{h['size']} mm"
+        check(sides >= need, f"holds a {what} object, {need} sides enclosed "
+                             f"({'it does not fit' if sides < 0 else f'got {sides}'})")
+    if "lean" in ex:
+        ln = ex["lean"]
+        angles = [x for s in breps for x in face_angles(s, ln.get("area_min", 1000))]
+        check(any(abs(x - ln["angle"]) <= ln.get("tol", 4) for x in angles),
+              f"large faces at {ln['angle']} deg (got {angles})")
+    if "solids_min" in ex:
+        n = sum(len(s.solids()) for s in breps)
+        check(n >= ex["solids_min"], f">= {ex['solids_min']} separate solids (got {n})")
+    if "intent" in ex:
+        got = scene.print_settings.intent if scene.print_settings else "standard"
+        check(got in ex["intent"], f"print settings for {' or '.join(ex['intent'])} (got {got})")
+    for over in ex.get("works_with", []):
+        v = e.build(ModelRef.from_dict({"path": str(model_path), "printer": task.get("printer"),
+                                        "material": task.get("material"), "params": over}))
+        bad = [f["message"] for f in v["checks"]["findings"] if f["severity"] == "error"] \
+            if v["ok"] else [v["summary"]]
+        check(not bad, f"still works with {over}" + (f": {bad[0][:120]}" if bad else ""))
     if "captive_inserts" in ex:
         n = sum(int(f["message"].split(" sealed")[0]) if f["message"][0].isdigit() else 1
                 for f in checks["findings"] if f["check"] == "captive_insert")

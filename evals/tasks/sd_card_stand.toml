@@ -1,0 +1,7 @@
+prompt = "A desk stand with slots for 8 SD cards standing on edge, so I can grab any of them."
+[expect]
+max_errors = 0
+support_free = true
+holds = [{size = [24, 12, 2.1]}]
+size_min = [26, 26, 14]
+size_max = [130, 130, 40]

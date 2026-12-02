@@ -137,6 +137,8 @@ function, a tool, a guide rule), add a test, and add a row here.
 | MV7 stand | Copied threads fit, but the original's 0.05 mm clearance was far too tight | `MeshPart.loosen_thread` (moves only surface facing the mate, so run-outs don't collide) |
 | MV7 prism stand | Stacked twisted parts need phase-matched threads (`threaded_rod`/`tap` mesh at a random angle; an internal IsoThread at the same z is half a turn out) | `thread_stud(z, …)` / `thread_socket(part, z, …)`: turned 180°, socket raised by 80% of its play so facets line up screwed tight, chamfer cut after the teeth (no floating tooth), cone roof (no bridge) |
 | P3C / P1P | Preset names differ per printer | presets resolved against Bambu Studio |
+| Key tag eval | Inlaid letters 0.04 mm apart were called loose pieces | `fused_gaps` skips solids set into a neighbouring body |
+| Phone stand eval | The reference leaned at 86 deg, not 65, and scored 100% | functional eval expectations (`holds`, `lean`, `hole_spacing`, …) |
 | Daily use | LayerCAD kept opening in a browser though LayerCAD.app was installed | `layercad open` / `open_in_app` use the app whenever it's installed, also from its own Python; MCP instructions tell the AI never to open the local address |
 | Towel hook | "Fix orientation" result shown off-screen | plan card under the button, scrolled into view |
 

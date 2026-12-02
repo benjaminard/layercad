@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- 31 design tests for AI (20 new), scored on whether the part does its job: things fit
+  inside, hole patterns match, angles are right. The runner no longer touches an open app.
+- Inlaid letters that sit close together are no longer reported as loose pieces.
+
 ## 0.1.5
 
 - With LayerCAD.app installed, LayerCAD never opens in a browser by itself: `layercad open`

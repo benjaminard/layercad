@@ -507,6 +507,11 @@ def _fused_gaps(ctx: Ctx) -> list[Finding]:
     solids = ctx.body.shape.solids()
     if len(solids) < 2 or len(solids) > 40:
         return []
+    if ctx.neighbours is not None:
+        # Letters inlaid in another body are held by it, however close they are to each other.
+        solids = [s for s in solids if not _set_in(s, ctx.neighbours)]
+        if len(solids) < 2:
+            return []
     prof = ctx.profile
     fuse = 0.15  # below this, extrusion squish bridges the gap
     want = prof.fit("print_in_place")
@@ -534,6 +539,17 @@ def _fused_gaps(ctx: Ctx) -> list[Finding]:
                         hint=f"{want:.2f} mm (fit('print_in_place')) frees reliably on this "
                              "printer and material")]
     return []
+
+
+def _set_in(solid, neighbours: trimesh.Trimesh) -> bool:
+    """Is this solid an inlay: do most of its corners meet the surrounding body exactly?"""
+    from scipy.spatial import cKDTree
+
+    pts = np.array([[v.X, v.Y, v.Z] for v in solid.vertices()])
+    if not len(pts):
+        return False
+    d, _ = cKDTree(neighbours.vertices).query(pts)
+    return float((d < 0.02).mean()) >= 0.5
 
 
 def _bed_contact(name: str, tm: trimesh.Trimesh, bed_z: float) -> list[Finding]:

@@ -1,0 +1,9 @@
+prompt = "Round rubber feet for a speaker, printed in TPU: 25 mm across and 10 mm high, with a recessed M4 screw so the screw head doesn't touch the floor. Make four."
+material = "tpu"
+[expect]
+max_errors = 0
+support_free = true
+bodies = 4
+holes = [{d_min = 4.2, d_max = 5.2, count = 4}]
+size_min = [24, 24, 9.8]
+size_max = [130, 130, 10.2]

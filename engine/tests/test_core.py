@@ -323,3 +323,20 @@ def test_swing_moves_and_mirrors_like_its_shape():
         -35, -30, -20, -10, 10, 20, 30, 40, 50]
     with pytest.raises(ValueError):
         Swing((0, 0, 0), (0, 0, 0))
+
+
+def test_inlaid_letters_close_together_are_not_loose_pieces(tmp_path):
+    """Found on the key tag eval: 'GARAGE' at 8 mm has letters 0.04 mm apart."""
+    from layercad.engine import Engine, ModelRef
+
+    src = ("from layercad import *\n\ndef model():\n"
+           "    tag = Box(62, 20, 3, align=(Align.CENTER, Align.CENTER, Align.MIN))\n"
+           "    a = Pos(0, 0, 2.4) * Box(5, 8, 0.6, align=(Align.CENTER, Align.CENTER, Align.MIN))\n"
+           "    name = a + Pos(5.04, 0, 0) * a\n"
+           "{cut}"
+           "    return Scene(Body(tag, name='tag'), Body(name, name='name', filament=2))\n")
+    for cut, bad in (("    tag -= name\n", False), ("    name = Pos(0, 0, 5) * name\n", True)):
+        f = tmp_path / "m.py"
+        f.write_text(src.format(cut=cut))
+        b = Engine().build(ModelRef.from_dict({"path": str(f)}))
+        assert any(x["check"] == "fused_gaps" for x in b["checks"]["findings"]) is bad, b["summary"]

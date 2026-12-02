@@ -5,3 +5,4 @@ support_free = true
 size_max = [60, 60, 120]
 holes = [{d_min = 4.3, d_max = 5.5, count = 2}]
 params = ["rod"]
+works_with = [{rod = 12}]

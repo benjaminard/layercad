@@ -3,3 +3,4 @@ prompt = "A print-in-place hinge 50 mm long that prints flat in one piece and fo
 max_errors = 0
 support_free = true
 size_min = [45, 20, 3]
+solids_min = 2

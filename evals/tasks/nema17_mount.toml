@@ -1,0 +1,9 @@
+prompt = "An L-shaped bracket to bolt a NEMA 17 stepper motor to a board, with two M5 holes in the foot. It must print without supports."
+[expect]
+max_errors = 0
+support_free = true
+hole_spacing = [31]
+holes = [{d_min = 3.2, d_max = 3.9, count = 4}, {d_min = 22, d_max = 24}, {d_min = 5.2, d_max = 6.2, count = 2}]
+size_min = [42, 25, 42]
+size_max = [90, 80, 80]
+intent = ["strong"]
