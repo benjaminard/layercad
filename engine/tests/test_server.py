@@ -114,3 +114,29 @@ def test_app_snapshot_asks_the_open_app(client):
                 if msg.get("id") == 2:
                     break
             assert msg["result"] == {"png_base64": "iVBOR", "state": {"model": "x.py"}}
+
+
+def test_open_in_slicer_exports_and_opens_the_printers_slicer(client, monkeypatch):
+    from layercad import opener
+
+    c, hub, ws_dir = client
+    opened = []
+    monkeypatch.setattr(opener.platform, "system", lambda: "Darwin")
+    monkeypatch.setattr(opener, "_mac_app", lambda s: Path(f"/Applications/{s}.app"))
+    monkeypatch.setattr(opener.subprocess, "Popen", lambda cmd, **kw: opened.append(cmd))
+    with c.websocket_connect("/ws?token=t0k&client=app") as ws:
+        r = rpc(ws, 1, "open_in_slicer", model={"path": "bracket.py"})["result"]
+        assert r["ok"] and r["opened_in"] == "Bambu Studio"
+        assert Path(r["exported"]) == (ws_dir / "exports/bracket.3mf").resolve()
+        assert opened == [["open", "-a", "/Applications/bambu.app", r["exported"]]]
+        # something that can't print isn't sent unless asked
+        bad = ("from layercad import *\n\ndef model():\n"
+               "    return Scene(Body(Box(20, 20, 0.1), name='foil'))\n")
+        (ws_dir / "foil.py").write_text(bad)
+        r = rpc(ws, 2, "open_in_slicer", model={"path": "foil.py"})["result"]
+        assert not r["ok"] and len(opened) == 1
+        r = rpc(ws, 3, "open_in_slicer", model={"path": "foil.py"}, force=True)["result"]
+        assert r["ok"] and len(opened) == 2
+    monkeypatch.setattr(opener, "_mac_app", lambda s: None)
+    with pytest.raises(RuntimeError, match="isn't in your Applications"):
+        opener.open_in_slicer("x.3mf", "orca")

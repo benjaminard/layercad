@@ -149,6 +149,10 @@ from Ben's wishlist on 2026-11-29.
 
 ## Known issues
 
+- App: the cutaway view (Cut X / Y / Z, stencil caps in `Viewer.tsx`) and the "Open in Bambu
+  Studio" button were built with the Mac's display off (2026-12-02): typechecked and the
+  engine side tested, but nobody has looked at them on screen yet.
+
 - Stacking threads (`thread_stud`/`thread_socket`) work along Z only, stud pointing up
   into a socket in the part above; a sideways or upside-down joint needs its parts built
   upright and rotated afterwards.

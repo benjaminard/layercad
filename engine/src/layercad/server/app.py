@@ -198,7 +198,7 @@ def model():
         if method == "profiles":
             return {
                 "printers": {k: {"name": v.name, "build_volume": list(v.build_volume),
-                                 "nozzles": list(v.nozzles)} for k, v in printers().items()},
+                                 "nozzles": list(v.nozzles), "slicer": v.slicer} for k, v in printers().items()},
                 "materials": {k: {"name": v.name, "max_overhang_deg": v.max_overhang_deg}
                               for k, v in materials().items()},
             }
@@ -317,6 +317,17 @@ def model():
                                           force=params.get("force", False),
                                           slice=params.get("slice", False),
                                           timeout=600 if params.get("slice") else 120)
+        if method == "open_in_slicer":  # export the 3MF and open it, ready to print
+            from ..opener import open_in_slicer
+
+            out = Path(ref["path"]).parent / "exports" / f"{Path(ref['path']).stem}.3mf"
+            res = await self.call_worker("export", ref, out=str(out), fmt="3mf",
+                                         force=params.get("force", False))
+            if res["ok"]:
+                slicer = params.get("slicer") or \
+                    printers()[res["checks"]["profile"]["printer"]].slicer
+                res["opened_in"] = open_in_slicer(res["exported"], slicer)
+            return res
         if method == "slice":  # big kits take a while: one slicer run per piece
             return await self.call_worker("slice", ref, timeout=600)
         raise ValueError(f"unknown method '{method}'")

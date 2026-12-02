@@ -11,6 +11,8 @@
 - Cases: `enclosure` with a snap or screw lid, `standoffs`, `port`, `vents`.
 - `render_views` shows cutaways (`section:x`), sizes and hole diameters, and "printed" views
   lay the pieces out as on the plate instead of on top of each other.
+- App: "Open in Bambu Studio" exports and opens the design in your printer's slicer in one
+  click (and says why if the print checks stop it); Cut X / Y / Z looks inside the model.
 - New starter models: gear bearing, flexi fish, project box.
 - Inlaid letters that sit close together are no longer reported as loose pieces.
 

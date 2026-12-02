@@ -5,6 +5,8 @@ import { decode, type MeshBody } from "./engine";
 
 export type Pick = { body: string; kind: "face" | "edge"; index: number } | null;
 export type ColorMode = "body" | "overhang";
+// Look inside: everything past `at` (0..1 of the model's size along the axis) is hidden.
+export type Cut = { axis: "x" | "y" | "z"; at: number } | null;
 
 type Props = {
   bodies: MeshBody[];
@@ -15,6 +17,8 @@ type Props = {
   pickMode: "face" | "edge";
   colorMode: ColorMode;
   maxOverhang: number;
+  cut: Cut;
+  onCutAt?: (mm: number) => void; // where the cut is, in mm from the model's low side
   onPick: (p: Pick) => void;
   frameKey: string; // re-fit the camera when this changes (a different model)
 };
@@ -39,6 +43,8 @@ export function Viewer(props: Props) {
     controls: OrbitControls;
     model: THREE.Group;
     bed: THREE.Group;
+    caps: THREE.Group;
+    plane: THREE.Plane;
     bodies: BodyObj[];
     framed: boolean;
   } | null>(null);
@@ -48,7 +54,9 @@ export function Viewer(props: Props) {
   // --- one-time setup ------------------------------------------------------------------
   useEffect(() => {
     const el = host.current!;
-    const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true, preserveDrawingBuffer: true, stencil: true,
+    });
     renderer.setPixelRatio(window.devicePixelRatio);
     el.appendChild(renderer.domElement);
     const scene = new THREE.Scene();
@@ -65,8 +73,11 @@ export function Viewer(props: Props) {
     scene.add(camera);
     const model = new THREE.Group();
     const bed = new THREE.Group();
-    scene.add(model, bed);
-    three.current = { renderer, scene, camera, controls, model, bed, bodies: [], framed: false };
+    const caps = new THREE.Group(); // the filled-in cut surfaces
+    const plane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0);
+    scene.add(model, bed, caps);
+    renderer.localClippingEnabled = true;
+    three.current = { renderer, scene, camera, controls, model, bed, caps, plane, bodies: [], framed: false };
 
     const resize = () => {
       const { clientWidth: w, clientHeight: h } = el;
@@ -106,6 +117,8 @@ export function Viewer(props: Props) {
       );
       latest.current.onPick(pick(ndc));
     };
+    // what the cut hides can't be clicked
+    const shown = (h: THREE.Intersection) => !latest.current.cut || plane.distanceToPoint(h.point) >= -1e-3;
     const pick = (ndc: THREE.Vector2): Pick => {
       const t = three.current!;
       const ray = new THREE.Raycaster();
@@ -114,12 +127,12 @@ export function Viewer(props: Props) {
         const dist = camera.position.distanceTo(controls.target);
         ray.params.Line = { threshold: dist * 0.006 };
         const lines = t.bodies.flatMap((b) => b.edges);
-        const hit = ray.intersectObjects(lines, false)[0];
+        const hit = ray.intersectObjects(lines, false).find(shown);
         if (!hit) return null;
         const { body, index } = hit.object.userData as { body: string; index: number };
         return { body, kind: "edge", index };
       }
-      const hit = ray.intersectObjects(t.bodies.map((b) => b.mesh), false)[0];
+      const hit = ray.intersectObjects(t.bodies.map((b) => b.mesh), false).find(shown);
       if (!hit || hit.faceIndex == null) return null;
       const b = t.bodies.find((x) => x.mesh === hit.object)!;
       return { body: b.name, kind: "face", index: b.faceIds[hit.faceIndex] };
@@ -174,6 +187,7 @@ export function Viewer(props: Props) {
     }
     updateBed();
     paint();
+    updateCut();
     if (!t.framed && props.bodies.length) {
       frame();
       t.framed = true;
@@ -194,6 +208,73 @@ export function Viewer(props: Props) {
     updateBed();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.buildVolume, props.plates]);
+
+  useEffect(() => {
+    updateCut();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.cut?.axis, props.cut?.at]);
+
+  // Clip the model at the cut and fill in the cut surface. The fill is a plane drawn only
+  // where the stencil says we're inside a body: back faces count up, front faces down.
+  function updateCut() {
+    const t = three.current;
+    if (!t) return;
+    const { cut } = latest.current;
+    t.caps.traverse((o) => {
+      const m = o as THREE.Mesh;
+      (m.material as THREE.Material | undefined)?.dispose?.();
+      if (m.userData.cap) m.geometry.dispose();
+    });
+    t.caps.clear();
+    const planes = cut ? [t.plane] : null;
+    for (const b of t.bodies) {
+      (b.mesh.material as THREE.Material).clippingPlanes = planes;
+      b.edges.forEach((l) => ((l.material as THREE.Material).clippingPlanes = planes));
+    }
+    const box = modelBox();
+    if (!cut || box.isEmpty()) return;
+    const lo = box.min[cut.axis], hi = box.max[cut.axis];
+    const at = lo + (hi - lo) * Math.min(Math.max(cut.at, 0.0005), 0.9995);
+    // X and Z keep the low side, Y keeps the back: the default camera looks at the cut
+    const keep = cut.axis === "y" ? 1 : -1;
+    t.plane.normal.set(0, 0, 0)[cut.axis] = keep;
+    t.plane.constant = -keep * at;
+    latest.current.onCutAt?.(at - lo);
+    const size = box.getSize(new THREE.Vector3()).length() * 1.2;
+    const c = box.getCenter(new THREE.Vector3());
+    c[cut.axis] = at;
+    t.bodies.forEach((b, i) => {
+      if ((b.mesh.material as THREE.Material).transparent) return;
+      const count = (side: THREE.Side, op: THREE.StencilOp) => {
+        const m = new THREE.Mesh(
+          b.mesh.geometry,
+          new THREE.MeshBasicMaterial({
+            side, clippingPlanes: [t.plane], depthWrite: false, depthTest: false, colorWrite: false,
+            stencilWrite: true, stencilFunc: THREE.AlwaysStencilFunc,
+            stencilFail: op, stencilZFail: op, stencilZPass: op,
+          }),
+        );
+        m.renderOrder = 10 + i * 2;
+        return m;
+      };
+      const cap = new THREE.Mesh(
+        new THREE.PlaneGeometry(size, size),
+        new THREE.MeshBasicMaterial({
+          color: b.base.clone().lerp(new THREE.Color("#ffffff"), 0.35), side: THREE.DoubleSide,
+          stencilWrite: true, stencilRef: 0, stencilFunc: THREE.NotEqualStencilFunc,
+          stencilFail: THREE.ReplaceStencilOp, stencilZFail: THREE.ReplaceStencilOp,
+          stencilZPass: THREE.ReplaceStencilOp,
+        }),
+      );
+      cap.userData.cap = true;
+      cap.position.copy(c);
+      cap.lookAt(c.clone().add(t.plane.normal));
+      cap.renderOrder = 11 + i * 2;
+      cap.onAfterRender = (r) => r.clearStencil();
+      t.caps.add(count(THREE.BackSide, THREE.IncrementWrapStencilOp),
+        count(THREE.FrontSide, THREE.DecrementWrapStencilOp), cap);
+    });
+  }
 
   function modelBox(): THREE.Box3 {
     return new THREE.Box3().setFromObject(three.current!.model);

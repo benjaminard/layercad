@@ -320,11 +320,12 @@ class Engine:
         kw = {}
         fmt = (fmt or Path(out).suffix.lstrip(".")).lower()
         if fmt == "3mf":
-            from .scene.render import render_view
+            from .scene.render import moved_meshes, render_view
             import io
 
             buf = io.BytesIO()
-            render_view(scene, "iso", 512).save(buf, "PNG")
+            shifts = self._plate_shifts(scene, prof)     # the picture shows the plate
+            render_view(scene, "iso", 512, meshes=moved_meshes(scene, shifts)).save(buf, "PNG")
             kw = {"thumbnail": buf.getvalue(), "title": Path(ref.path).stem,
                   "settings": self._settings(scene, rep),
                   # (piece, height): the export puts each pause on that piece's plate

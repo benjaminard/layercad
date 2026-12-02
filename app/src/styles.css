@@ -124,3 +124,12 @@ table.fits td { padding: 2px 0; }
 table.fits td:last-child { text-align: right; color: #c9ced8; }
 ol.steps { margin: 4px 0 6px 18px; padding: 0; font-size: 12px; }
 .cal-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; margin: 4px 0; }
+
+.cut-bar {
+  position: absolute; left: 10px; top: 48px; z-index: 2; display: flex; gap: 10px; align-items: center;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px;
+}
+.cut-bar input { width: 220px; }
+.cut-bar span { min-width: 120px; font-variant-numeric: tabular-nums; }
+.blocked { border-color: var(--err); }
+.blocked pre { white-space: pre-wrap; font-size: 11px; max-height: 180px; overflow: auto; color: var(--muted); }

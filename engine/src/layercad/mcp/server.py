@@ -14,9 +14,6 @@ import base64
 import itertools
 import json
 import os
-import platform
-import shutil
-import subprocess
 import sys
 from importlib import resources
 from pathlib import Path
@@ -124,16 +121,6 @@ def _model(name: str, params: dict | None, printer: str | None, material: str | 
     if material:
         m["material"] = material
     return {"model": m}
-
-
-def _open(target: str, app: str | None = None) -> None:
-    system = platform.system()
-    if system == "Darwin":
-        subprocess.Popen(["open", *(["-a", app] if app else []), target])
-    elif system == "Windows":
-        os.startfile(target)  # type: ignore[attr-defined]
-    else:
-        subprocess.Popen(["xdg-open", target])
 
 
 mcp = MCPServer("layercad", instructions=INSTRUCTIONS)
@@ -449,26 +436,16 @@ async def open_in_app(name: str) -> str:
     return "Started LayerCAD; it's taking a while to come up. It will open on its own."
 
 
-SLICERS = {"bambu": "BambuStudio", "orca": "OrcaSlicer", "prusa": "PrusaSlicer"}
-
-
 @mcp.tool()
 async def open_in_slicer(name: str, slicer: str | None = None, params: dict | None = None,
                          force: bool = False) -> str:
     """Export a 3MF (print checks first) and open it in the slicer: "bambu" (Bambu Studio),
-    "orca" (OrcaSlicer), "prusa" (PrusaSlicer), or the system default for .3mf files."""
-    r = await _call("export", {**_model(name, params, None, None), "format": "3mf",
-                               "force": force})
+    "orca" (OrcaSlicer), "prusa" (PrusaSlicer); by default the printer's own slicer."""
+    r = await _call("open_in_slicer", {**_model(name, params, None, None), "slicer": slicer,
+                                       "force": force})
     if not r["ok"]:
         return r["summary"]
-    app = SLICERS.get(slicer or "")
-    if slicer and not app:
-        return f"Exported {r['exported']}, but slicer must be one of {list(SLICERS)}."
-    try:
-        _open(r["exported"], app)
-    except Exception as e:  # pragma: no cover - platform specific
-        return f"Exported {r['exported']} but couldn't open it: {e}"
-    return f"Opened {r['exported']} in {app or 'the default 3MF app'}.\n{r['summary']}"
+    return f"Opened {r['exported']} in {r['opened_in']}.\n{r['summary']}"
 
 
 def main() -> None:

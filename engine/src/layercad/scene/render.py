@@ -268,16 +268,22 @@ def _hole_labels(d: ImageDraw.ImageDraw, bodies, shifts, R, to_screen, zbuf) -> 
         d.text((x + 12, ty), text, fill=INK, font=font)
 
 
-def render_sheet(scene: Scene, views=("iso", "front", "right", "top"), size: int = 420,
-                 highlight: dict[str, set[int]] | None = None,
-                 shifts: dict[str, np.ndarray] | None = None) -> bytes:
-    """A 2x2 (or 1xN) contact sheet of views as PNG bytes, with overall dimensions. `shifts`
-    moves bodies first (mm), e.g. to their places on the plate."""
+def moved_meshes(scene: Scene, shifts: dict[str, np.ndarray] | None) -> dict[str, DisplayMesh]:
+    """Every body's display mesh, moved by its shift."""
     meshes = {b.name: display_mesh(b) for b in scene.bodies}
     for name, by in (shifts or {}).items():
         m = meshes[name]
         m.positions = m.positions + np.asarray(by, np.float32)
         m.edges = [e + np.asarray(by, np.float32) for e in m.edges]
+    return meshes
+
+
+def render_sheet(scene: Scene, views=("iso", "front", "right", "top"), size: int = 420,
+                 highlight: dict[str, set[int]] | None = None,
+                 shifts: dict[str, np.ndarray] | None = None) -> bytes:
+    """A 2x2 (or 1xN) contact sheet of views as PNG bytes, with overall dimensions. `shifts`
+    moves bodies first (mm), e.g. to their places on the plate."""
+    meshes = moved_meshes(scene, shifts)
     imgs = [render_view(scene, v, size, highlight, meshes, shifts) for v in views]
     cols = 2 if len(imgs) == 4 else len(imgs)
     rows = (len(imgs) + cols - 1) // cols

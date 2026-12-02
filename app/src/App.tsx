@@ -13,14 +13,14 @@ import {
   type ModelRef,
   type ParamSpec,
 } from "./engine";
-import { Viewer, type ColorMode, type Pick } from "./Viewer";
+import { Viewer, type ColorMode, type Cut, type Pick } from "./Viewer";
 
 // Bundle Monaco locally (no CDN): the app must work offline.
 self.MonacoEnvironment = { getWorker: () => new EditorWorker() };
 loader.config({ monaco });
 
 type Profiles = {
-  printers: Record<string, { name: string; build_volume: [number, number, number] }>;
+  printers: Record<string, { name: string; build_volume: [number, number, number]; slicer: string }>;
   materials: Record<string, { name: string; max_overhang_deg: number }>;
 };
 
@@ -36,6 +36,8 @@ type SelInfo = {
   length?: number;
   flat?: boolean;
 };
+
+const SLICER_NAMES: Record<string, string> = { bambu: "Bambu Studio", orca: "OrcaSlicer", prusa: "PrusaSlicer" };
 
 function fmtTime(s: number): string {
   const m = Math.round(s / 60);
@@ -89,6 +91,10 @@ export default function App() {
   // each piece lying as it prints, packed over as many plates as needed.
   const [viewMode, setViewMode] = useState<"assembled" | "plate">("assembled");
   const shownLayout = useRef<string>("");   // the layout of the meshes on screen now
+  const [cut, setCut] = useState<Cut>(null);
+  const [cutMm, setCutMm] = useState(0);
+  const [blocked, setBlocked] = useState("");   // why the print checks stopped "open in slicer"
+  const [sending, setSending] = useState(false);
   const [busy, setBusy] = useState(false);
   const [pick, setPick] = useState<Pick>(null);
   const [sel, setSel] = useState<SelInfo | null>(null);
@@ -265,6 +271,7 @@ export default function App() {
         : { ok: false, error: result.summary }
       : null,
     bodies_shown: meshes.map((m) => m.name),
+    cut: cut ? `${cut.axis} at ${cutMm.toFixed(1)} mm` : null,
     support_plan_open: !!plan,
     message: toast || null,
     window: { width: window.innerWidth, height: window.innerHeight, visible: document.visibilityState },
@@ -398,6 +405,24 @@ export default function App() {
     flash(r.summary.split("\n")[0]);
   };
 
+  // Export the 3MF and open it in the printer's slicer, ready to print.
+  const openInSlicer = async (force = false) => {
+    setSending(true);
+    try {
+      const r = await engine.call<{ ok: boolean; summary: string; opened_in?: string }>("open_in_slicer", {
+        model: ref(true),
+        force,
+      });
+      setBlocked(r.ok ? "" : r.summary);
+      if (r.ok) flash(`Opened in ${r.opened_in}. Check it there and print.`);
+    } catch (e) {
+      flash(String(e).replace("Error: ", "").replace("RuntimeError: ", ""));
+    } finally {
+      setSending(false);
+    }
+  };
+  useEffect(() => setBlocked(""), [path, code, params, printer, material]);
+
   const highlight = useMemo(() => {
     const h: Record<string, number[]> = {};
     if (!result?.ok) return h;
@@ -452,9 +477,15 @@ export default function App() {
         </label>
         <div className="spacer" />
         {aiNote && <span className="ai-note">● {aiNote}</span>}
-        <button onClick={() => doExport("3mf")} className="primary">
-          Export 3MF
+        <button
+          onClick={() => openInSlicer(false)}
+          className="primary"
+          disabled={sending || !result?.ok}
+          title="Export the 3MF with colours and print settings, and open it in your slicer"
+        >
+          {sending ? "Opening…" : `Open in ${SLICER_NAMES[profiles?.printers[printer]?.slicer ?? ""] ?? "slicer"}`}
         </button>
+        <button onClick={() => doExport("3mf")}>3MF</button>
         <button onClick={() => doExport("stl")}>STL</button>
         <button onClick={() => doExport("step")}>STEP</button>
         <span className={`dot ${connected ? "up" : "down"}`} title={connected ? "Engine connected" : "Engine offline"} />
@@ -588,8 +619,36 @@ export default function App() {
                 Overhangs
               </button>
             </div>
+            <div className="seg" title="Cut the model open to look inside">
+              {(["x", "y", "z"] as const).map((a) => (
+                <button
+                  key={a}
+                  className={cut?.axis === a ? "on" : ""}
+                  onClick={() => setCut((c) => (c?.axis === a ? null : { axis: a, at: 0.5 }))}
+                >
+                  {a === "x" ? "Cut X" : a.toUpperCase()}
+                </button>
+              ))}
+            </div>
             {busy && <span className="busy">building…</span>}
           </div>
+          {cut && (
+            <div className="cut-bar">
+              <input
+                type="range"
+                min={0}
+                max={1}
+                step={0.001}
+                value={cut.at}
+                aria-label="Where to cut"
+                onChange={(e) => setCut({ axis: cut.axis, at: Number(e.target.value) })}
+              />
+              <span>
+                {cut.axis.toUpperCase()} {cutMm.toFixed(1)} mm
+                {cut.axis === "z" && viewMode === "plate" ? ` · layer ${Math.max(1, Math.ceil(cutMm / 0.2))}` : ""}
+              </span>
+            </div>
+          )}
           <Viewer
             bodies={meshes}
             buildVolume={bv}
@@ -599,6 +658,8 @@ export default function App() {
             pickMode={pickMode}
             colorMode={colorMode}
             maxOverhang={maxOverhang}
+            cut={cut}
+            onCutAt={setCutMm}
             onPick={setPick}
             frameKey={`${path}|${viewMode}`}
           />
@@ -615,6 +676,18 @@ export default function App() {
         </section>
 
         <aside>
+          {blocked && (
+            <div className="card blocked">
+              <h3>Not sent to the slicer</h3>
+              <p>The print checks found something that won't print. Fix it, or open it anyway.</p>
+              <pre>{blocked}</pre>
+              <div className="row">
+                <button onClick={() => openInSlicer(true)} disabled={sending}>Open anyway</button>
+                <button onClick={() => setBlocked("")}>Close</button>
+              </div>
+            </div>
+          )}
+
           {sel && (
             <div className="card selection">
               <h3>
