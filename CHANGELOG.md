@@ -13,6 +13,10 @@
   lay the pieces out as on the plate instead of on top of each other.
 - App: "Open in Bambu Studio" exports and opens the design in your printer's slicer in one
   click (and says why if the print checks stop it); Cut X / Y / Z looks inside the model.
+- New print checks: thin pillars that would wobble or get knocked over, supports that could
+  never be pulled out, and parts standing on tiny spots (those get a brim).
+- Moving parts in different colours are checked for fused gaps too, and the check is up to 70x
+  faster (a gear bearing: 25 s -> 0.4 s).
 - New starter models: gear bearing, flexi fish, project box.
 - Inlaid letters that sit close together are no longer reported as loose pieces.
 

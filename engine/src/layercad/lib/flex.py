@@ -63,9 +63,10 @@ def _link(part: Part, angle: float, d: float | None, x: float) -> tuple[Part, Pa
                          "or more")
     bulge = min(1.2, h / 5)
     r = d / 2 if d else min(0.5 * half_w, 0.6 * h, 7.0) - bulge
-    ring = r + bulge + g + wall                         # socket's outer radius
+    gs = 1.25 * g            # radial: the barrel's 45 degree faces still end up ~0.9 g apart
+    ring = r + bulge + gs + wall                        # socket's outer radius
     if r < 1.8 or ring > half_w + 0.01:
-        need = 2 * (1.8 + bulge + g + wall)
+        need = 2 * (1.8 + bulge + gs + wall)
         raise ValueError(f"the part is too narrow at the cut for a flexi joint: it needs about "
                          f"{need:.0f} mm of width (or a smaller d=)")
     neck = max(2 * prof.min_wall, 0.9 * r)
@@ -79,9 +80,9 @@ def _link(part: Part, angle: float, d: float | None, x: float) -> tuple[Part, Pa
     tall = 2 * h + 4
     housing = Pos(0, 0, z0 - 1) * Cylinder(ring, tall, align=_MIN)
     lower = (local & _wedge(-1, g, angle / 2, z0 - BIG / 4, z1 + BIG / 4)) + (local & housing)
-    grown = _barrel(r + g, bulge, z0 - 0.01, z1 + 0.01)
-    over = Pos(0, 0, z1) * Cylinder(r + g, tall, align=_MIN)        # open above and below
-    under = Pos(0, 0, z0 - tall) * Cylinder(r + g, tall, align=_MIN)
+    grown = _barrel(r + gs, bulge, z0 - 0.01, z1 + 0.01)
+    over = Pos(0, 0, z1) * Cylinder(r + gs, tall, align=_MIN)        # open above and below
+    under = Pos(0, 0, z0 - tall) * Cylinder(r + gs, tall, align=_MIN)
     # the mouth: the neck's path as it swings angle/2 each way
     a = math.radians(angle / 2)
     w = neck / 2 + g

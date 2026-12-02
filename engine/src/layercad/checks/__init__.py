@@ -512,33 +512,89 @@ def _fused_gaps(ctx: Ctx) -> list[Finding]:
         solids = [s for s in solids if not _set_in(s, ctx.neighbours)]
         if len(solids) < 2:
             return []
-    prof = ctx.profile
-    fuse = 0.15  # below this, extrusion squish bridges the gap
-    want = prof.fit("print_in_place")
-    worst = min(solids[i].distance_to(solids[j])
-                for i in range(len(solids)) for j in range(i + 1, len(solids)))
-    worst = round(worst, 3)
+    want = ctx.profile.fit("print_in_place")
+    ms = _solid_manifolds(solids)
+    worst = _least_gap([(a, b) for i, a in enumerate(ms) for b in ms[i + 1:]], want)
     if worst < 0.05:
         # Almost touching: nearly always meant to be one piece (a knob placed 0.01 mm off
         # a wall on the garage). It prints as a loose or half-stuck bit.
         return [Finding("fused_gaps", "error", ctx.body.name,
                         f"a separate piece floats {worst:.2f} mm from the rest of the part, so "
                         "it will print loose or half-stuck",
-                        value=worst, limit=fuse,
+                        value=worst, limit=0.15,
                         hint="if it should be attached, overlap it into the part (0.5 mm is "
                              f"plenty); if it should move, leave a {want:.2f} mm gap")]
-    if worst < fuse:
-        return [Finding("fused_gaps", "error", ctx.body.name,
-                        f"moving parts are only {worst:.2f} mm apart and will fuse together",
-                        value=worst, limit=fuse,
+    return _gap_finding(ctx.body.name, "moving parts are", worst, want)
+
+
+def _gap_finding(body: str, what: str, gap: float, want: float) -> list[Finding]:
+    fuse = 0.15  # below this, extrusion squish bridges the gap
+    if gap < fuse:
+        return [Finding("fused_gaps", "error", body,
+                        f"{what} only {gap:.2f} mm apart and will fuse together",
+                        value=gap, limit=fuse,
                         hint=f"use a gap of at least {want:.2f} mm (fit('print_in_place'))")]
-    if worst < want * 0.8:
-        return [Finding("fused_gaps", "warning", ctx.body.name,
-                        f"moving parts are {worst:.2f} mm apart; they may stick",
-                        value=worst, limit=want,
+    if gap < want * 0.8:
+        return [Finding("fused_gaps", "warning", body,
+                        f"{what} {gap:.2f} mm apart; they may stick",
+                        value=gap, limit=want,
                         hint=f"{want:.2f} mm (fit('print_in_place')) frees reliably on this "
                              "printer and material")]
     return []
+
+
+def _solid_manifolds(solids) -> list[m3.Manifold]:
+    """Fine meshes: gaps of 0.1 mm must be measured, not guessed."""
+    from build123d import Part
+
+    out = []
+    for s in solids:
+        try:
+            out.append(_manifold(print_mesh_with_ids(Body(Part(s.wrapped)), "export")[0]))
+        except ValueError:
+            continue
+    return out
+
+
+def _least_gap(pairs, want: float) -> float:
+    """The smallest gap in any pair, or `want` if they're all at least that far apart."""
+    worst = want
+    for a, b in pairs:
+        ba, bb = np.array(a.bounding_box()), np.array(b.bounding_box())
+        if (ba[:3] - bb[3:] > worst).any() or (bb[:3] - ba[3:] > worst).any():
+            continue
+        worst = min(worst, float(a.min_gap(b, worst)))
+    return round(worst, 3)
+
+
+def _gaps_between_bodies(scene: Scene, groups: dict[str, list[Body]], prof: Profile) -> list[Finding]:
+    """The same for bodies of one object (a gear set in three colours). Bodies that touch are
+    meant to be joined; ones that nearly touch are either moving parts or a mistake."""
+    want = prof.fit("print_in_place")
+    out = []
+    for bodies in groups.values():
+        breps = [b for b in bodies if b.is_brep]
+        if not 2 <= len(breps) <= 12:
+            continue
+        boxes = []
+        for b in breps:
+            bb = b.shape.bounding_box()
+            boxes.append((np.array([*bb.min]), np.array([*bb.max])))
+        cache: dict[int, list[m3.Manifold]] = {}
+        for i in range(len(breps)):
+            for j in range(i + 1, len(breps)):
+                if (boxes[i][0] - boxes[j][1] > want).any() or (boxes[j][0] - boxes[i][1] > want).any():
+                    continue
+                for k in (i, j):
+                    if k not in cache:
+                        sol = breps[k].shape.solids()
+                        cache[k] = _solid_manifolds(sol) if len(sol) <= 40 else []
+                gaps = [_least_gap([(a, b)], want) for a in cache[i] for b in cache[j]]
+                # touching anywhere = joined there (an inlay, a label on a plate)
+                if not gaps or min(gaps) < 0.02:
+                    continue
+                out += _gap_finding(breps[i].name, f"it and '{breps[j].name}' are", min(gaps), want)
+    return out
 
 
 def _set_in(solid, neighbours: trimesh.Trimesh) -> bool:
@@ -550,6 +606,99 @@ def _set_in(solid, neighbours: trimesh.Trimesh) -> bool:
         return False
     d, _ = cKDTree(neighbours.vertices).query(pts)
     return float((d < 0.02).mean()) >= 0.5
+
+
+PILLAR_W = 8.0          # wider than this and it's a block, not a pillar
+
+
+@check("pillar")
+def _pillars(ctx: Ctx) -> list[Finding]:
+    """Thin freestanding columns. Each layer pushes on them, so past about ten times their
+    width they wobble, print rough, and get knocked over by the nozzle. Found layer by layer:
+    a small patch that sits on a small patch, up and up, joined to nothing."""
+    lo, hi = ctx.mesh.bounds
+    height = float(hi[2] - lo[2])
+    if height < 15:
+        return []
+    try:
+        mf = _manifold(ctx.mesh)
+    except Exception:
+        return []
+    dz = max(1.0, height / 120)
+    open_: list[dict] = []
+    done: list[dict] = []
+    for k in range(int(height / dz)):
+        z = float(lo[2]) + (k + 0.5) * dz
+        small = []
+        for c in mf.slice(z).decompose():
+            x0, y0, x1, y1 = c.bounds()
+            if max(x1 - x0, y1 - y0) <= PILLAR_W:
+                # how wide it is at its narrowest, whichever way it points (a thin tube's
+                # wall doesn't count as narrow: it braces itself)
+                pts = np.concatenate([np.asarray(p) for p in c.hull().to_polygons()])
+                a = np.radians(np.arange(0, 180, 15))
+                w = float(np.ptp(pts @ np.stack([np.cos(a), np.sin(a)]), axis=0).min())
+                small.append(((x0 + x1) / 2, (y0 + y1) / 2, w))
+        still = []
+        for x, y, w in small:
+            under = next((p for p in open_ if math.hypot(p["x"] - x, p["y"] - y) <
+                          max(0.5 * w, 1.2 * dz)), None)
+            if under:
+                open_.remove(under)
+                still.append({**under, "x": x, "y": y, "w": min(under["w"], w), "z1": z})
+            else:
+                still.append({"x": x, "y": y, "w": w, "z0": z, "z1": z})
+        done += open_
+        open_ = still
+    done += open_
+    bad = [(p, p["z1"] - p["z0"] + dz) for p in done]
+    bad = sorted(((p, h) for p, h in bad if p["w"] > ctx.profile.min_feature and h > 10 * p["w"]),
+                 key=lambda t: -t[1] / t[0]["w"])
+    if not bad:
+        return []
+    p, h = bad[0]
+    many = f" ({len(bad)} like it)" if len(bad) > 1 else ""
+    return [Finding(
+        "pillar", "warning" if h > 15 * p["w"] else "info", ctx.body.name,
+        f"a thin pillar {p['w']:.1f} mm wide stands {h:.0f} mm tall on its own at x {p['x']:.0f}, "
+        f"y {p['y']:.0f}{many}: it wobbles as it prints and can be knocked over",
+        value=round(h / p["w"], 1), limit=10.0,
+        hint=f"make it {h / 10:.0f} mm or wider, widen its foot, tie it to something with a rib, "
+             "or print it lying down as a separate piece")]
+
+
+def _trapped_supports(body: Body, tm: trimesh.Trimesh, ids: np.ndarray,
+                      needing: list[Finding]) -> list[Finding]:
+    """Supports that could never be taken out: the overhang they'd hold up looks into a space
+    with no straight way out."""
+    faces = {i for f in needing for i in f.faces}
+    sel = np.isin(ids, list(faces)) & (tm.face_normals[:, 2] < -0.5)
+    if not sel.any():
+        return []
+    idx = np.flatnonzero(sel)
+    total = float(tm.area_faces[idx].sum())
+    # evenly spread points under the overhang, the same ones every time
+    rng = np.random.default_rng(1)
+    tri = rng.choice(idx, size=40, p=tm.area_faces[idx] / total)
+    u = rng.random((40, 2))
+    u = np.where(u.sum(1, keepdims=True) > 1, 1 - u, u)
+    t = tm.triangles[tri]
+    pts = t[:, 0] + u[:, :1] * (t[:, 1] - t[:, 0]) + u[:, 1:] * (t[:, 2] - t[:, 0])
+    pts = pts + tm.face_normals[tri] * 1.0
+    # level, slightly down, steeply down, straight down (the part is off the bed by then)
+    az = np.radians(np.arange(0, 360, 15))
+    dirs = np.array([(math.cos(a) * math.cos(e), math.sin(a) * math.cos(e), -math.sin(e))
+                     for a in az for e in np.radians((2, 20, 50))] + [(0.0, 0.0, -1.0)])
+    o, d = np.repeat(pts, len(dirs), 0), np.tile(dirs, (len(pts), 1))
+    blocked = tm.ray.intersects_any(o, d).reshape(len(pts), len(dirs)).all(axis=1)
+    area = float(blocked.mean()) * total
+    if area < 10 or area < 0.3 * total:
+        return []
+    return [Finding("trapped_support", "warning", body.name,
+                    f"supports under {area:.0f} mm^2 would be sealed in: there's no straight way "
+                    "to reach in and pull them out", value=round(area, 1), faces=sorted(faces),
+                    hint="slope the ceiling at 45 degrees so it needs none, open a side, or split "
+                         "the part there (split_part) and join the pieces")]
 
 
 def _bed_contact(name: str, tm: trimesh.Trimesh, bed_z: float) -> list[Finding]:
@@ -564,6 +713,20 @@ def _bed_contact(name: str, tm: trimesh.Trimesh, bed_z: float) -> list[Finding]:
                         "nothing flat touches the bed, so the first layer has nothing to "
                         "stick to", value=contact,
                         hint="add a flat base or rotate so a flat face is down")]
+    # Standing on a few small spots: each one has to hold on by itself
+    if height > 15:
+        try:
+            spots = [c.area() for c in _manifold(tm).slice(bed_z + 0.1).decompose()]
+        except Exception:
+            spots = []
+        tiny = [a for a in spots if a < 12]
+        if len(spots) > 1 and len(tiny) > len(spots) / 2:
+            return [Finding("bed_contact", "info", name,
+                            f"it starts on {len(spots)} separate spots, the smallest only "
+                            f"{min(tiny):.0f} mm^2; small spots come loose",
+                            value=round(min(tiny), 1), limit=12.0,
+                            hint="LayerCAD adds a 5 mm brim to the 3MF (set PrintSettings(brim=0) "
+                                 "to turn it off); wider feet or another side down is better")]
     # Tall relative to what holds it down (a narrow tower, or a wide part on a small foot)
     if height > 4 * math.sqrt(contact) or (height > 3 * math.sqrt(contact)
                                            and contact < 0.15 * footprint):
@@ -747,6 +910,14 @@ def run_checks(scene: Scene, profile: Profile, only: list[str] | None = None) ->
         if not only or "bed_contact" in only:
             label = bodies[0].name if len(bodies) == 1 else gname
             findings.extend(_bed_contact(label, group_mesh, bed_z))
+    if not only or "fused_gaps" in only:
+        findings.extend(_gaps_between_bodies(scene, groups, profile))
+    if not only or "trapped_support" in only:
+        for body in scene.bodies:
+            needing = [f for f in findings if f.check == "overhang" and f.body == body.name
+                       and f.severity != "info"]
+            if needing and body.is_brep:
+                findings.extend(_trapped_supports(body, meshes[body.name], ids[body.name], needing))
     if not only or "overlap" in only:
         findings.extend(_overlaps(scene, meshes))
     if not only or "layer_strength" in only:

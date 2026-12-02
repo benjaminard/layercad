@@ -382,3 +382,66 @@ def test_printed_renders_lay_pieces_side_by_side(tmp_path):
     s = e._plate_shifts(e.printed(r), r.profile())
     assert abs(s["a"][0] - s["b"][0]) >= 30 or abs(s["a"][1] - s["b"][1]) >= 30
     assert e.render(r, layout="printed")[:4] == b"\x89PNG"
+
+
+def _found(shape, name):
+    from layercad import Body, Scene
+    from layercad.checks import run_checks
+    from layercad.profiles import make_profile
+
+    return [f for f in run_checks(Scene(Body(shape, name="p")), make_profile()).findings
+            if f.check == name]
+
+
+def test_thin_pillars_are_flagged_and_braced_ones_are_not():
+    from layercad import Align, Box, Cylinder, Pos
+
+    m = (Align.CENTER, Align.CENTER, Align.MIN)
+    base = Box(60, 40, 4, align=m)
+    pin = base + Pos(10, 5, 4) * Cylinder(1.5, 50, align=m)
+    f = _found(pin, "pillar")
+    assert len(f) == 1 and f[0].severity == "warning" and "3.0 mm wide" in f[0].message
+    assert "x 10, y 5" in f[0].message
+    assert _found(base + Pos(10, 5, 4) * Cylinder(1.5, 20, align=m), "pillar") == []
+    assert _found(base + Pos(10, 5, 4) * Cylinder(6, 80, align=m), "pillar") == []
+    wall = base + Pos(0, 0, 4) * Box(50, 1.6, 50, align=m)     # a wall braces itself
+    assert _found(wall, "pillar") == []
+    twins = pin + Pos(-10, 5, 4) * Cylinder(1.5, 50, align=m)
+    assert "2 like it" in _found(twins, "pillar")[0].message
+
+
+def test_sealed_in_supports_are_flagged():
+    from layercad import Align, Box, Pos
+
+    m = (Align.CENTER, Align.CENTER, Align.MIN)
+    room = Box(80, 80, 60, align=m) - Pos(0, 0, 4) * Box(60, 60, 50, align=m)
+    peep = room - Pos(38, 28, 8) * Box(40, 3, 3)               # not even a window helps
+    assert _found(peep, "trapped_support")
+    garage = room - Pos(40, 0, 4) * Box(60, 50, 40, align=m)   # open door: reach in
+    assert _found(garage, "overhang") and _found(garage, "trapped_support") == []
+
+
+def test_tiny_feet_get_a_brim():
+    from layercad import Align, Box, Pos
+
+    m = (Align.CENTER, Align.CENTER, Align.MIN)
+    stool = Pos(0, 0, 18) * Box(30, 20, 4, align=m)
+    for x in (-13, 13):
+        for y in (-8, 8):
+            stool += Pos(x, y, 0) * Box(3, 3, 18, align=m)
+    f = _found(stool, "bed_contact")
+    assert f and "4 separate spots" in f[0].message
+
+
+def test_gaps_between_colours_of_one_object_are_checked():
+    from layercad import Body, Box, Cylinder, Scene
+    from layercad.checks import run_checks
+    from layercad.profiles import make_profile
+
+    def gaps(r):
+        ring = Box(40, 40, 10) - Cylinder(10 + r, 10)
+        s = Scene(Body(ring, name="ring"), Body(Cylinder(10, 10), name="wheel", filament=2))
+        return [f.severity for f in run_checks(s, make_profile()).findings if f.check == "fused_gaps"]
+
+    assert gaps(0.1) == ["error"] and gaps(0.35) == []
+    assert gaps(0.0) == []                      # an inlay: touching is joined
