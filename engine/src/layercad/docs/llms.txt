@@ -24,7 +24,8 @@ def model(p):                         # p.width, p.screw ...
    views=["section:x", "section:z=5"] shows walls, pockets and gaps between parts.
 3. list_faces / list_edges -> get selectors for "this face" / "these edges".
 4. Fix, rebuild, re-render. export_model runs print checks before writing a file.
-5. slice_check (or export_model, which includes it) slices every piece with a real slicer:
+5. test_parameters -> every slider at its limits; fix or narrow the ones that break.
+6. slice_check (or export_model, which includes it) slices every piece with a real slicer:
    print time, grams, cost, support material. Do it before saying a design is ready.
 
 ## Shapes (build123d)
@@ -110,7 +111,7 @@ gear(24, module=2, thickness=8, bore=5, helix=25, bore_fit="sliding", hub=(12, 5
     makes herringbone teeth (mates need opposite signs). Module >= 1 on a 0.4 nozzle.
 rack(12, module=1.5, thickness=8), ring_gear(48, module=1.5, thickness=8)
 sun, planets, ring = planetary(sun=12, planet=12, planets=4, thickness=12, bore=8)
-    prints assembled (gear bearing / reduction); (sun + ring teeth) must divide by planets
+    prints assembled (gear bearing / reduction); planet_counts(12, 12) lists how many planets fit
 
 ## Flexible and swivelling parts
 part = articulate(part, at=[-30, 0, 30], axis="X", angle=30)   flexi toys, chains, straps: cuts

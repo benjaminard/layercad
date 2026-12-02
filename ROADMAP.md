@@ -120,7 +120,7 @@ from Ben's wishlist on 2026-11-29.
 11. **Export anywhere.** MakerWorld-ready package (multi-plate 3MF, cover images,
     print profile, description, license) plus opening their upload page; OrcaSlicer and
     PrusaSlicer exports verified. (wishlist)
-12. **Public release.** Block network access from model code, publish to PyPI, docs site,
+12. **Public release.** Publish to PyPI, docs site,
     gallery; then flip the repo public.
 13. **Desktop app** — *partly done (2026-11-29)*: LayerCAD.app for macOS (Tauri 2 +
     bundled Python, .dmg, Connect to Claude, engine lifecycle; desktop/README.md).
@@ -166,7 +166,9 @@ from Ben's wishlist on 2026-11-29.
 - Bambu Studio CLI `--slice` segfaults on our 3MF (GUI fine).
 - Jar example: thread run-out ends are thinner than a layer (reported as a small-detail warning).
 - macOS ignores the worker's memory limit (`RLIMIT_AS`); the timeout is the real backstop.
-  Network access from model code is not blocked yet.
+  Network, programs and file writes are blocked for model code at the Python level
+  (`sandbox.py`); code that goes around Python (ctypes) isn't stopped. For the public release,
+  consider running the worker under the OS sandbox.
 - Selectors assume the user's shape variable is named `part`.
 - `describe_faces`/`describe_edges` list at most 60/80 items for the AI.
 - Single worker process: builds are serialized.

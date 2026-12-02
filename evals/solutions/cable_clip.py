@@ -1,7 +1,7 @@
 """Reference: desk-edge clip for three 6 mm cables, one M3 screw."""
 from layercad import *
 
-params = Params(cable_d=Param(6, min=3, max=10), cables=Param(3, min=1, max=6))
+params = Params(cable_d=Param(6, min=3, max=10), cables=Param(3, min=2, max=6))
 
 
 def model(p):

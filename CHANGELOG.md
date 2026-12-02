@@ -17,6 +17,8 @@
   never be pulled out, and parts standing on tiny spots (those get a brim).
 - Moving parts in different colours are checked for fused gaps too, and the check is up to 70x
   faster (a gear bearing: 25 s -> 0.4 s).
+- `test_parameters`: tries every slider at its limits and says which settings break the model.
+- Model code can no longer use the network, start programs, or write and delete files.
 - New starter models: gear bearing, flexi fish, project box.
 - Inlaid letters that sit close together are no longer reported as loose pieces.
 

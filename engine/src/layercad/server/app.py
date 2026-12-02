@@ -328,6 +328,8 @@ def model():
                     printers()[res["checks"]["profile"]["printer"]].slicer
                 res["opened_in"] = open_in_slicer(res["exported"], slicer)
             return res
+        if method == "sweep":
+            return await self.call_worker("sweep", ref, timeout=400)
         if method == "slice":  # big kits take a while: one slicer run per piece
             return await self.call_worker("slice", ref, timeout=600)
         raise ValueError(f"unknown method '{method}'")

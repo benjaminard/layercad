@@ -22,7 +22,7 @@ from .lib import (
     Split, split_part, split_to_fit,
     Enclosure, enclosure, port, standoffs, vents,
     articulate, ball_joint, living_hinge, living_hinge_length,
-    gear, gear_distance, gear_pair, planetary, rack, ring_gear,
+    gear, gear_distance, gear_pair, planet_counts, planetary, rack, ring_gear,
     GF_PITCH, GF_UNIT_H, gridfinity_baseplate, gridfinity_bin, skadis_mount,
     MeshPart, remix, remix_parts,
     MAGNETS, captive_nut, magnet_pocket,

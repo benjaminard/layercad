@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from ..api import API_VERSION, Params, Scene
+from ..sandbox import model_code
 from .base import EvalResult, ModelError, hint_for, model_frames
 
 NAME = "build123d"
@@ -40,7 +41,8 @@ def evaluate(path: str | Path, code: str | None = None,
     token = _MODEL_DIR.set(Path(path).parent)
     caught: list[warnings.WarningMessage] = []
     try:
-        with contextlib.redirect_stdout(out), warnings.catch_warnings(record=True) as caught:
+        with (contextlib.redirect_stdout(out), warnings.catch_warnings(record=True) as caught,
+              model_code()):
             warnings.simplefilter("always")
             exec(compiled, ns)
             params = ns.get("params", Params())

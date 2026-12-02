@@ -62,7 +62,7 @@ def test_planetary_set_prints_free_and_holds_together():
 
 
 def test_gear_mistakes_are_explained():
-    with pytest.raises(ValueError, match="evenly.*use \\[2, 3, 4, 6, 8\\]"):
+    with pytest.raises(ValueError, match="evenly.*use \\[2, 3, 4\\]"):
         planetary(12, 12, 5)
     with pytest.raises(ValueError, match="fall out"):
         planetary(helix=0)

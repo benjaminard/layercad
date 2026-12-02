@@ -226,6 +226,65 @@ class Engine:
         return {p.body.name: o.offset - o.origin
                 for o in _layout(scene, prof, "preview") for p in o.parts}
 
+    def sweep(self, ref: ModelRef, seconds: float = 90.0) -> dict[str, Any]:
+        """Try every parameter at its limits (and each option), one at a time, then all the
+        smallest and all the largest together. A slider someone can move must not break the
+        model: reports what stops building or stops printing compared with the current values."""
+        base = self._build(ref)
+        have = {f.message for f in self._errors(ref)}
+        tries: list[dict[str, Any]] = []
+        lows, highs = {}, {}
+        for p in base.params:
+            n, now = p["name"], base.values[p["name"]]
+            if p["kind"] == "number":
+                for key, store in (("min", lows), ("max", highs)):
+                    if p[key] is not None:
+                        store[n] = p[key]
+                        if p[key] != now:
+                            tries.append({n: p[key]})
+            elif p["kind"] == "bool":
+                tries.append({n: not now})
+            elif p["kind"] == "choice":
+                tries += [{n: o} for o in p["options"] if o != now][:8]
+        tries += [t for t in (lows, highs) if len(t) > 1]
+        t0, tested, broken = time.perf_counter(), 0, []
+        for t in tries:
+            if time.perf_counter() - t0 > seconds:
+                break
+            tested += 1
+            r = ModelRef(**{**ref.__dict__, "params": {**ref.params, **t}})
+            try:
+                new = [f.message for f in self._errors(r) if f.message not in have]
+                if new:
+                    broken.append({"params": t, "kind": "print", "problem": new[0]})
+            except ModelError as e:
+                broken.append({"params": t, "kind": "build", "problem": str(e).split("\n")[0]})
+
+        def say(t: dict[str, Any]) -> str:
+            return ("all at their smallest" if t == lows and len(t) > 1 else
+                    "all at their largest" if t == highs and len(t) > 1 else
+                    ", ".join(f"{k}={v}" for k, v in t.items()))
+
+        head = (f"All {tested} parameter settings build and print." if not broken else
+                f"{len(broken)} of {tested} parameter settings break the model:")
+        lines = [head] + [f"- {say(b['params'])}: "
+                          f"{'does not build' if b['kind'] == 'build' else 'will not print'}: "
+                          f"{b['problem']}" for b in broken]
+        if broken:
+            lines.append("Tighten that parameter's min/max, or make the code cope (clamp a fillet "
+                         "to the wall it's on, derive sizes from each other).")
+        if tested < len(tries):
+            lines.append(f"({len(tries) - tested} settings not tried: out of time.)")
+        if not tries:
+            lines = ["This model has no parameters with limits or options to try."]
+        return {"tested": tested, "skipped": len(tries) - tested, "broken": broken,
+                "summary": "\n".join(lines)}
+
+    def _errors(self, ref: ModelRef) -> list:
+        """What stops this from printing."""
+        return [f for f in run_checks(self.printed(ref), ref.profile()).findings
+                if f.severity == "error"]
+
     def check(self, ref: ModelRef) -> dict[str, Any]:
         rep = run_checks(self.printed(ref), ref.profile())
         scene = self._build(ref).scene

@@ -138,6 +138,7 @@ function, a tool, a guide rule), add a test, and add a row here.
 | MV7 prism stand | Stacked twisted parts need phase-matched threads (`threaded_rod`/`tap` mesh at a random angle; an internal IsoThread at the same z is half a turn out) | `thread_stud(z, …)` / `thread_socket(part, z, …)`: turned 180°, socket raised by 80% of its play so facets line up screwed tight, chamfer cut after the teeth (no floating tooth), cone roof (no bridge) |
 | P3C / P1P | Preset names differ per printer | presets resolved against Bambu Studio |
 | Gear pair eval | No gear library; hand-made involutes bind at the textbook distance | `gear_pair`, `planetary`…: flanks thinned by the sliding fit; tests roll them through the mesh |
+| Gear bearing example | Four slider settings broke it, unnoticed | `test_parameters` / `Engine.sweep` tries every parameter's limits |
 | Project box | "As printed" pictures drew every piece on top of the others | `render_views(layout="printed")` uses the 3MF's plate layout |
 | Key tag eval | Inlaid letters 0.04 mm apart were called loose pieces | `fused_gaps` skips solids set into a neighbouring body |
 | Phone stand eval | The reference leaned at 86 deg, not 65, and scored 100% | functional eval expectations (`holds`, `lean`, `hole_spacing`, …) |

@@ -179,6 +179,13 @@ def ring_gear(teeth: int, module: float = 1.5, thickness: float = 8, *, wall: fl
     return Part((body - _raise(cut, thickness, rp, helix)).wrapped)
 
 
+def planet_counts(sun: int, planet: int, module: float = 1.5) -> list[int]:
+    """How many planets fit evenly around this sun without touching each other."""
+    c = gear_distance(sun, planet, module)
+    return [n for n in range(2, 13) if (2 * sun + 2 * planet) % n == 0
+            and 2 * c * math.sin(math.pi / n) >= (planet + 2) * module + 0.5]
+
+
 def planetary(sun: int = 12, planet: int = 12, planets: int = 4, module: float = 1.5,
               thickness: float = 12, *, bore: float = 0, planet_bore: float = 0,
               helix: float = 25, wall: float = 4) -> tuple[Part, Part, Part]:
@@ -194,13 +201,12 @@ def planetary(sun: int = 12, planet: int = 12, planets: int = 4, module: float =
         raise ValueError("a printed-in-place set needs herringbone teeth (helix 15-30) or the "
                          "planets fall out")
     ring = sun + 2 * planet
-    if (sun + ring) % planets:
-        ok = [n for n in range(2, 9) if (sun + ring) % n == 0]
-        raise ValueError(f"{planets} planets can't be spaced evenly around a {sun} tooth sun with "
-                         f"{planet} tooth planets; use {ok} planets or other tooth counts")
+    ok = planet_counts(sun, planet, module)
+    if planets not in ok:
+        why = "can't be spaced evenly" if (sun + ring) % planets else "don't fit without touching"
+        raise ValueError(f"{planets} planets {why} around a {sun} tooth sun with {planet} tooth "
+                         f"planets; use {ok} planets or other tooth counts")
     c = gear_distance(sun, planet, module)
-    if 2 * c * math.sin(math.pi / planets) < (planet + 2) * module + 0.5:
-        raise ValueError(f"{planets} planets of {planet} teeth would touch each other; use fewer")
     # every flank gets half the print-in-place gap, so the set can't fuse
     play = 2 * profile().fit("print_in_place")
     s = gear(sun, module, thickness, bore, helix=helix, backlash=play)
@@ -220,4 +226,4 @@ def planetary(sun: int = 12, planet: int = 12, planets: int = 4, module: float =
     return s, _compound(*ps), r
 
 
-__all__ = ["gear", "gear_distance", "gear_pair", "planetary", "rack", "ring_gear"]
+__all__ = ["gear", "gear_distance", "gear_pair", "planet_counts", "planetary", "rack", "ring_gear"]

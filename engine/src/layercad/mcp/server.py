@@ -371,6 +371,14 @@ async def import_model(file_path: str, name: str | None = None) -> str:
 
 
 @mcp.tool()
+async def test_parameters(name: str) -> str:
+    """Try every parameter at its minimum, maximum and each option, and report the settings
+    where the model stops building or printing. Run it before finishing any model with
+    params: the user will move those sliders."""
+    return (await _call("sweep", _model(name, None, None, None)))["summary"]
+
+
+@mcp.tool()
 def lookup_size(query: str) -> str:
     """Real-world sizes to design around: batteries, USB plugs, cards, bearings, boards
     (Raspberry Pi, Arduino, NEMA17), IKEA (KALLAX, SKADIS), Gridfinity, LEGO, balls...
