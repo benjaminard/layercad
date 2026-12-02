@@ -20,6 +20,7 @@
 - Will it hold? Say what holds a part and what pulls on it (`Body(fixed=, loads=[Load(...)])`)
   and `strength_check` simulates it as printed: how many kg break it, where, whether the layers
   pull apart, with a stress picture. Also in the app ("Will it hold?").
+- The 3MF turns pieces a quarter turn when that saves a plate or is the only way they fit.
 - `test_parameters`: tries every slider at its limits and says which settings break the model.
 - Model code can no longer use the network, start programs, or write and delete files.
 - New starter models: gear bearing, flexi fish, project box, load hook.

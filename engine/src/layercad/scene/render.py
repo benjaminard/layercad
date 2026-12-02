@@ -68,7 +68,7 @@ def parse_section(view: str) -> tuple[str, float | None] | None:
                          'optionally with a position in mm: "section:x=12.5"') from None
 
 
-def _cut_mesh(body, mesh: DisplayMesh, shift, axis: str, pos: float) -> DisplayMesh | None:
+def _cut_mesh(body, mesh: DisplayMesh, place, axis: str, pos: float) -> DisplayMesh | None:
     """The body with everything in front of the cut removed, the cut surface filled in."""
     from ..checks import _manifold
 
@@ -77,7 +77,8 @@ def _cut_mesh(body, mesh: DisplayMesh, shift, axis: str, pos: float) -> DisplayM
     n = np.zeros(3)
     n[i] = keep
     tm = print_mesh(body, "preview").copy()
-    tm.apply_translation(shift)
+    if place:
+        tm.vertices = place(tm.vertices)
     try:
         half = _manifold(tm).trim_by_plane(n.tolist(), keep * pos).to_mesh()
     except ValueError:            # not a valid solid: show it uncut rather than not at all
@@ -99,10 +100,10 @@ def _cut_mesh(body, mesh: DisplayMesh, shift, axis: str, pos: float) -> DisplayM
 
 def render_view(scene: Scene, view: str = "iso", size: int = 480,
                 highlight: dict[str, set[int]] | None = None,
-                meshes: dict | None = None, shifts: dict | None = None,
+                meshes: dict | None = None, places: dict | None = None,
                 dims: bool = True, tints: dict | None = None) -> Image.Image:
-    """Render one view. `highlight` maps body name -> face indices to paint orange; `shifts`
-    says how far `meshes` were moved from where the scene has them. Flat-on views get their
+    """Render one view. `highlight` maps body name -> face indices to paint orange; `places`
+    says how `meshes` were moved from where the scene has them (name -> function of points). Flat-on views get their
     overall sizes and hole diameters drawn in (`dims`). `tints` gives a body's triangles
     their own colours (body name -> (triangles, 3) array)."""
     section = parse_section(view)
@@ -111,7 +112,7 @@ def render_view(scene: Scene, view: str = "iso", size: int = 480,
                          "section:x, section:y=10, section:z")
     R = _camera(*(SECTIONS[section[0]][:2] if section else VIEWS[view]))
     meshes = meshes or {b.name: display_mesh(b) for b in scene.bodies}
-    shifts = shifts or {}
+    places = places or {}
     bodies = [b for b in scene.bodies]
     title = view
     if section:
@@ -123,7 +124,7 @@ def render_view(scene: Scene, view: str = "iso", size: int = 480,
             pos = (lo_ + hi_) / 2 + 1e-3        # a hair off centre: never along a seam
         if not lo_ < pos < hi_:
             raise ValueError(f"{view}: the model only reaches from {axis}={lo_:.1f} to {hi_:.1f}")
-        cut = {b.name: _cut_mesh(b, meshes[b.name], shifts.get(b.name, np.zeros(3)), axis, pos)
+        cut = {b.name: _cut_mesh(b, meshes[b.name], places.get(b.name), axis, pos)
                for b in bodies}
         bodies = [b for b in bodies if cut[b.name] is not None]
         meshes = {b.name: cut[b.name] for b in bodies}
@@ -213,7 +214,7 @@ def render_view(scene: Scene, view: str = "iso", size: int = 480,
     if dims and not view.startswith("iso"):
         _dimensions(d, to_screen(all_pts.astype(np.float64)), R, scale, size)
         if not section:
-            _hole_labels(d, bodies, shifts, R, to_screen, zbuf)
+            _hole_labels(d, bodies, places, R, to_screen, zbuf)
     return out
 
 
@@ -238,7 +239,7 @@ def _dimensions(d: ImageDraw.ImageDraw, scr: np.ndarray, R, scale: float, size: 
     d.text(at, label, fill=INK, font=font, anchor="mm")
 
 
-def _hole_labels(d: ImageDraw.ImageDraw, bodies, shifts, R, to_screen, zbuf) -> None:
+def _hole_labels(d: ImageDraw.ImageDraw, bodies, places, R, to_screen, zbuf) -> None:
     """Diameters of the round holes seen end-on: one label per size ("4x d4.5")."""
     from ..evalgeom import holes
 
@@ -249,8 +250,8 @@ def _hole_labels(d: ImageDraw.ImageDraw, bodies, shifts, R, to_screen, zbuf) -> 
         for h in holes(b.shape):
             if abs(float(h.axis @ R[2])) < 0.999:
                 continue
-            ends = to_screen(np.array([h.origin + h.axis * v + shifts.get(b.name, 0)
-                                       for v in h.span]))
+            ends = np.array([h.origin + h.axis * v for v in h.span])
+            ends = to_screen(places[b.name](ends) if b.name in places else ends)
             p = ends[ends[:, 2].argmax()]               # the end nearer the camera
             x, y = int(p[0]), int(p[1])
             if 0 <= x < len(zbuf) and 0 <= y < len(zbuf) and zbuf[y, x] <= p[2] + 0.1:
@@ -271,23 +272,23 @@ def _hole_labels(d: ImageDraw.ImageDraw, bodies, shifts, R, to_screen, zbuf) -> 
         d.text((x + 12, ty), text, fill=INK, font=font)
 
 
-def moved_meshes(scene: Scene, shifts: dict[str, np.ndarray] | None) -> dict[str, DisplayMesh]:
-    """Every body's display mesh, moved by its shift."""
+def moved_meshes(scene: Scene, places: dict | None) -> dict[str, DisplayMesh]:
+    """Every body's display mesh, moved to its place."""
     meshes = {b.name: display_mesh(b) for b in scene.bodies}
-    for name, by in (shifts or {}).items():
+    for name, place in (places or {}).items():
         m = meshes[name]
-        m.positions = m.positions + np.asarray(by, np.float32)
-        m.edges = [e + np.asarray(by, np.float32) for e in m.edges]
+        m.positions = place(m.positions).astype(np.float32)
+        m.edges = [place(e).astype(np.float32) for e in m.edges]
     return meshes
 
 
 def render_sheet(scene: Scene, views=("iso", "front", "right", "top"), size: int = 420,
                  highlight: dict[str, set[int]] | None = None,
-                 shifts: dict[str, np.ndarray] | None = None) -> bytes:
-    """A 2x2 (or 1xN) contact sheet of views as PNG bytes, with overall dimensions. `shifts`
-    moves bodies first (mm), e.g. to their places on the plate."""
-    meshes = moved_meshes(scene, shifts)
-    imgs = [render_view(scene, v, size, highlight, meshes, shifts) for v in views]
+                 places: dict | None = None) -> bytes:
+    """A 2x2 (or 1xN) contact sheet of views as PNG bytes, with overall dimensions. `places`
+    moves bodies first, e.g. to their spots on the plate."""
+    meshes = moved_meshes(scene, places)
+    imgs = [render_view(scene, v, size, highlight, meshes, places) for v in views]
     cols = 2 if len(imgs) == 4 else len(imgs)
     rows = (len(imgs) + cols - 1) // cols
     sheet = Image.new("RGB", (cols * size, rows * size + 24), BG)

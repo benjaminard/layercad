@@ -180,7 +180,7 @@ from Ben's wishlist on 2026-11-29.
 - `layercad setup claude` without the `claude` CLI edits ~/.claude.json directly; Claude
   Code may rewrite that file while running, so restart Claude afterwards.
 - `open_in_slicer` / `open_in_app` tested on macOS only.
-- The plate packer doesn't rotate pieces 90 degrees to fit more per plate.
+- The plate packer works in rows of bounding boxes: odd shapes don't nest into each other.
 - Real-world tests 2026-11-29: MakerWorld MV7 stand imported and extended with a
   screw-on 1 inch extension (threads copied from the original, zero interference);
   Hot Wheels garage with a roll-up door designed from a description. Neither printed yet.

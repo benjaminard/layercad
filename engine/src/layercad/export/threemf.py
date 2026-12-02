@@ -71,6 +71,14 @@ class _Object:
     plate: int = 1      # which plate it's on (1-based)
     origin: np.ndarray = field(default_factory=lambda: np.zeros(3))  # its point in the scene
     plate_origin: tuple[float, float] = (0.0, 0.0)  # lower-left corner of its plate
+    turned: bool = False  # a quarter turn (counter-clockwise) to pack the plate tighter
+
+    def place(self, pts: np.ndarray) -> np.ndarray:
+        """Scene coordinates -> where this object puts them on the plates."""
+        q = np.asarray(pts, float) - self.origin
+        if self.turned:
+            q = np.stack([-q[:, 1], q[:, 0], q[:, 2]], axis=1)
+        return q + self.offset
 
 
 def _uuid() -> str:
@@ -83,6 +91,74 @@ def _mesh_xml(tm: trimesh.Trimesh) -> str:
     verts = "".join(f'<vertex x="{x:.5f}" y="{y:.5f}" z="{z:.5f}"/>' for x, y, z in v)
     tris = "".join(f'<triangle v1="{a}" v2="{b}" v3="{c}"/>' for a, b, c in f)
     return f"<mesh><vertices>{verts}</vertices><triangles>{tris}</triangles></mesh>"
+
+
+def _pack(sizes: list[tuple[float, float]], profile: Profile) -> list[dict]:
+    """Shelf packing over as many plates as needed, in bed coordinates (origin front-left):
+    deepest pieces first, rows from the back of the bed forward, a new plate when one is full.
+    Pieces keep clear of the bed edges and of the printer's exclusion zones (the P1S/X1C purge
+    corner). Something bigger than the bed gets a plate of its own (the build_volume check
+    reports it). Returns [{"items": {index: centre}, ...}]."""
+    bed_x, bed_y = profile.printer.build_volume[:2]
+    margin, gap, clear = 5.0, 10.0, 6.0
+    excl = [(x0 - clear, y0 - clear, x1 + clear, y1 + clear)
+            for x0, y0, x1, y1 in profile.printer.bed_exclude]
+
+    def free_x(x: float, y0: float, y1: float, w: float) -> float:
+        for ex0, ey0, ex1, ey1 in excl:
+            if y0 < ey1 and y1 > ey0 and x < ex1 and x + w > ex0:
+                x = ex1
+        return x
+
+    order = sorted(range(len(sizes)), key=lambda i: (-sizes[i][1], -sizes[i][0]))
+    plates: list[dict] = []          # {"x", "top", "row_h", "items": {i: (cx, cy)}}
+    for i in order:
+        w, d = sizes[i]
+        for pl in plates:
+            x = free_x(pl["x"], pl["top"] - d, pl["top"], w)
+            if x + w <= bed_x - margin and pl["top"] - d >= margin:
+                top = pl["top"]                                   # same row
+            else:
+                top = pl["top"] - pl["row_h"] - gap               # next row
+                if top - d < margin:
+                    continue
+                x = free_x(margin, top - d, top, w)
+                if x + w > bed_x - margin:
+                    continue
+                pl["top"], pl["row_h"] = top, 0.0
+            pl["items"][i] = (x + w / 2, top - d / 2)
+            pl["x"] = x + w + gap
+            pl["row_h"] = max(pl["row_h"], d)
+            break
+        else:
+            top = bed_y - margin
+            x = free_x(margin, top - d, top, w)
+            plates.append({"x": x + w + gap, "top": top, "row_h": d,
+                           "items": {i: (x + w / 2, top - d / 2)}})
+    return plates
+
+
+def _best_packing(sizes: list[tuple[float, float]], profile: Profile) -> tuple[list[dict], set[int]]:
+    """(plates, pieces given a quarter turn). Pieces stay as modelled unless turning some of
+    them saves a whole plate, or is the only way a long one fits the bed."""
+    bed_x, bed_y = profile.printer.build_volume[:2]
+
+    def fits(w: float, d: float) -> bool:
+        return w <= bed_x - 10 and d <= bed_y - 10
+
+    must = {i for i, (w, d) in enumerate(sizes) if not fits(w, d) and fits(d, w)}
+    tries = [must]
+    if len(sizes) > 1:
+        tries += [{i for i, (w, d) in enumerate(sizes) if i in must or (w > d + 1 and fits(d, w))},
+                  {i for i, (w, d) in enumerate(sizes) if i in must or (d > w + 1 and fits(d, w))}]
+        tries += [must ^ {i} for i in range(len(sizes)) if i not in must and len(sizes) <= 24
+                  and fits(sizes[i][1], sizes[i][0])]
+    best = None
+    for t in tries:
+        plates = _pack([(d, w) if i in t else (w, d) for i, (w, d) in enumerate(sizes)], profile)
+        if best is None or len(plates) < len(best[0]):
+            best = (plates, t)
+    return best
 
 
 def _layout(scene: Scene, profile: Profile, quality: str) -> list[_Object]:
@@ -111,46 +187,10 @@ def _layout(scene: Scene, profile: Profile, quality: str) -> list[_Object]:
         placed.append((name, parts, size))
         origins[name] = origin
     # Wrapper ids come after all part ids, as Bambu Studio numbers them.
-    # Shelf packing over as many plates as needed, in bed coordinates (origin front-left):
-    # deepest pieces first, rows from the back of the bed forward, a new plate when one is
-    # full. Pieces keep clear of the bed edges and of the printer's exclusion zones (the
-    # P1S/X1C purge corner). Something bigger than the bed gets a plate of its own (the
-    # build_volume check reports it).
-    margin, gap, clear = 5.0, 10.0, 6.0
-    excl = [(x0 - clear, y0 - clear, x1 + clear, y1 + clear)
-            for x0, y0, x1, y1 in profile.printer.bed_exclude]
-
-    def free_x(x: float, y0: float, y1: float, w: float) -> float:
-        for ex0, ey0, ex1, ey1 in excl:
-            if y0 < ey1 and y1 > ey0 and x < ex1 and x + w > ex0:
-                x = ex1
-        return x
-
-    order = sorted(range(len(placed)), key=lambda i: (-placed[i][2][1], -placed[i][2][0]))
-    plates: list[dict] = []          # {"x", "top", "row_h", "items": {i: (cx, cy)}}
-    for i in order:
-        w, d = placed[i][2][0], placed[i][2][1]
-        for pl in plates:
-            x = free_x(pl["x"], pl["top"] - d, pl["top"], w)
-            if x + w <= bed_x - margin and pl["top"] - d >= margin:
-                top = pl["top"]                                   # same row
-            else:
-                top = pl["top"] - pl["row_h"] - gap               # next row
-                if top - d < margin:
-                    continue
-                x = free_x(margin, top - d, top, w)
-                if x + w > bed_x - margin:
-                    continue
-                pl["top"], pl["row_h"] = top, 0.0
-            pl["items"][i] = (x + w / 2, top - d / 2)
-            pl["x"] = x + w + gap
-            pl["row_h"] = max(pl["row_h"], d)
-            break
-        else:
-            top = bed_y - margin
-            x = free_x(margin, top - d, top, w)
-            plates.append({"x": x + w + gap, "top": top, "row_h": d,
-                           "items": {i: (x + w / 2, top - d / 2)}})
+    plates, turned = _best_packing([(p[2][0], p[2][1]) for p in placed], profile)
+    for i in turned:
+        for part in placed[i][1]:
+            part.mesh.apply_transform(trimesh.transformations.rotation_matrix(math.pi / 2, (0, 0, 1)))
 
     # Bambu Studio puts plate k (0-based) in a grid: cols = ceil-ish sqrt(n), and each
     # plate 1.2 bed-widths from the last (PartPlate.cpp, LOGICAL_PART_PLATE_GAP = 1/5).
@@ -163,7 +203,8 @@ def _layout(scene: Scene, profile: Profile, quality: str) -> list[_Object]:
             name, parts, size = placed[i]
             objects.append(_Object(name=name, parts=parts, wrapper_id=0,
                                    offset=np.array([px + cx, py + cy, 0.0]),
-                                   plate=k + 1, origin=origins[name], plate_origin=(px, py)))
+                                   plate=k + 1, origin=origins[name], plate_origin=(px, py),
+                                   turned=i in turned))
     # keep the model's own order, then number the wrappers
     rank = {name: j for j, (name, _, _) in enumerate(placed)}
     objects.sort(key=lambda o: rank[o.name])

@@ -4,6 +4,7 @@ import json
 import zipfile
 from pathlib import Path
 
+import numpy as np
 import pytest
 from layercad import Align, Body, Box, Polygon, Pos, Scene, extrude
 from layercad.backends import ModelError, evaluate
@@ -379,8 +380,9 @@ def test_printed_renders_lay_pieces_side_by_side(tmp_path):
                  "        Body(Box(30, 30, 5), name='a', group='a'),\n"
                  "        Body(Pos(0, 0, 5) * Box(30, 30, 5), name='b', group='b'))\n")
     e, r = Engine(), ModelRef.from_dict({"path": str(f)})
-    s = e._plate_shifts(e.printed(r), r.profile())
-    assert abs(s["a"][0] - s["b"][0]) >= 30 or abs(s["a"][1] - s["b"][1]) >= 30
+    s = e._plate_places(e.printed(r), r.profile())
+    a, b = (s[k](np.zeros((1, 3)))[0] for k in "ab")
+    assert abs(a[0] - b[0]) >= 30 or abs(a[1] - b[1]) >= 30
     assert e.render(r, layout="printed")[:4] == b"\x89PNG"
 
 
@@ -445,3 +447,27 @@ def test_gaps_between_colours_of_one_object_are_checked():
 
     assert gaps(0.1) == ["error"] and gaps(0.35) == []
     assert gaps(0.0) == []                      # an inlay: touching is joined
+
+
+def test_turning_pieces_saves_a_plate():
+    from layercad import Body, Box, Scene
+    from layercad.export.threemf import _layout
+    from layercad.profiles import make_profile
+
+    def plates(sizes, **kw):
+        bodies = [Body(Box(w, d, 5), name=f"p{i}", group=f"p{i}") for i, (w, d) in enumerate(sizes)]
+        return _layout(Scene(*bodies), make_profile(**kw), "preview")
+
+    same = plates([(60, 40), (60, 40)])
+    assert not any(o.turned for o in same)              # no reason to turn anything
+    mixed = plates([(230, 100), (100, 230)])            # side by side only if one turns
+    assert {o.plate for o in mixed} == {1} and sum(o.turned for o in mixed) == 1
+    for o in mixed:                                     # meshes, places and beds agree
+        m = o.parts[0].mesh
+        lo, hi = m.bounds[0] + o.offset, m.bounds[1] + o.offset
+        assert lo[0] >= 4.9 and lo[1] >= 4.9 and hi[0] <= 251.1 and hi[1] <= 251.1
+        w, d = (230, 100) if o.name == "p0" else (100, 230)
+        got = np.ptp(o.place(np.array([[0, 0, 0], [w, d, 0]])), axis=0)
+        assert got[:2] == pytest.approx(m.extents[:2])
+    boxes = [(o.parts[0].mesh.bounds[:, :2] + o.offset[:2]) for o in mixed]
+    assert (boxes[0][0] >= boxes[1][1]).any() or (boxes[1][0] >= boxes[0][1]).any()

@@ -12,7 +12,7 @@
   `render_sheet(scene, views)` (PNG bytes with overall dimensions). Views: iso, front,
   right, top, back, left, bottom, iso_back. `highlight` paints faces orange (check findings).
   Flat-on views carry overall sizes and hole diameters. `section:x|y|z[=mm]` cuts the model
-  open (Manifold trim, cut surfaces hatched). `shifts` moves bodies to their plate places.
+  open (Manifold trim, cut surfaces hatched). `places` moves bodies to their plate places.
 
 ## Notes
 

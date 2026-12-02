@@ -167,7 +167,7 @@ class Engine:
         "printed": print orientation, each object kept at its own XY."""
         from .scene import display_mesh
 
-        shift: dict[str, np.ndarray] = {}
+        place: dict[str, Any] = {}
         plates: list[list[float]] = []
         if layout == "designed":
             scene = self._build(ref).scene
@@ -179,19 +179,19 @@ class Engine:
                 objs = _layout(scene, ref.profile(), "preview")
                 for o in objs:
                     for part in o.parts:
-                        shift[part.body.name] = (o.offset - o.origin).astype(np.float32)
+                        place[part.body.name] = o.place
                 corners = {o.plate: o.plate_origin for o in objs}
                 plates = [list(corners[k]) for k in sorted(corners)]
         bodies = []
         for b in scene.bodies:
             m = display_mesh(b, quality)
-            d = shift.get(b.name, np.zeros(3, np.float32))
+            at = place.get(b.name, lambda pts: pts)
             bodies.append({
                 "name": b.name, "color": b.color, "filament": b.filament, "role": b.role,
-                "positions": _b64((m.positions + d).astype(np.float32)),
+                "positions": _b64(at(m.positions).astype(np.float32)),
                 "indices": _b64(m.indices.astype(np.uint32)),
                 "face_ids": _b64(m.face_ids.astype(np.uint32)),
-                "edges": [_b64((e + d).astype(np.float32)) for e in m.edges],
+                "edges": [_b64(at(e).astype(np.float32)) for e in m.edges],
             })
         return {"bodies": bodies, "plates": plates}
 
@@ -213,18 +213,18 @@ class Engine:
             for f in rep.findings:
                 if f.severity in ("error", "warning"):
                     hl.setdefault(f.body, set()).update(f.faces)
-        shifts = None
+        places = None
         if layout == "printed" and len({b.object_name for b in scene.bodies}) > 1:
-            shifts = self._plate_shifts(scene, ref.profile())
+            places = self._plate_places(scene, ref.profile())
         return render_sheet(scene, tuple(views or ("iso", "front", "right", "top")), size, hl,
-                            shifts)
+                            places)
 
     @staticmethod
-    def _plate_shifts(scene: Scene, prof: Profile) -> dict[str, np.ndarray]:
-        """How far the 3MF's plate layout moves each body from where it is in `scene`."""
+    def _plate_places(scene: Scene, prof: Profile) -> dict[str, Any]:
+        """Where the 3MF's plate layout puts each body: name -> function moving its points."""
         from .export.threemf import _layout
 
-        return {p.body.name: o.offset - o.origin
+        return {p.body.name: o.place
                 for o in _layout(scene, prof, "preview") for p in o.parts}
 
     def strength(self, ref: ModelRef, picture: bool = False) -> dict[str, Any]:
@@ -436,8 +436,8 @@ class Engine:
             import io
 
             buf = io.BytesIO()
-            shifts = self._plate_shifts(scene, prof)     # the picture shows the plate
-            render_view(scene, "iso", 512, meshes=moved_meshes(scene, shifts)).save(buf, "PNG")
+            places = self._plate_places(scene, prof)     # the picture shows the plate
+            render_view(scene, "iso", 512, meshes=moved_meshes(scene, places)).save(buf, "PNG")
             kw = {"thumbnail": buf.getvalue(), "title": Path(ref.path).stem,
                   "settings": self._settings(scene, rep),
                   # (piece, height): the export puts each pause on that piece's plate
