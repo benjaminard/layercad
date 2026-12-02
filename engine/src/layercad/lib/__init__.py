@@ -1,4 +1,5 @@
 from .enclosure import Enclosure, enclosure, port, standoffs, vents
+from .everyday import french_cleat, honeycomb, keyhole, knurl
 from .flex import articulate, ball_joint, living_hinge, living_hinge_length
 from .frameworks import (GF_PITCH, GF_UNIT_H, gridfinity_baseplate, gridfinity_bin,
                          skadis_mount)
@@ -15,6 +16,7 @@ from .text import engrave, inlay, logo, text
 from .threads import ISO_COARSE, tap, thread_socket, thread_stud, threaded_rod
 
 __all__ = [
+    "french_cleat", "honeycomb", "keyhole", "knurl",
     "Enclosure", "enclosure", "port", "standoffs", "vents",
     "articulate", "ball_joint", "living_hinge", "living_hinge_length",
     "gear", "gear_distance", "gear_pair", "planet_counts", "planetary", "rack", "ring_gear",

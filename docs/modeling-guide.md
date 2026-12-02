@@ -214,6 +214,8 @@ the weakest spot, what would help, and a stress picture. It agrees with beam the
   (`examples/gear_bearing.py`).
 - `articulate(part, at=[...], axis="X")` cuts a solid into print-in-place links
   (`examples/flexi_fish.py`); `ball_joint()` and `living_hinge()` swivel and fold.
+- `keyhole("M4")`, `french_cleat(120)`, `honeycomb(80, 50)` and `knurl(30, 12)`: hang it up, make
+  it light, make it grippy.
 - `enclosure(90, 60, 25, lid="snap" | "screws")` makes a box and a lid that fits, with
   `standoffs`, `port` and `vents` to finish it (`examples/project_box.py`).
 

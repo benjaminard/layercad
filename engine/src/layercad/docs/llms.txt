@@ -129,6 +129,14 @@ case.box -= on(face(case.box, "+X"), at=(0, 3)) * port(12, 7)    opening for a p
 case.lid -= on(top(case.lid)) * vents(50, 30)
 return Scene(*case.bodies(color="#2C6FD3", lid_color="#E8E8E8"))  lid prints upside down
 
+## Hanging things up, grips, light panels
+part -= on(face(part, "-Y", "largest"), at=(0, 10)) * keyhole("M4")   hang on a screw: the part drops
+    onto it. Part must be ~1 mm thicker than the keyhole (M4: 9.5 mm); use two for a wide part
+wall, hung = french_cleat(120, thickness=12)   hooked together, wall at y=0: screw one to the wall,
+    build your part onto hung's front face. Groups apart; orientation=(90,0,0) / (-90,0,0)
+panel -= on(top(panel)) * honeycomb(80, 50, cell=8, wall=1.6)   whole hexagons, support-free on walls too
+knurl(d=30, h=12, twist=30)    a gripped cylinder (twist=0: straight grooves)
+
 ## Text, labels and logos (centred; sit on / cut below z=0; place with on(face))
 part += on(top(part)) * text("HELLO", size=8, height=0.8)      raised letters
 part -= on(top(part)) * engrave("HELLO", size=8, depth=0.6)    engraved

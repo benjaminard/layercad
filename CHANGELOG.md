@@ -8,6 +8,7 @@
   bearings that print assembled.
 - Flexi parts: `articulate` cuts any flat-bottomed shape into captive links; `ball_joint`,
   `living_hinge`.
+- Keyhole hangers, French cleats, honeycomb panels and knurled grips.
 - Cases: `enclosure` with a snap or screw lid, `standoffs`, `port`, `vents`.
 - `render_views` shows cutaways (`section:x`), sizes and hole diameters, and "printed" views
   lay the pieces out as on the plate instead of on top of each other.

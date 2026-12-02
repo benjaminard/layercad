@@ -12,6 +12,7 @@ Everything here is exported from `layercad/__init__.py` and documented for the A
 | `joints.py` | `pin_hinge(...)` (print-in-place), `hinge_swing(...)` (its moving leaf's `Swing`, for the `swing` check), `snap_hook(...)`, `peg(...)` |
 | `gears.py` | `gear()`, `gear_pair()`, `rack()`, `ring_gear()`, `planetary()` (prints assembled); involute flanks inset by half the sliding fit, so meshing gap = `fit("sliding")` |
 | `flex.py` | `articulate()` (flexi links: barrel knuckle in a C socket), `ball_joint()`, `living_hinge()` (length from `max_flex_strain`) |
+| `everyday.py` | `keyhole()` hangers, `french_cleat()`, `honeycomb()` panels, `knurl()` grips |
 | `enclosure.py` | `enclosure()` → `Enclosure(box, lid)`, `standoffs()`, `port()`, `vents()` |
 | `text.py` | `text()` raised, `engrave()` cut, `inlay()` flush second-colour letters, `logo()` from SVG; warns when strokes are thinner than the nozzle |
 | `magnets.py` | `magnet_pocket()` open or captive, `captive_nut()`, `MAGNETS` sizes; `match_captive()` lets the cavity check recognise sealed inserts and the exporter add a pause |

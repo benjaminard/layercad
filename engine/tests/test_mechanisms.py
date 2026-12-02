@@ -147,3 +147,45 @@ def test_enclosure_mistakes_are_explained():
         enclosure(50, 40, 20, lid="glue")
     with pytest.raises(ValueError, match="no mounting holes"):
         standoffs("aa_battery")
+
+
+def test_keyhole_takes_the_head_then_holds_it():
+    from layercad import Align, Cylinder, keyhole
+
+    plate = Box(40, 12, 60) - on(face(Box(40, 12, 60), "-Y")) * keyhole("M4", slot=10)
+    assert plate.is_valid and problems(Scene(Body(plate, name="p"))) == []
+    # an M4 screw sticking out of the wall, its head inside the plate
+    screw = Cylinder(2, 20, align=(Align.CENTER, Align.CENTER, Align.MIN)) + \
+        Cylinder(3.5, 4, align=(Align.CENTER, Align.CENTER, Align.MIN))
+
+    def at(up, back=0.0):
+        return Pos(0, -6 + 2 + 4.1 + 2.0 + back, up) * Rot(90, 0, 0) * screw
+
+    assert overlap(at(0), plate) < 0.01 and overlap(at(0, back=-9), plate) < 0.01    # in and out
+    assert overlap(at(10), plate) < 0.01                                             # slid up
+    assert overlap(at(10, back=-4), plate) > 2                                       # held there
+
+
+def test_french_cleat_hooks_and_lifts_off():
+    from layercad import french_cleat
+
+    wall, hung = french_cleat(100)
+    assert wall.distance_to(hung) == pytest.approx(fit("loose"), abs=0.02)
+    assert overlap(wall, Pos(0, 3, 0) * hung) > 100        # can't be pulled off the wall
+    assert overlap(wall, Pos(0, 0, 20) * hung) < 0.01      # lifts off
+    assert len(holes(wall)) == 2
+
+
+def test_honeycomb_leaves_whole_walls_and_stays_inside():
+    from layercad import honeycomb, knurl
+
+    tool = honeycomb(80, 50, cell=8, wall=1.6)
+    cells = tool.solids()
+    assert min(a.distance_to(b) for i, a in enumerate(cells[:6]) for b in cells[i + 1:]) == \
+        pytest.approx(1.6, abs=0.01)
+    size = tool.bounding_box().size
+    assert size.X <= 80 and size.Y <= 50
+    wall = Box(90, 4, 60) - on(face(Box(90, 4, 60), "-Y")) * tool
+    assert problems(Scene(Body(wall, name="w"))) == []      # corner up: no supports
+    grip = knurl(30, 12)
+    assert grip.is_valid and problems(Scene(Body(grip, name="g"))) == []

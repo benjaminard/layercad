@@ -20,6 +20,7 @@ from build123d import *  # noqa: F401,F403  (the modeling language)
 from .api import API_VERSION, Body, Load, Param, Params, PrintSettings, Scene, Swing
 from .lib import (
     Split, split_part, split_to_fit,
+    french_cleat, honeycomb, keyhole, knurl,
     Enclosure, enclosure, port, standoffs, vents,
     articulate, ball_joint, living_hinge, living_hinge_length,
     gear, gear_distance, gear_pair, planet_counts, planetary, rack, ring_gear,
