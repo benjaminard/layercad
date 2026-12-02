@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.6
 
 - 34 design tests for AI (23 new), scored on whether the part does its job: things fit
   inside, hole patterns match, angles are right. The runner no longer touches an open app.
