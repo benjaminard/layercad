@@ -38,7 +38,7 @@ Relative paths resolve against the workspace, and a bare name means a `.py` file
 | `restore` | `path, version` | puts a version back (saving the current one first); emits `file_changed` |
 | `build` | `model, checks?` | `{ok, params, values, bodies, warnings, logs, build_seconds, checks, checks_summary, summary}` or `{ok: false, error: {kind, message, line, hint, trace}, summary}` |
 | `meshes` | `model, quality?` | `{bodies: [{name, color, filament, role, positions, indices, face_ids, edges}]}` — base64 little-endian float32 / uint32 |
-| `render` | `model, views?, size?` | `{png_base64}` — contact sheet, check problems painted orange |
+| `render` | `model, views?, size?` | `{png_base64}` — contact sheet with dimensions, check problems painted orange; views include `section:x`, `section:y=12.5` |
 | `check` | `model` | `{verdict, profile, findings, summary}` |
 | `topology` | `model, body?, kind: faces/edges` | faces/edges with type, size, centre, normal and selector |
 | `selector` | `model, body, kind, index` | `{selector, type, area/length, flat}` for one picked face/edge |

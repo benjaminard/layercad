@@ -18,6 +18,8 @@ class Hole:
     d: float
     origin: np.ndarray   # a point on the axis
     axis: np.ndarray     # unit direction
+    sweep: float = 360.0                      # how much of the circle is there (degrees)
+    span: tuple[float, float] = (0.0, 0.0)    # its ends, measured along axis from origin
 
     def distance(self, other: "Hole") -> float | None:
         """Between two parallel holes' axes; None if they aren't parallel."""
@@ -28,7 +30,8 @@ class Hole:
 
 
 def holes(shape) -> list[Hole]:
-    """Round holes (concave cylindrical faces), one per hole and diameter."""
+    """Round holes (concave cylindrical faces), one per hole and diameter. Slot ends and
+    rounded inside corners (half a circle or less) aren't holes; teardrops and D holes are."""
     from OCP.BRepAdaptor import BRepAdaptor_Surface
 
     from .support.fixes import _is_hole
@@ -42,16 +45,22 @@ def holes(shape) -> list[Hole]:
                 continue
         except Exception:
             continue
-        cyl = BRepAdaptor_Surface(f.wrapped).Cylinder()
+        surf = BRepAdaptor_Surface(f.wrapped)
+        cyl = surf.Cylinder()
         p, a = cyl.Axis().Location(), cyl.Axis().Direction()
         h = Hole(2 * cyl.Radius(), np.array([p.X(), p.Y(), p.Z()]),
-                 np.array([a.X(), a.Y(), a.Z()]))
+                 np.array([a.X(), a.Y(), a.Z()]),
+                 float(np.degrees(surf.LastUParameter() - surf.FirstUParameter())),
+                 (surf.FirstVParameter(), surf.LastVParameter()))
         # a hole split into several faces (e.g. two half-cylinders) counts once
-        if any(abs(o.d - h.d) < 0.02 and abs(float(np.dot(o.axis, h.axis))) > 0.999
-               and np.linalg.norm(o.origin - h.origin) < 0.5 for o in out):
-            continue
-        out.append(h)
-    return out
+        twin = next((o for o in out if abs(o.d - h.d) < 0.02
+                     and abs(float(np.dot(o.axis, h.axis))) > 0.999
+                     and np.linalg.norm(o.origin - h.origin) < 0.5), None)
+        if twin:
+            twin.sweep += h.sweep
+        else:
+            out.append(h)
+    return [h for h in out if h.sweep > 185]
 
 
 def spacings(hs: list[Hole]) -> list[float]:

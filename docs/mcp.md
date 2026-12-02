@@ -29,7 +29,7 @@ Models are referred to by name: `"hook"` means `hook.py` in the models folder.
 | `read_model(name)` | Source of a model |
 | `write_model(name, code, params?)` | Write, build, return sizes + errors + print checks |
 | `build_model(name, params?, printer?, material?)` | Build and report |
-| `render_views(name, params?, views?)` | PNG views; print problems in orange |
+| `render_views(name, params?, views?)` | PNG views with sizes and hole diameters; print problems in orange; cuts with `section:x`, `section:z=4` |
 | `list_faces(name, body?)` / `list_edges(...)` | Geometry with ready-to-paste selectors |
 | `check_print(name, params?, printer?, material?)` | Print checks only |
 | `export_model(name, format=3mf, out?, ...)` | 3MF / STL / STEP into `exports/`; checks first |

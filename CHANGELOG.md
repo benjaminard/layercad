@@ -4,6 +4,14 @@
 
 - 31 design tests for AI (20 new), scored on whether the part does its job: things fit
   inside, hole patterns match, angles are right. The runner no longer touches an open app.
+- Gears that run as printed: `gear_pair`, `gear`, `rack`, `ring_gear`, and `planetary` gear
+  bearings that print assembled.
+- Flexi parts: `articulate` cuts any flat-bottomed shape into captive links; `ball_joint`,
+  `living_hinge`.
+- Cases: `enclosure` with a snap or screw lid, `standoffs`, `port`, `vents`.
+- `render_views` shows cutaways (`section:x`), sizes and hole diameters, and "printed" views
+  lay the pieces out as on the plate instead of on top of each other.
+- New starter models: gear bearing, flexi fish, project box.
 - Inlaid letters that sit close together are no longer reported as loose pieces.
 
 ## 0.1.5

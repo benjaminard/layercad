@@ -198,8 +198,9 @@ class Engine:
     def render(self, ref: ModelRef, views: list[str] | None = None, size: int = 420,
                highlight_checks: bool = True, layout: str = "designed") -> bytes:
         """Pictures of the model. layout "designed": as built (assemblies assembled);
-        "printed": each object as it lies on the bed. Print problems are found on the
-        printed scene either way and marked on the same faces."""
+        "printed": as the 3MF lays the objects out on the bed. Views can also be cuts
+        ("section:x", "section:z=5"). Print problems are found on the printed scene either
+        way and marked on the same faces."""
         from .scene.render import render_sheet
 
         printed = self.printed(ref)
@@ -211,7 +212,19 @@ class Engine:
             for f in rep.findings:
                 if f.severity in ("error", "warning"):
                     hl.setdefault(f.body, set()).update(f.faces)
-        return render_sheet(scene, tuple(views or ("iso", "front", "right", "top")), size, hl)
+        shifts = None
+        if layout == "printed" and len({b.object_name for b in scene.bodies}) > 1:
+            shifts = self._plate_shifts(scene, ref.profile())
+        return render_sheet(scene, tuple(views or ("iso", "front", "right", "top")), size, hl,
+                            shifts)
+
+    @staticmethod
+    def _plate_shifts(scene: Scene, prof: Profile) -> dict[str, np.ndarray]:
+        """How far the 3MF's plate layout moves each body from where it is in `scene`."""
+        from .export.threemf import _layout
+
+        return {p.body.name: o.offset - o.origin
+                for o in _layout(scene, prof, "preview") for p in o.parts}
 
     def check(self, ref: ModelRef) -> dict[str, Any]:
         rep = run_checks(self.printed(ref), ref.profile())

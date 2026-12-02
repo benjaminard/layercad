@@ -10,6 +10,9 @@ Everything here is exported from `layercad/__init__.py` and documented for the A
 | `holes.py` | `hole(d=… or screw="M3", fit=, depth=/through=, head="socket"/"countersunk")`, `insert_hole()`, `nut_trap()`, `SCREWS` table (ISO 273/4762/10642/4032 + common inserts) |
 | `threads.py` | `threaded_rod(size or d+pitch, length)`, `tap(part, at, size, depth)`, `thread_stud(z, …)` / `thread_socket(part, z, …)` (phase-matched pair for stacked parts that must line up screwed tight), `ISO_COARSE` (bd_warehouse IsoThread with FDM compensation) |
 | `joints.py` | `pin_hinge(...)` (print-in-place), `hinge_swing(...)` (its moving leaf's `Swing`, for the `swing` check), `snap_hook(...)`, `peg(...)` |
+| `gears.py` | `gear()`, `gear_pair()`, `rack()`, `ring_gear()`, `planetary()` (prints assembled); involute flanks inset by half the sliding fit, so meshing gap = `fit("sliding")` |
+| `flex.py` | `articulate()` (flexi links: barrel knuckle in a C socket), `ball_joint()`, `living_hinge()` (length from `max_flex_strain`) |
+| `enclosure.py` | `enclosure()` → `Enclosure(box, lid)`, `standoffs()`, `port()`, `vents()` |
 | `text.py` | `text()` raised, `engrave()` cut, `inlay()` flush second-colour letters, `logo()` from SVG; warns when strokes are thinner than the nozzle |
 | `magnets.py` | `magnet_pocket()` open or captive, `captive_nut()`, `MAGNETS` sizes; `match_captive()` lets the cavity check recognise sealed inserts and the exporter add a pause |
 | `remix.py` | `remix(path)`: STEP → solid, STL/3MF/OBJ → `MeshPart` (Manifold booleans, move/scale/trim, `at(side)` placement, `loosen_thread` for too-tight imported threads) |

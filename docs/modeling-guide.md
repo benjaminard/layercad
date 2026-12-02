@@ -191,6 +191,17 @@ The socket gets a lead-in chamfer and a 45° cone roof, so it prints without a b
 - Print-in-place parts must keep at least `fit("print_in_place")` of gap; the
   `fused_gaps` check enforces it.
 
+## Gears, flexi parts and boxes
+
+- `gear_pair(20, 40, module=1.5, thickness=8, bore=5)` gives two meshed gears; `gear`, `rack`,
+  `ring_gear` and `gear_distance` are the pieces. `helix=25` makes herringbone teeth.
+- `planetary(sun=12, planet=12, planets=4)` is a gear bearing that prints assembled
+  (`examples/gear_bearing.py`).
+- `articulate(part, at=[...], axis="X")` cuts a solid into print-in-place links
+  (`examples/flexi_fish.py`); `ball_joint()` and `living_hinge()` swivel and fold.
+- `enclosure(90, 60, 25, lid="snap" | "screws")` makes a box and a lid that fits, with
+  `standoffs`, `port` and `vents` to finish it (`examples/project_box.py`).
+
 ## Colours and multiple parts
 
 ```python

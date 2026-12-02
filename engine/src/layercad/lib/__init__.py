@@ -1,5 +1,8 @@
+from .enclosure import Enclosure, enclosure, port, standoffs, vents
+from .flex import articulate, ball_joint, living_hinge, living_hinge_length
 from .frameworks import (GF_PITCH, GF_UNIT_H, gridfinity_baseplate, gridfinity_bin,
                          skadis_mount)
+from .gears import gear, gear_distance, gear_pair, planetary, rack, ring_gear
 from .holes import SCREWS, THROUGH, hole, insert_hole, nut_trap, teardrop
 from .joints import hinge_swing, peg, pin_hinge, snap_hook
 from .magnets import MAGNETS, captive_nut, magnet_pocket
@@ -12,6 +15,9 @@ from .text import engrave, inlay, logo, text
 from .threads import ISO_COARSE, tap, thread_socket, thread_stud, threaded_rod
 
 __all__ = [
+    "Enclosure", "enclosure", "port", "standoffs", "vents",
+    "articulate", "ball_joint", "living_hinge", "living_hinge_length",
+    "gear", "gear_distance", "gear_pair", "planetary", "rack", "ring_gear",
     "Split", "split_part", "split_to_fit",
     "GF_PITCH", "GF_UNIT_H", "gridfinity_baseplate", "gridfinity_bin", "skadis_mount",
     "MeshPart", "remix", "remix_parts",

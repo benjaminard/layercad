@@ -105,8 +105,9 @@ from Ben's wishlist on 2026-11-29.
    Z; multi-plate layout; keyed puzzle joints and joints for curved cuts not yet): **Big parts.** Automatic splitting of anything too big, with strong connectors
    (dovetails, pins, keyed puzzle joints) that work whatever the shapes; plate layout and
    copies. (wishlist: joints to connect multiple pieces)
-9. **Print-in-place perfection and tolerances.** More mechanisms (ball joints, chains,
-   articulated parts); a checker that every moving part is free; a calibration wizard
+9. PARTLY DONE (gears and planetary sets, `articulate` flexi links, `ball_joint`,
+   `living_hinge`, swing check, fit calibration): **Print-in-place perfection and tolerances.**
+   A checker that every moving part is free; a calibration wizard
    that learns your printer's real fits from the fit test and stores them in your
    profile. (wishlist: print in place, tolerances)
 10. DONE: **Undo and history for AI edits.** (History panel in the app; `list_history` /
@@ -129,8 +130,7 @@ from Ben's wishlist on 2026-11-29.
 14. **OpenSCAD backend** (`.scad` with BOSL2).
 15. **Constraint 2D sketcher** (planegcs; sketches saved as code).
 16. **Polish.** Colour picker per body in the app (edits the code); Python autocomplete;
-    faster previews (parallel workers); browser demo; dimensioned and section views in
-    `render_views`. (wishlist: preview colour)
+    faster previews (parallel workers); browser demo. (wishlist: preview colour)
 
 ### Research (small, alongside)
 

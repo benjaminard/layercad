@@ -12,7 +12,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 from ..api import Scene
-from .tessellate import display_mesh
+from .tessellate import DisplayMesh, display_mesh, print_mesh
 
 # name -> (direction the camera looks FROM, up vector)
 VIEWS = {
@@ -25,6 +25,15 @@ VIEWS = {
     "bottom": ((0.0, 0.0, -1.0), (0, -1, 0)),
     "iso_back": ((-1.0, 1.0, 0.8), (0, 0, 1)),
 }
+
+# "section:x" cuts the model open across X through its middle ("section:x=12.5" elsewhere) and
+# looks at the cut: axis -> (camera direction, up, which side of the plane is kept)
+SECTIONS = {
+    "x": ((1.0, 0.0, 0.0), (0, 0, 1), -1.0),
+    "y": ((0.0, -1.0, 0.0), (0, 0, 1), 1.0),
+    "z": ((0.0, 0.0, 1.0), (0, 1, 0), -1.0),
+}
+CUT = 0xFFFFFFFF      # the face id of a cut surface
 
 BG = (245, 246, 248)
 EDGE = (30, 32, 38)
@@ -45,14 +54,80 @@ def _camera(view_dir, up):
     return np.stack([r, u, -f])  # rows: screen x, screen y, depth (towards viewer)
 
 
+def parse_section(view: str) -> tuple[str, float | None] | None:
+    """"section:x=12.5" -> ("x", 12.5); None if `view` isn't a section."""
+    if not view.startswith("section"):
+        return None
+    axis, _, pos = view.partition(":")[2].lower().partition("=")
+    try:
+        if axis not in SECTIONS:
+            raise ValueError
+        return axis, float(pos) if pos else None
+    except ValueError:
+        raise ValueError(f"bad section '{view}'; write section:x, section:y or section:z, "
+                         'optionally with a position in mm: "section:x=12.5"') from None
+
+
+def _cut_mesh(body, mesh: DisplayMesh, shift, axis: str, pos: float) -> DisplayMesh | None:
+    """The body with everything in front of the cut removed, the cut surface filled in."""
+    from ..checks import _manifold
+
+    i = "xyz".index(axis)
+    keep = SECTIONS[axis][2]
+    n = np.zeros(3)
+    n[i] = keep
+    tm = print_mesh(body, "preview").copy()
+    tm.apply_translation(shift)
+    try:
+        half = _manifold(tm).trim_by_plane(n.tolist(), keep * pos).to_mesh()
+    except ValueError:            # not a valid solid: show it uncut rather than not at all
+        return mesh
+    v, f = np.asarray(half.vert_properties)[:, :3], np.asarray(half.tri_verts).astype(np.uint32)
+    if not len(f):
+        return None
+    cap = (np.abs(v[f][:, :, i] - pos) < 1e-3).all(axis=1)
+    ids = np.where(cap, CUT, 0).astype(np.uint32)
+    # outline: the edges a cut triangle shares with one that isn't cut
+    e = np.sort(np.concatenate([f[cap][:, [0, 1]], f[cap][:, [1, 2]], f[cap][:, [2, 0]]]), axis=1)
+    uniq, count = np.unique(e, axis=0, return_counts=True) if len(e) else (e, np.zeros(0))
+    edges = [v[[a, b]] for a, b in uniq[count == 1]]
+    for poly in mesh.edges:
+        inside = keep * (poly[:, i] - pos) >= -1e-4
+        edges += [poly[k:k + 2] for k in range(len(poly) - 1) if inside[k] and inside[k + 1]]
+    return DisplayMesh(v.astype(np.float32), f, ids, edges)
+
+
 def render_view(scene: Scene, view: str = "iso", size: int = 480,
                 highlight: dict[str, set[int]] | None = None,
-                meshes: dict | None = None) -> Image.Image:
-    """Render one view. `highlight` maps body name -> face indices to paint orange."""
-    if view not in VIEWS:
-        raise ValueError(f"unknown view '{view}'; choose from {list(VIEWS)}")
-    R = _camera(*VIEWS[view])
+                meshes: dict | None = None, shifts: dict | None = None,
+                dims: bool = True) -> Image.Image:
+    """Render one view. `highlight` maps body name -> face indices to paint orange; `shifts`
+    says how far `meshes` were moved from where the scene has them. Flat-on views get their
+    overall sizes and hole diameters drawn in (`dims`)."""
+    section = parse_section(view)
+    if section is None and view not in VIEWS:
+        raise ValueError(f"unknown view '{view}'; choose from {list(VIEWS)}, or a cut: "
+                         "section:x, section:y=10, section:z")
+    R = _camera(*(SECTIONS[section[0]][:2] if section else VIEWS[view]))
     meshes = meshes or {b.name: display_mesh(b) for b in scene.bodies}
+    shifts = shifts or {}
+    bodies = [b for b in scene.bodies]
+    title = view
+    if section:
+        axis, pos = section
+        i = "xyz".index(axis)
+        pts = np.concatenate([m.positions for m in meshes.values()])
+        lo_, hi_ = float(pts[:, i].min()), float(pts[:, i].max())
+        if pos is None:
+            pos = (lo_ + hi_) / 2 + 1e-3        # a hair off centre: never along a seam
+        if not lo_ < pos < hi_:
+            raise ValueError(f"{view}: the model only reaches from {axis}={lo_:.1f} to {hi_:.1f}")
+        cut = {b.name: _cut_mesh(b, meshes[b.name], shifts.get(b.name, np.zeros(3)), axis, pos)
+               for b in bodies}
+        bodies = [b for b in bodies if cut[b.name] is not None]
+        meshes = {b.name: cut[b.name] for b in bodies}
+        highlight = None                        # face ids don't survive the cut
+        title = f"section {axis}={pos:.1f}"
     all_pts = np.concatenate([m.positions for m in meshes.values()])
     lo, hi = all_pts.min(0), all_pts.max(0)
     center = (lo + hi) / 2
@@ -70,7 +145,7 @@ def render_view(scene: Scene, view: str = "iso", size: int = 480,
         q = (p - center) @ R.T
         return np.stack([size / 2 + q[:, 0] * scale, size / 2 - q[:, 1] * scale, q[:, 2]], 1)
 
-    for body in scene.bodies:
+    for body in bodies:
         m = meshes[body.name]
         base = _hex(body.color)
         hl = (highlight or {}).get(body.name, set())
@@ -107,6 +182,11 @@ def render_view(scene: Scene, view: str = "iso", size: int = 480,
                 continue
             sub[win] = z[win]
             col = np.array([240, 140, 30], np.float32) if int(m.face_ids[t]) in hl else base
+            if section and m.face_ids[t] == CUT:      # hatched, like a drawing
+                stripe = ((xs + ys) % 9 < 1.6)[win]
+                img[ymin:ymax + 1, xmin:xmax + 1][win] = np.where(
+                    stripe[:, None], EDGE, 0.55 * base + 0.45 * 255)
+                continue
             img[ymin:ymax + 1, xmin:xmax + 1][win] = col * shade[t]
 
         # Edges, depth-tested with a small bias so they sit on top of their faces.
@@ -126,15 +206,79 @@ def render_view(scene: Scene, view: str = "iso", size: int = 480,
 
     out = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8))
     d = ImageDraw.Draw(out)
-    d.text((8, 6), view, fill=(90, 90, 100), font=ImageFont.load_default())
+    d.text((8, 6), title, fill=(90, 90, 100), font=ImageFont.load_default())
+    if dims and not view.startswith("iso"):
+        _dimensions(d, to_screen(all_pts.astype(np.float64)), R, scale, size)
+        if not section:
+            _hole_labels(d, bodies, shifts, R, to_screen, zbuf)
     return out
 
 
+INK = (20, 70, 160)
+
+
+def _dimensions(d: ImageDraw.ImageDraw, scr: np.ndarray, R, scale: float, size: int) -> None:
+    """Overall width and height, as on a drawing."""
+    font = ImageFont.load_default()
+    x0, x1 = float(scr[:, 0].min()), float(scr[:, 0].max())
+    y0, y1 = float(scr[:, 1].min()), float(scr[:, 1].max())
+    yb, xr = min(y1 + 12, size - 16), min(x1 + 10, size - 12)
+    for a, b in (((x0, yb), (x1, yb)), ((xr, y0), (xr, y1))):
+        d.line([a, b], fill=INK)
+    for x in (x0, x1):
+        d.line([(x, yb - 4), (x, yb + 4)], fill=INK)
+    for y in (y0, y1):
+        d.line([(xr - 4, y), (xr + 4, y)], fill=INK)
+    d.text(((x0 + x1) / 2, yb + 2), f"{(x1 - x0) / scale:.1f}", fill=INK, font=font, anchor="ma")
+    at, label = (min(xr, size - 18), (y0 + y1) / 2), f"{(y1 - y0) / scale:.1f}"
+    d.rectangle(d.textbbox(at, label, font=font, anchor="mm"), fill=BG)
+    d.text(at, label, fill=INK, font=font, anchor="mm")
+
+
+def _hole_labels(d: ImageDraw.ImageDraw, bodies, shifts, R, to_screen, zbuf) -> None:
+    """Diameters of the round holes seen end-on: one label per size ("4x d4.5")."""
+    from ..evalgeom import holes
+
+    groups: dict[float, list[np.ndarray]] = {}
+    for b in bodies:
+        if not b.is_brep or len(b.shape.faces()) > 400:
+            continue
+        for h in holes(b.shape):
+            if abs(float(h.axis @ R[2])) < 0.999:
+                continue
+            ends = to_screen(np.array([h.origin + h.axis * v + shifts.get(b.name, 0)
+                                       for v in h.span]))
+            p = ends[ends[:, 2].argmax()]               # the end nearer the camera
+            x, y = int(p[0]), int(p[1])
+            if 0 <= x < len(zbuf) and 0 <= y < len(zbuf) and zbuf[y, x] <= p[2] + 0.1:
+                groups.setdefault(round(h.d, 1), []).append(p)      # nothing in front of it
+    font = ImageFont.load_default()
+    used: list[float] = []
+    for dia, at in sorted(groups.items())[:8]:
+        spots = {(round(p[0]), round(p[1])) for p in at}
+        x, y = max(spots, key=lambda p: (p[0], -p[1]))
+        ty = y - 12
+        while any(abs(ty - u) < 11 for u in used):      # labels never sit on each other
+            ty -= 11
+        used.append(ty)
+        text = (f"{len(spots)}x " if len(spots) > 1 else "") + f"d{dia:g}"
+        d.line([(x, y), (x + 10, ty + 5)], fill=INK)
+        box = d.textbbox((x + 12, ty), text, font=font)
+        d.rectangle(box, fill=BG)
+        d.text((x + 12, ty), text, fill=INK, font=font)
+
+
 def render_sheet(scene: Scene, views=("iso", "front", "right", "top"), size: int = 420,
-                 highlight: dict[str, set[int]] | None = None) -> bytes:
-    """A 2x2 (or 1xN) contact sheet of views as PNG bytes, with overall dimensions."""
+                 highlight: dict[str, set[int]] | None = None,
+                 shifts: dict[str, np.ndarray] | None = None) -> bytes:
+    """A 2x2 (or 1xN) contact sheet of views as PNG bytes, with overall dimensions. `shifts`
+    moves bodies first (mm), e.g. to their places on the plate."""
     meshes = {b.name: display_mesh(b) for b in scene.bodies}
-    imgs = [render_view(scene, v, size, highlight, meshes) for v in views]
+    for name, by in (shifts or {}).items():
+        m = meshes[name]
+        m.positions = m.positions + np.asarray(by, np.float32)
+        m.edges = [e + np.asarray(by, np.float32) for e in m.edges]
+    imgs = [render_view(scene, v, size, highlight, meshes, shifts) for v in views]
     cols = 2 if len(imgs) == 4 else len(imgs)
     rows = (len(imgs) + cols - 1) // cols
     sheet = Image.new("RGB", (cols * size, rows * size + 24), BG)

@@ -340,3 +340,45 @@ def test_inlaid_letters_close_together_are_not_loose_pieces(tmp_path):
         f.write_text(src.format(cut=cut))
         b = Engine().build(ModelRef.from_dict({"path": str(f)}))
         assert any(x["check"] == "fused_gaps" for x in b["checks"]["findings"]) is bad, b["summary"]
+
+
+def test_section_views_show_the_inside():
+    import numpy as np
+
+    from layercad import Body, Box, Scene
+    from layercad.scene.render import BG, render_view
+
+    scene = Scene(Body(Box(40, 40, 40) - Box(20, 60, 20), name="tube", color="#FF0000"))
+    solid = np.asarray(render_view(scene, "right", 200, dims=False))
+    cut = np.asarray(render_view(scene, "section:y=5", 200, dims=False))
+    assert tuple(solid[100, 100]) != BG                 # closed side
+    assert tuple(cut[100, 100]) == BG                   # the cut shows the hole through it
+    assert tuple(cut[40, 100]) != BG
+    with pytest.raises(ValueError, match="section:x"):
+        render_view(scene, "section:q", 100)
+    with pytest.raises(ValueError, match="only reaches"):
+        render_view(scene, "section:x=90", 100)
+
+
+def test_holes_ignore_slot_ends_and_inside_corners():
+    from layercad import Axis, Box, Cylinder, Pos, SlotOverall, extrude, fillet
+    from layercad.evalgeom import holes
+
+    part = Box(60, 40, 5) - extrude(SlotOverall(20, 4), 20, both=True) - Pos(20, 0, 0) * Cylinder(3, 20)
+    assert [round(h.d, 2) for h in holes(part)] == [6.0]
+    tray = Box(40, 40, 20) - Pos(0, 0, 3) * fillet(Box(30, 30, 20).edges().filter_by(Axis.Z), 4)
+    assert holes(tray) == []
+
+
+def test_printed_renders_lay_pieces_side_by_side(tmp_path):
+    """An assembled kit used to be drawn with every piece on top of the others."""
+    from layercad.engine import Engine, ModelRef
+
+    f = tmp_path / "kit.py"
+    f.write_text("from layercad import *\n\ndef model():\n    return Scene(\n"
+                 "        Body(Box(30, 30, 5), name='a', group='a'),\n"
+                 "        Body(Pos(0, 0, 5) * Box(30, 30, 5), name='b', group='b'))\n")
+    e, r = Engine(), ModelRef.from_dict({"path": str(f)})
+    s = e._plate_shifts(e.printed(r), r.profile())
+    assert abs(s["a"][0] - s["b"][0]) >= 30 or abs(s["a"][1] - s["b"][1]) >= 30
+    assert e.render(r, layout="printed")[:4] == b"\x89PNG"

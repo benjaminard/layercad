@@ -234,9 +234,12 @@ async def build_model(name: str, params: dict | None = None, printer: str | None
 async def render_views(name: str, params: dict | None = None,
                        views: list[str] | None = None, layout: str = "designed") -> list:
     """Render the model from several angles (default iso, front, right, top) so you can see
-    it. Faces with print problems are orange. Other views: back, left, bottom, iso_back.
+    it. Faces with print problems are orange; flat-on views show overall sizes and hole
+    diameters. Other views: back, left, bottom, iso_back.
+    Cuts show the inside (wall thickness, pockets, clearances between parts):
+    "section:x" (through the middle), "section:y=12.5", "section:z=4".
     layout "designed" (default) shows the model as built, assemblies assembled;
-    "printed" shows each object as it will lie on the bed (print orientation)."""
+    "printed" shows the pieces as they will lie on the bed."""
     m = _model(name, params, None, None)
     b = await _call("build", {**m, "checks": False})
     if not b["ok"]:

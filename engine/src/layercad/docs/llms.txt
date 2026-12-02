@@ -20,7 +20,8 @@ def model(p):                         # p.width, p.screw ...
 
 ## The workflow (use the tools, don't guess)
 1. write_model -> it builds and returns errors, sizes and print checks.
-2. render_views -> LOOK at the picture. Orange faces are print problems.
+2. render_views -> LOOK at the picture. Orange faces are print problems. Look inside too:
+   views=["section:x", "section:z=5"] shows walls, pockets and gaps between parts.
 3. list_faces / list_edges -> get selectors for "this face" / "these edges".
 4. Fix, rebuild, re-render. export_model runs print checks before writing a file.
 5. slice_check (or export_model, which includes it) slices every piece with a real slicer:
@@ -100,6 +101,32 @@ snap_hook(length=10, width=6, catch=1)        cantilever snap-fit standing on z=
 peg(d=5, h=6)                                 chamfered peg on z=0
 hole(d=5, depth=7, fit="snug")                matching hole: d + 2*fit + shrink compensation
 Print-in-place parts must keep >= fit("print_in_place") gaps (the fused_gaps check).
+
+## Gears (involute, thinned so they run at the textbook centre distance)
+a, b = gear_pair(20, 40, module=1.5, thickness=8, bore=5, helix=0, at=0)   A at the origin, B
+    meshed at gear_distance(20, 40, 1.5) in direction `at` degrees; give each Body its own group
+gear(24, module=2, thickness=8, bore=5, helix=25, bore_fit="sliding", hub=(12, 5))
+    outside diameter = (teeth + 2) * module. bore_fit="press" for a motor shaft. helix=15..30
+    makes herringbone teeth (mates need opposite signs). Module >= 1 on a 0.4 nozzle.
+rack(12, module=1.5, thickness=8), ring_gear(48, module=1.5, thickness=8)
+sun, planets, ring = planetary(sun=12, planet=12, planets=4, thickness=12, bore=8)
+    prints assembled (gear bearing / reduction); (sun + ring teeth) must divide by planets
+
+## Flexible and swivelling parts
+part = articulate(part, at=[-30, 0, 30], axis="X", angle=30)   flexi toys, chains, straps: cuts
+    any flat-bottomed solid into captive links that print in place (>= 4 mm thick and about
+    12 mm wide at each cut; cuts 15+ mm apart). One Body holds all links.
+ball, socket = ball_joint(d=12)     snap-in swivel, two pieces, each standing on z=0
+living_hinge(width=60, angle=90)    thin folding strip with a plate on each side, its length
+    from the material's strain limit (PETG / TPU; PLA cracks after a while)
+
+## Boxes, cases and lids (use this instead of drawing a lid by hand)
+case = enclosure(90, 60, 25, wall=2, lid="snap")     INSIDE clear size; lid="screws" (corner posts,
+    inserts=True for heat-set inserts). Change case.box and case.lid with += and -=.
+case.box += case.floor * standoffs("raspberry_pi_4", height=5)   or standoffs([(x, y), ...], screw="M3")
+case.box -= on(face(case.box, "+X"), at=(0, 3)) * port(12, 7)    opening for a plug, support-free
+case.lid -= on(top(case.lid)) * vents(50, 30)
+return Scene(*case.bodies(color="#2C6FD3", lid_color="#E8E8E8"))  lid prints upside down
 
 ## Text, labels and logos (centred; sit on / cut below z=0; place with on(face))
 part += on(top(part)) * text("HELLO", size=8, height=0.8)      raised letters

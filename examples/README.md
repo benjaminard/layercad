@@ -13,6 +13,9 @@ and expects clean print checks), so keep them printable.
 | `fridge_magnet.py` | captive magnets: sealed pockets + automatic pause in the 3MF |
 | `gridfinity_bin.py` | Gridfinity bin with a custom AA battery pocket (`size()`, `solid=True`) |
 | `big_sign.py` | a sign longer than the bed, split into pieces with alignment pins |
+| `gear_bearing.py` | `planetary()`: a gear bearing that prints assembled, three colours |
+| `flexi_fish.py` | `articulate()`: any flat-bottomed shape becomes a flexi toy |
+| `project_box.py` | `enclosure()` with standoffs, ports and vents for a Raspberry Pi |
 | `fit_test.py` | calibration coupon: one hole per named fit plus a test peg |
 
 Run one: `cd engine && uv run layercad build ../examples/jar.py`, or open the folder
