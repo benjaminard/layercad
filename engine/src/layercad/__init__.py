@@ -17,7 +17,7 @@ A model file is plain Python:
 
 from build123d import *  # noqa: F401,F403  (the modeling language)
 
-from .api import API_VERSION, Body, Param, Params, PrintSettings, Scene, Swing
+from .api import API_VERSION, Body, Load, Param, Params, PrintSettings, Scene, Swing
 from .lib import (
     Split, split_part, split_to_fit,
     Enclosure, enclosure, port, standoffs, vents,

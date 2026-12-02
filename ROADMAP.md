@@ -83,6 +83,10 @@ from Ben's wishlist on 2026-11-29.
    grades) and per-part materials with compatibility checks. (wishlist: embedded infill,
    embedded materials)
 
+3b. DONE 2026-12-02: **Will it hold?** `strength_check` (strength.py): stress simulation of the
+   part as printed, and what would help. Next: several load cases, measured strengths per
+   filament, and a real break test to calibrate it (nothing has been broken on purpose yet).
+
 ### Tier 2: what people actually print
 
 4. DONE (drag-and-drop, `import_model`, `remix()`): **Import, remix and edit.** STL / 3MF / STEP in (drag and drop, `import_model` tool),

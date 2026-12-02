@@ -42,6 +42,10 @@ class Material:
     slicer_filament_alt: tuple[str, ...] = ()
     # how far a thin printed strip can bend again and again (living hinges, roll-up doors)
     max_flex_strain: float = 0.025
+    # typical printed stiffness and tensile strength (MPa), along and across the layers
+    modulus_mpa: float = 2000.0
+    strength_mpa: float = 30.0
+    strength_z_mpa: float = 18.0
 
 
 @dataclass(frozen=True)
@@ -137,6 +141,8 @@ def materials() -> dict[str, Material]:
             slicer_filament=d.get("slicer_filament", ""), slicer_type=d.get("slicer_type", ""),
             slicer_filament_alt=tuple(d.get("slicer_filament_alt", ())),
             max_flex_strain=d.get("max_flex_strain", 0.025),
+            modulus_mpa=d.get("modulus_mpa", 2000.0), strength_mpa=d.get("strength_mpa", 30.0),
+            strength_z_mpa=d.get("strength_z_mpa", 18.0),
         )
         for k, d in _load_dir("materials").items()
     }

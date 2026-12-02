@@ -191,6 +191,21 @@ The socket gets a lead-in chamfer and a 45° cone roof, so it prints without a b
 - Print-in-place parts must keep at least `fit("print_in_place")` of gap; the
   `fused_gaps` check enforces it.
 
+## Will it hold?
+
+Say what holds the part and what pulls on it, with faces of the finished shape in the pose it's
+used in:
+
+```python
+Body(hook, name="hook", fixed=screw_seats, loads=[Load(seat_face, kg=5)])
+```
+
+`strength_check` (or "Will it hold?" in the app) simulates it as printed: solid perimeters, sparse
+infill, and bonds between layers that are weaker than the plastic. It reports the breaking load,
+the weakest spot, what would help, and a stress picture. It agrees with beam theory within about
+5%; the real uncertainty is the plastic and the print, so aim for 3x the load. See
+`examples/load_hook.py`.
+
 ## Gears, flexi parts and boxes
 
 - `gear_pair(20, 40, module=1.5, thickness=8, bore=5)` gives two meshed gears; `gear`, `rack`,

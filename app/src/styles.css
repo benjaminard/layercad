@@ -133,3 +133,4 @@ ol.steps { margin: 4px 0 6px 18px; padding: 0; font-size: 12px; }
 .cut-bar span { min-width: 120px; font-variant-numeric: tabular-nums; }
 .blocked { border-color: var(--err); }
 .blocked pre { white-space: pre-wrap; font-size: 11px; max-height: 180px; overflow: auto; color: var(--muted); }
+.strength img { width: 100%; border-radius: 6px; margin-top: 6px; }

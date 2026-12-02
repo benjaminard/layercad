@@ -98,6 +98,36 @@ def _vec(v, what: str) -> tuple[float, float, float]:
 
 
 @dataclass
+class Load:
+    """A weight or push on a body, for strength_check.
+
+    Load(face(hook, "+Z", "smallest"), kg=3)                 hangs or rests there, pulling down
+    Load(tab_face, newtons=20, direction=(1, 0, 0))          a push along +X
+
+    `where` is a face (or a list of faces) of the finished part.
+    """
+
+    where: Any
+    kg: float | None = None
+    newtons: float | None = None
+    direction: tuple[float, float, float] = (0.0, 0.0, -1.0)
+
+    def __post_init__(self) -> None:
+        if (self.kg is None) == (self.newtons is None):
+            raise ValueError("Load: give kg= or newtons=")
+        if self.force <= 0:
+            raise ValueError("Load: the force must be more than zero; turn it with direction=")
+        n = sum(c * c for c in self.direction) ** 0.5
+        if n < 1e-9:
+            raise ValueError("Load: direction is a vector like (0, 0, -1)")
+        self.direction = tuple(float(c) / n for c in self.direction)
+
+    @property
+    def force(self) -> float:
+        return float(self.newtons if self.newtons is not None else self.kg * 9.81)
+
+
+@dataclass
 class Body:
     """One printable piece.
 
@@ -124,6 +154,10 @@ class Body:
     # A hinged part (door, lid): how it moves in the assembly. The `swing` check turns it
     # through its range and reports what it hits. In scene (assembled) coordinates.
     swing: Swing | None = None
+    # For strength_check: the faces that hold the part (around screw holes, a clamped end)
+    # and what pulls on it. In scene coordinates, taken from the finished shape.
+    fixed: Any = None
+    loads: list[Load] | None = None
 
     def __post_init__(self) -> None:
         if self.swing is not None and not isinstance(self.swing, Swing):

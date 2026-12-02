@@ -40,6 +40,7 @@ Relative paths resolve against the workspace, and a bare name means a `.py` file
 | `meshes` | `model, quality?` | `{bodies: [{name, color, filament, role, positions, indices, face_ids, edges}]}` — base64 little-endian float32 / uint32 |
 | `open_in_slicer` | `model, slicer?, force?` | exports `exports/<model>.3mf` and opens it in the printer's slicer; like `export` plus `opened_in` |
 | `sweep` | `model` | tries every parameter at its limits: `{tested, broken: [{params, kind, problem}], summary}` |
+| `strength` | `model, picture?` | stress simulation of bodies with `fixed`/`loads`: `{bodies: [{factor, breaks_kg, at, across_layers, moves_mm, verdict, png_base64?}], summary}` |
 | `render` | `model, views?, size?` | `{png_base64}` — contact sheet with dimensions, check problems painted orange; views include `section:x`, `section:y=12.5` |
 | `check` | `model` | `{verdict, profile, findings, summary}` |
 | `topology` | `model, body?, kind: faces/edges` | faces/edges with type, size, centre, normal and selector |

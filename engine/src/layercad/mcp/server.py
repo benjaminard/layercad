@@ -371,6 +371,19 @@ async def import_model(file_path: str, name: str | None = None) -> str:
 
 
 @mcp.tool()
+async def strength_check(name: str, params: dict | None = None) -> list:
+    """Will it hold? Simulates the part as printed (walls, infill, weaker layer bonds) under the
+    loads the model declares, and returns roughly how many kg break it, where, whether the
+    layers would pull apart, and a stress picture. The model says what holds it and what pulls:
+    Body(hook, name="hook", fixed=[faces around the screw holes], loads=[Load(face(hook, "+Z",
+    "smallest"), kg=5)]). Use it for hooks, brackets, shelves, clamps: anything that carries
+    weight. Ask the user how much it has to hold. It's an estimate: aim for 3x or more."""
+    r = await _call("strength", {**_model(name, params, None, None), "picture": True})
+    return [Image(data=base64.b64decode(b["png_base64"]), format="png") for b in r["bodies"]] + \
+        [r["summary"]]
+
+
+@mcp.tool()
 async def test_parameters(name: str) -> str:
     """Try every parameter at its minimum, maximum and each option, and report the settings
     where the model stops building or printing. Run it before finishing any model with

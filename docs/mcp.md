@@ -38,6 +38,7 @@ Models are referred to by name: `"hook"` means `hook.py` in the models folder.
 | `list_history(name)` | Earlier versions (saved before every change by you, Claude, a fix, or an outside editor) |
 | `restore_version(name, version?)` | Undo: restore a version (default: undo the last change); the current one is kept |
 | `open_in_app(name)` | Show the model in the app (starts the app if needed) |
+| `strength_check(name, params?)` | Stress simulation: how many kg break it, where, and a stress picture |
 | `test_parameters(name)` | Builds and checks the model at every parameter's limits and options |
 | `open_in_slicer(name, slicer?)` | Export a 3MF and open it in Bambu Studio / OrcaSlicer / PrusaSlicer |
 

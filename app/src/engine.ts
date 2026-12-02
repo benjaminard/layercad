@@ -59,6 +59,11 @@ export type SupportPlan = {
   summary: string;
 };
 
+export type Strength = {
+  bodies: { body: string; verdict: string; factor: number; breaks_kg: number; load_kg: number; png_base64?: string }[];
+  summary: string;
+};
+
 export type ModelErrorInfo = {
   kind: string;
   message: string;
@@ -79,6 +84,7 @@ export type BuildResult =
       build_seconds: number;
       checks: { verdict: string; findings: Finding[]; supports: Supports };
       orientation: Record<string, number[]>;
+      has_loads?: boolean;
       print_settings: { summary: string };
       summary: string;
     };

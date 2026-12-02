@@ -328,6 +328,9 @@ def model():
                     printers()[res["checks"]["profile"]["printer"]].slicer
                 res["opened_in"] = open_in_slicer(res["exported"], slicer)
             return res
+        if method == "strength":
+            return await self.call_worker("strength", ref, picture=params.get("picture", False),
+                                          timeout=300)
         if method == "sweep":
             return await self.call_worker("sweep", ref, timeout=400)
         if method == "slice":  # big kits take a while: one slicer run per piece

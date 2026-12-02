@@ -116,6 +116,7 @@ class Engine:
             "values": r.values,
             "bodies": [_body_info(b) for b in self.printed(ref).bodies],
             "orientation": _orientations(r.scene),
+            "has_loads": any(b.loads for b in r.scene.bodies),     # strength() has work to do
             "warnings": r.warnings,
             "logs": r.logs[-4000:],
             "build_seconds": round(r.seconds, 3),
@@ -225,6 +226,58 @@ class Engine:
 
         return {p.body.name: o.offset - o.origin
                 for o in _layout(scene, prof, "preview") for p in o.parts}
+
+    def strength(self, ref: ModelRef, picture: bool = False) -> dict[str, Any]:
+        """Simulate every body that says how it's held and loaded (Body(fixed=, loads=))."""
+        from .scene.orient import matrix
+        from .scene.render import heat_sheet
+        from .strength import analyse
+
+        scene = self._build(ref).scene
+        todo = [b for b in scene.bodies if b.loads]
+        if not todo:
+            raise ValueError(
+                "this model doesn't say what it has to hold. Add to its Body: "
+                'fixed=[faces that hold it], loads=[Load(face(part, "+Z", "smallest"), kg=3)], '
+                "with faces taken from the finished part (after the last cut).")
+        prof = ref.profile()
+        settings = self._settings(scene, run_checks(self.printed(ref), prof, only=["bed_contact"]))
+        turns = _orientations(scene)
+        out = []
+        for b in todo:
+            up = matrix(tuple(turns.get(b.object_name, (0, 0, 0)))).T @ np.array([0.0, 0.0, 1.0])
+            r = analyse(b, prof, settings, up)
+            d = r.to_dict()
+            if r.factor < 3:
+                d["options"] = self._stronger(b, prof, settings, up, r.factor)
+                if d["options"]:
+                    d["summary"] += "\nWithout changing the shape: " + "; ".join(
+                        f"{o['what']} -> {o['factor']:.1f}x" for o in d["options"]) + "."
+            if picture:
+                d["png_base64"] = base64.b64encode(
+                    heat_sheet(scene, b.name, r.centres, r.used)).decode()
+            out.append(d)
+        return {"bodies": out, "summary": "\n\n".join(d["summary"] for d in out)}
+
+    @staticmethod
+    def _stronger(body, prof: Profile, settings: dict[str, Any], up: np.ndarray,
+                  now: float) -> list[dict[str, Any]]:
+        """What other print settings or another way up would do for a part that's too weak."""
+        from .api import PrintSettings
+        from .strength import analyse
+
+        strong = PrintSettings("strong").resolved()
+        tries: list[tuple[str, dict[str, Any], np.ndarray]] = []
+        if strong["walls"] > settings["walls"] or strong["infill"] > settings["infill"]:
+            tries.append(('PrintSettings("strong")', strong, up))
+        for i, name in enumerate("XYZ"):
+            if abs(up[i]) < 0.9:
+                tries.append((f"layers stacked along {name}", settings, np.eye(3)[i]))
+        solid = {**settings, "walls": max(8, 2 * settings["walls"])}
+        tries.append((f"PrintSettings(walls={solid['walls']})", solid, up))
+        out = [{"what": w, "factor": round(analyse(body, prof, s, u, limit=9000).factor, 2)}
+               for w, s, u in tries]
+        return sorted((o for o in out if o["factor"] > 1.15 * now), key=lambda o: -o["factor"])
 
     def sweep(self, ref: ModelRef, seconds: float = 90.0) -> dict[str, Any]:
         """Try every parameter at its limits (and each option), one at a time, then all the

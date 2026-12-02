@@ -7,6 +7,12 @@ slicer_filament = "Generic PCTG"
 slicer_type = "PCTG"
 max_flex_strain = 0.045   # repeated bending a thin strip survives (roll-up doors)
 
+# Printed strength for strength_check, typical and on the careful side (brands and print
+# settings vary by 20-30%): stiffness, and tensile strength along and across the layers.
+modulus_mpa = 1700
+strength_mpa = 35
+strength_z_mpa = 24
+
 [fits]
 press = 0.08
 snug = 0.15

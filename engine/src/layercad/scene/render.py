@@ -100,10 +100,11 @@ def _cut_mesh(body, mesh: DisplayMesh, shift, axis: str, pos: float) -> DisplayM
 def render_view(scene: Scene, view: str = "iso", size: int = 480,
                 highlight: dict[str, set[int]] | None = None,
                 meshes: dict | None = None, shifts: dict | None = None,
-                dims: bool = True) -> Image.Image:
+                dims: bool = True, tints: dict | None = None) -> Image.Image:
     """Render one view. `highlight` maps body name -> face indices to paint orange; `shifts`
     says how far `meshes` were moved from where the scene has them. Flat-on views get their
-    overall sizes and hole diameters drawn in (`dims`)."""
+    overall sizes and hole diameters drawn in (`dims`). `tints` gives a body's triangles
+    their own colours (body name -> (triangles, 3) array)."""
     section = parse_section(view)
     if section is None and view not in VIEWS:
         raise ValueError(f"unknown view '{view}'; choose from {list(VIEWS)}, or a cut: "
@@ -182,6 +183,8 @@ def render_view(scene: Scene, view: str = "iso", size: int = 480,
                 continue
             sub[win] = z[win]
             col = np.array([240, 140, 30], np.float32) if int(m.face_ids[t]) in hl else base
+            if tints and body.name in tints:
+                col = tints[body.name][t]
             if section and m.face_ids[t] == CUT:      # hatched, like a drawing
                 stripe = ((xs + ys) % 9 < 1.6)[win]
                 img[ymin:ymax + 1, xmin:xmax + 1][win] = np.where(
@@ -296,6 +299,50 @@ def render_sheet(scene: Scene, views=("iso", "front", "right", "top"), size: int
     d.text((8, rows * size + 6),
            f"overall {dims[0]:.1f} x {dims[1]:.1f} x {dims[2]:.1f} mm (X x Y x Z)",
            fill=(60, 60, 70), font=ImageFont.load_default())
+    buf = io.BytesIO()
+    sheet.save(buf, "PNG", optimize=True)
+    return buf.getvalue()
+
+
+HEAT = np.array([(70, 110, 190), (90, 180, 170), (235, 205, 80), (235, 130, 40), (200, 30, 30)],
+                np.float32)
+
+
+def heat_sheet(scene: Scene, name: str, centres: np.ndarray, used: np.ndarray,
+               views=("iso", "iso_back"), size: int = 480) -> bytes:
+    """Pictures of one body coloured by how much of its strength each place uses: blue is
+    idle, red is where it would break first (colours are relative to the worst spot)."""
+    from scipy.spatial import cKDTree
+
+    body = scene.body(name)
+    m = display_mesh(body)
+    # small triangles, so the colours follow the stress and not the tessellation
+    import trimesh
+
+    v, f, index = trimesh.remesh.subdivide_to_size(
+        m.positions, m.indices.astype(np.int64),
+        max_edge=float(np.ptp(m.positions, axis=0).max()) / 45, return_index=True)
+    fine = DisplayMesh(np.asarray(v, np.float32), np.asarray(f, np.uint32), m.face_ids[index],
+                       m.edges)
+    _, near = cKDTree(centres).query(v[f].mean(1), k=4)
+    rel = np.clip(used[near].mean(1) / max(float(used.max()), 1e-9), 0, 1) * (len(HEAT) - 1)
+    i = np.minimum(rel.astype(int), len(HEAT) - 2)
+    col = HEAT[i] + (HEAT[i + 1] - HEAT[i]) * (rel - i)[:, None]
+    one = Scene(body)
+    imgs = [render_view(one, v_, size, None, {name: fine}, dims=False, tints={name: col})
+            for v_ in views]
+    sheet = Image.new("RGB", (size * len(imgs), size + 28), BG)
+    for k, im in enumerate(imgs):
+        sheet.paste(im, (k * size, 0))
+    d = ImageDraw.Draw(sheet)
+    for x in range(200):
+        r = x / 199 * (len(HEAT) - 1)
+        j = min(int(r), len(HEAT) - 2)
+        d.line([(60 + x, size + 8), (60 + x, size + 20)],
+               fill=tuple(int(c) for c in HEAT[j] + (HEAT[j + 1] - HEAT[j]) * (r - j)))
+    font = ImageFont.load_default()
+    d.text((8, size + 8), "relaxed", fill=(60, 60, 70), font=font)
+    d.text((268, size + 8), "where it breaks first", fill=(60, 60, 70), font=font)
     buf = io.BytesIO()
     sheet.save(buf, "PNG", optimize=True)
     return buf.getvalue()

@@ -12,6 +12,9 @@ engine/                     Python package `layercad` (uv project, Python 3.12)
     backends/   run model files -> Scene      — build123d today; OpenSCAD next
     scene/      tessellation + PNG renderer   — B-rep -> triangles, pictures for the AI
     checks/     print checks -> Findings      — overhang, walls, cavity, gaps, ...
+    strength.py will it hold? finite-element estimate of the part as printed
+    sandbox.py  what model code may do (no network, programs or file writes)
+    evalgeom.py geometry questions for evals and drawings (fits inside? hole spacing? lean?)
     export/     3MF (Bambu/Orca), STL, STEP
     lib/        the print layer for model authors: holes, fits, threads, joints, placement,
                 selectors, text, magnets, remix (import), split, frameworks (Gridfinity, SKADIS)

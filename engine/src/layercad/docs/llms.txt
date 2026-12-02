@@ -187,6 +187,13 @@ A 5 mm brim is added automatically for tall parts on small bases (brim=0 turns i
 PrintSettings("strong", load=(0, 0, -1))   direction of the main force in model coords:
     layers are weak when pulled apart, so checks warn (layer_strength) and
     make_support_free orients the part so the load runs along the layers.
+Will it hold? Declare what holds the part and what pulls on it, then run strength_check:
+    Body(hook, name="hook", fixed=[face(hook, "-Y", "largest")],
+         loads=[Load(face(hook, "+Z", "smallest"), kg=5)])       direction=(0, 0, -1) by default
+    Faces come from the FINISHED part, in the pose it's used in. fixed = what the screws or wall
+    really hold. It reports the breaking load, the weakest spot and whether layers pull apart
+    there: aim for 3x the load. Thicker at the inside corner (height counts squared), a fillet
+    there, PrintSettings("strong") and layers along the load are what help.
 Materials: pla petg abs asa pctg pc pla_cf petg_cf pa_cf tpu (list_printers_and_materials).
 
 ## Support-free printing

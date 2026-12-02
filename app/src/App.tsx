@@ -6,6 +6,7 @@ import EditorWorker from "monaco-editor/esm/vs/editor/editor.worker?worker";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   engine,
+  type Strength,
   type SupportPlan,
   type BuildResult,
   type Finding,
@@ -60,6 +61,8 @@ export default function App() {
   // the slicer check (OrcaSlicer): print time, grams, cost, supports
   const [slice, setSlice] = useState<{ summary: string; time_s: number; weight_g: number; cost: number;
     support_g: number } | null>(null);
+  const [strength, setStrength] = useState<Strength | null>(null);   // will it hold?
+  const [testing, setTesting] = useState(false);
   const [slicing, setSlicing] = useState(false);
   // fit calibration (the fit gauge): measured fits per printer + material + nozzle
   type Cal = { printer: string; material: string; nozzle: number; measured: string | null;
@@ -201,7 +204,20 @@ export default function App() {
     setPlan(null);
     setHistory(null);
   }, [path]);
-  useEffect(() => setSlice(null), [path, code, params, printer, material]);
+  useEffect(() => {
+    setSlice(null);
+    setStrength(null);
+  }, [path, code, params, printer, material]);
+  const runStrength = async () => {
+    setTesting(true);
+    try {
+      setStrength(await engine.call<Strength>("strength", { model: ref(true), picture: true }));
+    } catch (e) {
+      flash(String(e).replace("Error: ", "").replace("ValueError: ", ""));
+    } finally {
+      setTesting(false);
+    }
+  };
   useEffect(() => {
     if (!connected) return;
     engine.call<Cal>("calibration", { printer, material }).then(setCal).catch(() => {});
@@ -809,6 +825,26 @@ export default function App() {
                   </button>
                 )}
               </div>
+              {result.has_loads && (
+                <div className="slice-line">
+                  {strength ? (
+                    strength.bodies.map((b) => (
+                      <div key={b.body} className="strength" title={strength.summary}>
+                        <div className={`finding ${b.factor >= 3 ? "info" : b.factor >= 2 ? "warning" : "error"}`}>
+                          <b>{b.body}</b> holds about {b.breaks_kg.toFixed(b.breaks_kg < 10 ? 1 : 0)} kg before
+                          breaking: {b.factor.toFixed(1)}× its {b.load_kg.toFixed(1)} kg load ({b.verdict}).
+                        </div>
+                        {b.png_base64 && <img src={`data:image/png;base64,${b.png_base64}`} alt="Where it is stressed" />}
+                      </div>
+                    ))
+                  ) : (
+                    <button className="link" disabled={testing} onClick={runStrength}
+                            title="Simulate it under the load the model declares (an estimate)">
+                      {testing ? "Simulating…" : "Will it hold?"}
+                    </button>
+                  )}
+                </div>
+              )}
               <div className={`support-badge ${result.checks.supports.needed ? "need" : "ok"}`}>
                 {result.checks.supports.needed
                   ? `Needs supports under ${Math.round(result.checks.supports.area_mm2)} mm²`

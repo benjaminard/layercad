@@ -16,6 +16,7 @@ and expects clean print checks), so keep them printable.
 | `gear_bearing.py` | `planetary()`: a gear bearing that prints assembled, three colours |
 | `flexi_fish.py` | `articulate()`: any flat-bottomed shape becomes a flexi toy |
 | `project_box.py` | `enclosure()` with standoffs, ports and vents for a Raspberry Pi |
+| `load_hook.py` | `Load` and `fixed`: a hook that can be strength-checked |
 | `fit_test.py` | calibration coupon: one hole per named fit plus a test peg |
 
 Run one: `cd engine && uv run layercad build ../examples/jar.py`, or open the folder
