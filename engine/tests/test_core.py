@@ -471,3 +471,22 @@ def test_turning_pieces_saves_a_plate():
         assert got[:2] == pytest.approx(m.extents[:2])
     boxes = [(o.parts[0].mesh.bounds[:, :2] + o.offset[:2]) for o in mixed]
     assert (boxes[0][0] >= boxes[1][1]).any() or (boxes[1][0] >= boxes[0][1]).any()
+
+
+def test_fits_between_assembled_pieces_are_measured(tmp_path):
+    from layercad.engine import Engine, ModelRef
+
+    f = tmp_path / "peg.py"
+    f.write_text("from layercad import *\nparams = Params(gap=Param(0.2, min=-0.5, max=3))\n\n"
+                 "def model(p):\n"
+                 "    block = Box(30, 30, 20) - Cylinder(5 + p.gap, 30)\n"
+                 "    return Scene(Body(block, name='block', group='block'),\n"
+                 "                 Body(Cylinder(5, 30), name='peg', group='peg'))\n")
+
+    def fits(gap):
+        return Engine().fits(ModelRef.from_dict({"path": str(f), "params": {"gap": gap}}))
+
+    r = fits(0.2)
+    assert r["pairs"][0]["gap_mm"] == pytest.approx(0.2, abs=0.02) and "sliding" in r["summary"]
+    assert "overlap" in fits(-0.2)["summary"]
+    assert fits(2)["pairs"] == [] and "assembled positions" in fits(2)["summary"]

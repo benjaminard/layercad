@@ -26,7 +26,9 @@ from ..server.app import Hub, read_state
 
 INSTRUCTIONS = """LayerCAD designs 3D-printable parts as Python (build123d) code.
 Read the guide first (get_api_docs, or the layercad://guide resource).
-Loop: write_model -> render_views (look at it) -> fix -> check_print -> export_model.
+Loop: write_model -> render_views (look at it, cut it open) -> fix -> check_print -> export_model.
+Before calling it done, prove it: measure_fits (pieces that go together), strength_check (carries
+weight), test_parameters (has sliders). write_model says which apply.
 Refer to models by name ("hook"). Units are mm, Z is up, the bed is XY.
 When the user wants to see or print the result: open_in_app / open_in_slicer.
 Never open LayerCAD's http://127.0.0.1 address in a browser: open_in_app shows the user the
@@ -150,9 +152,10 @@ Before modeling, make sure you know (ask the user only for what's missing and ma
    colours if it's multi-colour.
 5. What they'll want to tweak later: make those Params.
 
-Then: get_api_docs once; write_model; render_views and actually look; check_print; if
-supports are needed run make_support_free; fix every error and warning you can; then
-show it (open_in_app) and offer open_in_slicer. Finish with the part's size, what it
+Then: get_api_docs once; write_model; render_views and actually look, inside too (section:x);
+check_print; if supports are needed run make_support_free; fix every error and warning you can.
+Prove it: measure_fits if pieces go together, strength_check if it carries weight (declare the load
+they told you), test_parameters for the sliders. Then show it (open_in_app) and offer open_in_slicer. Finish with the part's size, what it
 fits, the parameters they can change, and anything that needs their judgement."""
 
 
@@ -202,7 +205,27 @@ async def write_model(name: str, code: str, params: dict | None = None) -> str:
     print checks. Returns build errors with line numbers, part sizes and check findings."""
     w = await _call("write_model", {"path": name, "code": code})
     r = await _call("build", _model(w["path"], params, None, None))
-    return f"Saved {w['path']}.\n" + r["summary"]
+    return f"Saved {w['path']}.\n" + r["summary"] + _next_steps(r, code)
+
+
+CARRIES = ("hook", "bracket", "shelf", "mount", "hang", "holder", "clamp", "handle", "stand")
+
+
+def _next_steps(r: dict, code: str) -> str:
+    """Which tools would prove this particular model right."""
+    if not r["ok"]:
+        return ""
+    steps = ['render_views (try views=["iso", "front", "section:x", "section:y"])']
+    if len({b["group"] for b in r["bodies"]}) > 1:
+        steps.append("measure_fits: its pieces have to go together")
+    if r.get("has_loads"):
+        steps.append("strength_check: it declares a load")
+    elif any(w in code.lower() for w in CARRIES):
+        steps.append("if it carries weight, declare fixed= and loads=[Load(...)] on its Body and run "
+                     "strength_check")
+    if r["params"]:
+        steps.append("test_parameters, when the shape is right")
+    return "\nNext: " + "; ".join(steps) + "."
 
 
 @mcp.tool()
@@ -381,6 +404,24 @@ async def strength_check(name: str, params: dict | None = None) -> list:
     r = await _call("strength", {**_model(name, params, None, None), "picture": True})
     return [Image(data=base64.b64decode(b["png_base64"]), format="png") for b in r["bodies"]] + \
         [r["summary"]]
+
+
+@mcp.tool()
+async def publish_package(name: str, params: dict | None = None) -> str:
+    """Make a folder with everything needed to post a model on MakerWorld or Printables: the 3MF
+    with colours and settings, an STL per piece, cover pictures (assembled, plate, cutaway) and a
+    description with sizes, print time, filament and what's adjustable. Nothing is uploaded: the
+    user looks it over and posts it themselves."""
+    return (await _call("publish", _model(name, params, None, None)))["summary"]
+
+
+@mcp.tool()
+async def measure_fits(name: str, params: dict | None = None) -> str:
+    """The smallest gap between every two pieces where the model puts them, and what fit that is
+    (press, snug, sliding, loose). Use it on anything with a lid, pegs, or parts that go together:
+    it measures the real geometry instead of trusting the code. Pieces must be modelled in their
+    assembled positions. To see where, look at a cut: render_views(views=["section:x"])."""
+    return (await _call("fits", _model(name, params, None, None)))["summary"]
 
 
 @mcp.tool()

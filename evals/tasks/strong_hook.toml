@@ -1,0 +1,9 @@
+prompt = "A wall hook for a heavy bag, 8 kg, screwed on with two M4 countersunk screws. Check that it's strong enough."
+[expect]
+max_errors = 0
+support_free = true
+min_strength = 3
+load_kg_min = 8
+holes = [{d_min = 4.2, d_max = 5.2, count = 2}]
+size_max = [60, 90, 140]
+volume_max = 90000

@@ -3,7 +3,7 @@ from layercad import *
 
 params = Params(
     lid=Param("snap", options=["snap", "screws"]),
-    height=Param(24, min=20, max=50, help="inside height"),
+    height=Param(29, min=28, max=50, help="inside height; the USB ports need 28"),
     vents_on=Param(True, help="cooling slots in the lid"),
 )
 

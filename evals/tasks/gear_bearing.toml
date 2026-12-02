@@ -1,0 +1,7 @@
+prompt = "A fidget gear bearing about 60 mm across that prints assembled in one go and spins."
+[expect]
+max_errors = 0
+support_free = true
+solids_min = 5
+size_min = [45, 45, 6]
+size_max = [80, 80, 25]

@@ -259,6 +259,67 @@ class Engine:
             out.append(d)
         return {"bodies": out, "summary": "\n\n".join(d["summary"] for d in out)}
 
+    def publish(self, ref: ModelRef, out: str) -> dict[str, Any]:
+        """A folder ready to post on MakerWorld or Printables (see publish.py)."""
+        from .publish import make_package
+
+        return make_package(self, ref, Path(out))
+
+    def fits(self, ref: ModelRef, within: float = 1.0) -> dict[str, Any]:
+        """The gap between every two pieces that come within `within` mm where the model puts
+        them (the assembled pose), and which fit that is on this printer and material."""
+        from .checks import _manifold
+        from .scene import print_mesh
+
+        prof = ref.profile()
+        groups: dict[str, list] = {}
+        for b in self._build(ref).scene.bodies:
+            if b.role == "part":
+                groups.setdefault(b.object_name if b.group else b.name, []).append(b)
+        mf, box = {}, {}
+        for g, bodies in groups.items():
+            try:
+                parts = [_manifold(print_mesh(b, "export")) for b in bodies]
+            except ValueError:
+                continue
+            m = parts[0]
+            for p in parts[1:]:
+                m = m + p
+            mf[g], box[g] = m, np.array(m.bounding_box())
+        named = sorted((prof.fit(k), k.replace("_", " ")) for k in prof.material.fits)
+        pairs = []
+        names = list(mf)
+        for i, a in enumerate(names):
+            for b in names[i + 1:]:
+                if (box[a][:3] - box[b][3:] > within).any() or (box[b][:3] - box[a][3:] > within).any():
+                    continue
+                over = float((mf[a] ^ mf[b]).volume())
+                gap = 0.0 if over > 0.05 else round(float(mf[a].min_gap(mf[b], within)), 3)
+                if over > 0.05:
+                    what = f"overlap by {over:.1f} mm^3: they can't be there at the same time"
+                elif gap >= within - 1e-6:
+                    continue
+                elif gap < 0.02:
+                    play = _play(mf[a], mf[b], over)
+                    what = "touch; " + (f"{b} can move " + ", ".join(
+                        f"{d} {v:.2f} mm" if v < 1 else f"{d} freely" for d, v in play.items() if v > 0)
+                        if any(play.values()) else f"{b} can't move at all")
+                    stuck = [d for d, v in play.items() if v == 0]
+                    if stuck and len(stuck) < 6:
+                        what += f", not {', '.join(stuck)}"
+                else:
+                    near = min(named, key=lambda t: abs(t[0] - gap))
+                    what = f"come within {gap:.2f} mm: " + (
+                        "tighter than a press fit" if gap < named[0][0] - 0.02 else
+                        "looser than any named fit" if gap > named[-1][0] + 0.08 else
+                        f"about a {near[1]} fit ({near[0]:.2f})")
+                pairs.append({"a": a, "b": b, "gap_mm": gap, "overlap_mm3": round(over, 2),
+                              "summary": f"{a} and {b} {what}"})
+        lines = [p["summary"] for p in pairs] or [
+            "No two pieces come near each other where the model puts them. To measure fits, return "
+            "the pieces in their assembled positions (each with its own group= and orientation=)."]
+        return {"pairs": pairs, "summary": "\n".join(lines)}
+
     @staticmethod
     def _stronger(body, prof: Profile, settings: dict[str, Any], up: np.ndarray,
                   now: float) -> list[dict[str, Any]]:
@@ -458,6 +519,22 @@ class Engine:
             except Exception as e:  # no slicer, no presets: the export still stands
                 result["summary"] += f"\n(No slicer check: {e})"
         return result
+
+
+def _play(a, b, rest: float) -> dict[str, float]:
+    """How far piece b can slide each way (mm, 1 = at least 1 mm) before it runs into a."""
+    out = {}
+    for i, axis in enumerate("XYZ"):
+        for sign in (1, -1):
+            free = 0.0
+            for d in (0.04, 0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.75, 1.0):
+                v = [0.0, 0.0, 0.0]
+                v[i] = sign * d
+                if float((a ^ b.translate(v)).volume()) - rest > 0.02:
+                    break
+                free = d
+            out[f"{'+' if sign > 0 else '-'}{axis}"] = free
+    return out
 
 
 def _orientations(scene: Scene) -> dict[str, list[float]]:

@@ -331,6 +331,11 @@ def model():
         if method == "strength":
             return await self.call_worker("strength", ref, picture=params.get("picture", False),
                                           timeout=300)
+        if method == "publish":
+            out = Path(ref["path"]).parent / "exports" / f"{Path(ref['path']).stem}-publish"
+            return await self.call_worker("publish", ref, out=str(out), timeout=600)
+        if method == "fits":
+            return await self.call_worker("fits", ref)
         if method == "sweep":
             return await self.call_worker("sweep", ref, timeout=400)
         if method == "slice":  # big kits take a while: one slicer run per piece

@@ -59,7 +59,7 @@ from Ben's wishlist on 2026-11-29.
 
 ### Tier 1: quality foundation (makes everything after it measurably better)
 
-1. **AI evals + requirement briefs.** MOSTLY DONE: 31 tasks with reference solutions (CI
+1. **AI evals + requirement briefs.** MOSTLY DONE: 34 tasks with reference solutions (CI
    scores them 100%), functional expectations (`evalgeom.py`: holds, hole_spacing, lean…),
    `layercad eval`, `evals/run_agent.py`, MCP prompt `design_part`.
    Next: the first real agent run (needs `claude` logged in on the command line), keep the
@@ -121,8 +121,8 @@ from Ben's wishlist on 2026-11-29.
 
 ### Tier 3: sharing and reach
 
-11. **Export anywhere.** MakerWorld-ready package (multi-plate 3MF, cover images,
-    print profile, description, license) plus opening their upload page; OrcaSlicer and
+11. PARTLY DONE (`publish_package`: 3MF, STLs, pictures, description): **Export anywhere.**
+    Still to do: opening the upload page; OrcaSlicer and
     PrusaSlicer exports verified. (wishlist)
 12. **Public release.** Publish to PyPI, docs site,
     gallery; then flip the repo public.

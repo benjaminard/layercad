@@ -1,0 +1,7 @@
+prompt = "An articulated flexi snake, about 150 mm long, that prints in one piece and wiggles."
+[expect]
+max_errors = 0
+support_free = true
+solids_min = 5
+size_min = [130, 10, 4]
+size_max = [220, 80, 30]

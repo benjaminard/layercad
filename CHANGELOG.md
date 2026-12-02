@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- 31 design tests for AI (20 new), scored on whether the part does its job: things fit
+- 34 design tests for AI (23 new), scored on whether the part does its job: things fit
   inside, hole patterns match, angles are right. The runner no longer touches an open app.
 - Gears that run as printed: `gear_pair`, `gear`, `rack`, `ring_gear`, and `planetary` gear
   bearings that print assembled.
@@ -21,6 +21,10 @@
   and `strength_check` simulates it as printed: how many kg break it, where, whether the layers
   pull apart, with a stress picture. Also in the app ("Will it hold?").
 - The 3MF turns pieces a quarter turn when that saves a plate or is the only way they fit.
+- `measure_fits`: the real gap between every two pieces as assembled, named as a fit, and how far
+  a lid can move each way. `write_model` now tells Claude which checks prove a model right.
+- `publish_package`: a folder with the 3MF, STLs, pictures and description for MakerWorld or
+  Printables.
 - `test_parameters`: tries every slider at its limits and says which settings break the model.
 - Model code can no longer use the network, start programs, or write and delete files.
 - New starter models: gear bearing, flexi fish, project box, load hook.

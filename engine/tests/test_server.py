@@ -140,3 +140,30 @@ def test_open_in_slicer_exports_and_opens_the_printers_slicer(client, monkeypatc
     monkeypatch.setattr(opener, "_mac_app", lambda s: None)
     with pytest.raises(RuntimeError, match="isn't in your Applications"):
         opener.open_in_slicer("x.3mf", "orca")
+
+
+def test_write_model_suggests_the_checks_that_apply():
+    from layercad.mcp.server import _next_steps
+
+    one = {"ok": True, "bodies": [{"group": "a"}], "params": [], "has_loads": False}
+    assert "measure_fits" not in _next_steps(one, "a vase") and "section:x" in _next_steps(one, "")
+    kit = {**one, "bodies": [{"group": "box"}, {"group": "lid"}], "params": [1], "has_loads": True}
+    s = _next_steps(kit, "")
+    assert "measure_fits" in s and "strength_check" in s and "test_parameters" in s
+    assert "fixed=" in _next_steps(one, '"""A wall hook"""')
+    assert _next_steps({"ok": False}, "") == ""
+
+
+def test_publish_package_has_everything_and_credits_remixes(tmp_path):
+    from layercad.engine import Engine, ModelRef
+
+    f = tmp_path / "project_box.py"
+    shutil.copy(EX / "project_box.py", f)
+    r = Engine().publish(ModelRef.from_dict({"path": str(f)}), str(tmp_path / "out"))
+    assert r["ok"] and {"project_box.3mf", "cover.png", "plate.png", "inside.png", "description.md",
+                        "stl/box.stl", "stl/lid.stl"} <= set(r["files"])
+    text = (tmp_path / "out/description.md").read_text()
+    assert "No supports needed" in text and "Raspberry Pi" in text and "Credit" not in text
+    f.write_text(f.read_text() + "\n# remix('x.stl') would need credit\n")
+    Engine().publish(ModelRef.from_dict({"path": str(f)}), str(tmp_path / "out"))
+    assert "Credit them" in (tmp_path / "out/description.md").read_text()

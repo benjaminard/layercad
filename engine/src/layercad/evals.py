@@ -27,6 +27,8 @@ Expectations (all optional):
     solids_min = 2                     separate solids (print-in-place parts stay free)
     intent = ["watertight"]            print settings intent is one of these
     works_with = [{rod = 12}]          also builds, with no print errors, with these params
+    min_strength = 3                   strength_check: every loaded body holds 3x its load
+    load_kg_min = 8                    ... and the model declares at least this load
     text = true                        has engraved/embossed text (many small faces)
     captive_inserts = 2                sealed magnet/nut pockets recognised (print pauses)
     volume_max = 50000                 mm^3, to catch solid blocks where a shell was asked
@@ -166,6 +168,17 @@ def score(task: dict[str, Any], model_path: str | Path, engine: Engine | None = 
     if "intent" in ex:
         got = scene.print_settings.intent if scene.print_settings else "standard"
         check(got in ex["intent"], f"print settings for {' or '.join(ex['intent'])} (got {got})")
+    if "min_strength" in ex:
+        try:
+            s = e.strength(ref)["bodies"]
+        except ValueError as err:
+            check(False, f"can be strength-checked ({str(err)[:100]})")
+        else:
+            worst = min(x["factor"] for x in s)
+            check(worst >= ex["min_strength"], f"holds {ex['min_strength']}x its load (got {worst})")
+            if "load_kg_min" in ex:
+                kg = max(x["load_kg"] for x in s)
+                check(kg >= ex["load_kg_min"] - 0.01, f"designed for {ex['load_kg_min']} kg (got {kg})")
     for over in ex.get("works_with", []):
         v = e.build(ModelRef.from_dict({"path": str(model_path), "printer": task.get("printer"),
                                         "material": task.get("material"), "params": over}))
