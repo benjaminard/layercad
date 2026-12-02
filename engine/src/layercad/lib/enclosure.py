@@ -69,7 +69,8 @@ def enclosure(length: float, width: float, height: float, *, wall: float = 2.0,
 
     lid="snap": a skirt with ridges that click into grooves (snap = mm of grip per side; more
     holds tighter). lid="screws": countersunk screws into corner posts, which stand outside the
-    clear space; inserts=True sizes the posts for heat-set inserts.
+    clear space; inserts=True sizes the posts for heat-set inserts. radius rounds the upright
+    corners, as far as the inside space allows.
     """
     prof = profile()
     if min(length, width, height) < 8:
@@ -97,7 +98,10 @@ def enclosure(length: float, width: float, height: float, *, wall: float = 2.0,
         il, iw = length + 2 * (skirt + gap), width + 2 * (skirt + gap)
         ih = height
     ol, ow, oh = il + 2 * wall, iw + 2 * wall, ih + wall
-    ri = max(0.0, radius - wall)
+    # Corners only as round as leaves the inside clear (and the corner posts whole); a rounder
+    # outside over a squarer inside would leave the corners too thin.
+    ri = min(max(0.0, radius - wall), 0.9 * post if post else 3.0 * (skirt + gap))
+    radius = min(radius, ri + wall) if radius >= 1 else 0.0
     box = _rr(ol, ow, radius, oh)
     box = chamfer([e for e in box.edges().group_by(Axis.Z)[0]], 0.4)     # no elephant's foot
     box -= _rr(il, iw, ri, ih + 1, wall)

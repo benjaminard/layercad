@@ -169,12 +169,13 @@ def rack(teeth: int, module: float = 1.5, thickness: float = 8, *, back: float =
 
 
 def ring_gear(teeth: int, module: float = 1.5, thickness: float = 8, *, wall: float = 4,
-              helix: float = 0, backlash: float | None = None) -> Part:
+              helix: float = 0, backlash: float | None = None, tip: float = 0.8) -> Part:
     """An internal gear (teeth pointing in) on z=0, with a gap on +X. A pinion runs inside it
-    at module * (ring teeth - pinion teeth) / 2, with the same helix sign."""
+    at module * (ring teeth - pinion teeth) / 2, with the same helix sign. tip: how far the teeth
+    reach in past the pitch circle, in modules (shorter for pinions under 12 teeth)."""
     teeth = _check(teeth, module, least=20)
     rp = teeth * module / 2
-    cut = _outline(teeth, module, -_thin(backlash), rp + 1.25 * module, rp - 0.8 * module)
+    cut = _outline(teeth, module, -_thin(backlash), rp + 1.25 * module, rp - tip * module)
     body = Cylinder(rp + 1.25 * module + wall, thickness, align=_MIN)
     return Part((body - _raise(cut, thickness, rp, helix)).wrapped)
 
@@ -208,7 +209,8 @@ def planetary(sun: int = 12, planet: int = 12, planets: int = 4, module: float =
                          f"planets; use {ok} planets or other tooth counts")
     c = gear_distance(sun, planet, module)
     # every flank gets half the print-in-place gap, so the set can't fuse
-    play = 2 * profile().fit("print_in_place")
+    # (slanted teeth come closer than their end view shows, hence the cosine)
+    play = 2 * profile().fit("print_in_place") / math.cos(math.radians(helix))
     s = gear(sun, module, thickness, bore, helix=helix, backlash=play)
     one = gear(planet, module, thickness, planet_bore, helix=-helix, backlash=play)
     ps = []
@@ -220,7 +222,7 @@ def planetary(sun: int = 12, planet: int = 12, planets: int = 4, module: float =
     # the ring's gap must meet the first planet's outer tooth
     turn = (planet - 1) / 2 * 360 / ring
     r = Rot(0, 0, turn) * ring_gear(ring, module, thickness, wall=wall, helix=-helix,
-                                    backlash=play)
+                                    backlash=play, tip=0.8 if planet >= 12 else 0.6)
     from .joints import _compound
 
     return s, _compound(*ps), r

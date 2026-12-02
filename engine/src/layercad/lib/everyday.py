@@ -57,6 +57,10 @@ def keyhole(screw: str = "M4", *, head_d: float | None = None, slot: float = 8,
     shoulder += extrude(flank, slot, dir=(0, 1, 0))
     room = run(Pos(0, 0, -plate - lean) * Cylinder(head / 2, deep, align=_TOP)) + \
         Pos(0, slot / 2, -plate - lean) * Box(head, slot, deep, align=_TOP)
+    # a 45 degree peak at the top end, so the pocket needs no support in an upright wall
+    c, up = head / 2 / math.sqrt(2), slot + head / 2 * math.sqrt(2)
+    peak = Polygon((-c, slot + c), (c, slot + c), (0, up), align=None)
+    room += Pos(0, 0, -total) * extrude(peak, deep, dir=(0, 0, 1))
     return Part((entry + neck + shoulder + room).wrapped)
 
 

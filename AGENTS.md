@@ -143,6 +143,7 @@ function, a tool, a guide rule), add a test, and add a row here.
 | Gear pair eval | No gear library; hand-made involutes bind at the textbook distance | `gear_pair`, `planetary`…: flanks thinned by the sliding fit; tests roll them through the mesh |
 | Gear bearing example | Four slider settings broke it, unnoticed | `test_parameters` / `Engine.sweep` tries every parameter's limits |
 | Gear pair eval | Hand-made gears meshed with 0.05 mm of gap, unnoticed | `measure_fits` measures every pair of pieces as assembled |
+| 236 random settings | Big corner radii made lids collide; M6 keyhole needed support; small planets too tight | fixed, with the failing settings as tests; fuzz new library functions the same way (print pose, checks, `best_hold`) |
 | Project box | "As printed" pictures drew every piece on top of the others | `render_views(layout="printed")` uses the 3MF's plate layout |
 | Key tag eval | Inlaid letters 0.04 mm apart were called loose pieces | `fused_gaps` skips solids set into a neighbouring body |
 | Phone stand eval | The reference leaned at 86 deg, not 65, and scored 100% | functional eval expectations (`holds`, `lean`, `hole_spacing`, …) |

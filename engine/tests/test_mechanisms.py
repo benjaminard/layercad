@@ -189,3 +189,28 @@ def test_honeycomb_leaves_whole_walls_and_stays_inside():
     assert problems(Scene(Body(wall, name="w"))) == []      # corner up: no supports
     grip = knurl(30, 12)
     assert grip.is_valid and problems(Scene(Body(grip, name="g"))) == []
+
+
+# Settings that broke these when they were tried with a few hundred random ones.
+@pytest.mark.parametrize("kw", [
+    dict(length=43.1, width=110.1, height=34.9, wall=2.1, lid="screws", radius=12, screw="M3"),
+    dict(length=135.9, width=64.7, height=39.4, wall=1.6, lid="screws", radius=11.2, screw="M4"),
+    dict(length=146.3, width=41.1, height=15.5, wall=2.0, lid="snap", radius=11.3),
+    dict(length=40, width=30, height=20, lid="snap", radius=0.2)])
+def test_enclosures_with_any_corner_radius(kw):
+    from layercad.scene.orient import as_printed
+
+    case = enclosure(**kw)
+    scene = Scene(*case.bodies())
+    assert problems(as_printed(scene)) == [] and assembly_collisions(scene) == []
+    inside = [kw["length"], kw["width"], kw["height"] - (5 if kw["lid"] == "snap" else 0)]
+    assert best_hold([print_mesh(scene.bodies[0], "preview")], inside) == 5
+
+
+def test_big_keyholes_and_small_planets_print_clean():
+    from layercad import keyhole
+
+    block = Box(50, 20, 60) - on(face(Box(50, 20, 60), "-Y")) * keyhole("M6")
+    assert problems(Scene(Body(block, name="b"))) == []
+    sun, planets, ring = planetary(14, 8, 4, 1.7, 8)
+    assert problems(Scene(Body(sun, name="s"), Body(planets, name="p"), Body(ring, name="r"))) == []

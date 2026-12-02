@@ -4,7 +4,10 @@
 problem you don't fix, add it to Known issues. It's how the next person (or AI session)
 picks up where you stopped.
 
-Last updated: 2026-11-29 (overnight session).
+Last updated: 2026-12-02 (overnight session, on branch `overnight-2026-12-02`, not merged or
+released; see CHANGELOG "Unreleased"). Before releasing: look at the new app controls on screen
+(Known issues, first item). Worth printing first: the fit gauge, then `gear_bearing` and
+`flexi_fish`, whose gaps are measured in software but haven't been printed.
 
 ## Done
 
