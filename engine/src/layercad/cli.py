@@ -84,10 +84,6 @@ def desktop_app() -> Path | None:
     return None
 
 
-def app_contains_me(app: Path) -> bool:
-    return app in Path(sys.executable).resolve().parents
-
-
 def focus_model(st: dict, model: str) -> None:
     """Tell the running app to show a model."""
     import asyncio
@@ -106,7 +102,8 @@ def focus_model(st: dict, model: str) -> None:
 
 
 def show(st: dict, model: str | None = None) -> None:
-    """Bring the running app forward: the desktop window, or a browser tab."""
+    """Bring the running app forward: the desktop window if it's installed (never a browser
+    then), else a browser tab."""
     # The app window shows whichever engine is running, so prefer it whenever it's
     # installed, even for an engine started from a terminal.
     app = st.get("desktop_app") if st.get("desktop_app") and Path(st["desktop_app"]).exists() \
@@ -281,10 +278,10 @@ def main(argv: list[str] | None = None) -> int:
         st_ = running_server()
         if st_:
             show(st_, model)
-            print(f"LayerCAD is already running: {app_url(st_['port'])}")
+            print("LayerCAD is already running.")
             return 0
         app = desktop_app()
-        if app and not app_contains_me(app):
+        if app:  # also when this Python is the app's own: the app starts the engine (`serve`)
             launch(model)
             print(f"Opened {app}")
             return 0

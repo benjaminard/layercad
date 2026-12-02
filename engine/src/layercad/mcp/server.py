@@ -31,7 +31,9 @@ INSTRUCTIONS = """LayerCAD designs 3D-printable parts as Python (build123d) code
 Read the guide first (get_api_docs, or the layercad://guide resource).
 Loop: write_model -> render_views (look at it) -> fix -> check_print -> export_model.
 Refer to models by name ("hook"). Units are mm, Z is up, the bed is XY.
-When the user wants to see or print the result: open_in_app / open_in_slicer."""
+When the user wants to see or print the result: open_in_app / open_in_slicer.
+Never open LayerCAD's http://127.0.0.1 address in a browser: open_in_app shows the user the
+app, and app_snapshot shows you what it displays."""
 
 
 class _Remote:
@@ -427,8 +429,7 @@ async def restore_version(name: str, version: str | None = None) -> str:
 
 @mcp.tool()
 async def open_in_app(name: str) -> str:
-    """Show a model in the LayerCAD app (the desktop app or a browser tab; starts it if
-    it isn't running). Use when the user wants to see, tweak or click around a model."""
+    """Show a model in the LayerCAD app (starts it if it isn't running). Use when the user wants to see, tweak or click around a model."""
     from ..cli import app_url, launch, running_server, show
 
     st = running_server()

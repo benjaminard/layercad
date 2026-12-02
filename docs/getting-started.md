@@ -34,7 +34,7 @@ uv tool), run `uv tool update-shell` and open a new terminal window. Check with
 layercad
 ```
 
-Your browser opens the LayerCAD app. The first run creates **~/LayerCAD**, your models
+LayerCAD.app opens if it's installed; otherwise the app opens in your browser. The first run creates **~/LayerCAD**, your models
 folder, with starter models (a bracket, a two-colour coaster, a print-in-place hinge, a
 threaded jar and a fit test).
 

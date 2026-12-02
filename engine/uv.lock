@@ -828,7 +828,7 @@ wheels = [
 
 [[package]]
 name = "layercad"
-version = "0.1.3"
+version = "0.1.5"
 source = { editable = "." }
 dependencies = [
     { name = "bd-warehouse" },

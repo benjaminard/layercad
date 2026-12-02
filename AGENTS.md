@@ -137,10 +137,13 @@ function, a tool, a guide rule), add a test, and add a row here.
 | MV7 stand | Copied threads fit, but the original's 0.05 mm clearance was far too tight | `MeshPart.loosen_thread` (moves only surface facing the mate, so run-outs don't collide) |
 | MV7 prism stand | Stacked twisted parts need phase-matched threads (`threaded_rod`/`tap` mesh at a random angle; an internal IsoThread at the same z is half a turn out) | `thread_stud(z, …)` / `thread_socket(part, z, …)`: turned 180°, socket raised by 80% of its play so facets line up screwed tight, chamfer cut after the teeth (no floating tooth), cone roof (no bridge) |
 | P3C / P1P | Preset names differ per printer | presets resolved against Bambu Studio |
+| Daily use | LayerCAD kept opening in a browser though LayerCAD.app was installed | `layercad open` / `open_in_app` use the app whenever it's installed, also from its own Python; MCP instructions tell the AI never to open the local address |
 | Towel hook | "Fix orientation" result shown off-screen | plan card under the button, scrolled into view |
 
 ## Gotchas we already hit (save yourself the time)
 
+- **A running MCP server keeps the code it started with.** After updating LayerCAD, quit and
+  reopen Claude, or its old LayerCAD processes keep the old behaviour.
 - **Desktop app:** see desktop/README.md "Gotchas" (hidden WebKit windows don't paint;
   never cache the page; "Connect to Claude" edits your real Claude settings).
 - **uv's Python folders are symlinks** (`cpython-3.12-macos-...` -> `cpython-3.12.16-...`):

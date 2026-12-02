@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.5
+
+- With LayerCAD.app installed, LayerCAD never opens in a browser by itself: `layercad open`
+  run from the app's own Python starts the app too, and Claude is told to use `open_in_app`.
+- The packaged UI no longer contains a session token from the machine that built it.
+
 ## 0.1.4
 
 - Stacked screw-on parts line up when screwed tight: `thread_stud(z, ...)` and

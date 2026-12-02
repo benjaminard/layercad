@@ -7,6 +7,7 @@ import { homedir } from "node:os";
 function engineToken(): Plugin {
   return {
     name: "layercad-token",
+    apply: "serve", // never in a build: that would ship this machine's token in the package
     transformIndexHtml(html) {
       try {
         const s = JSON.parse(readFileSync(`${homedir()}/.layercad/server.json`, "utf8"));

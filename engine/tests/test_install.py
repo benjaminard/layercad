@@ -3,7 +3,9 @@ connecting to Claude without touching other settings."""
 import json
 from pathlib import Path
 
-from layercad import config, setup_claude
+import pytest
+
+from layercad import cli, config, setup_claude
 
 REPO = Path(__file__).parents[2]
 
@@ -38,8 +40,6 @@ def test_starters_and_ui_in_package_are_up_to_date():
 
 
 def test_config_validates_values():
-    import pytest
-
     with pytest.raises(ValueError):
         config.set_value("printer", "no_such_printer")
     config.set_value("material", "petg")
@@ -72,3 +72,50 @@ def test_setup_skips_desktop_when_not_installed(tmp_path, monkeypatch):
     monkeypatch.setattr(setup_claude.shutil, "which", lambda name: None)
     c = setup_claude.setup_desktop()
     assert c.action == "skipped"
+
+
+def test_packaged_ui_has_no_token():
+    html = (REPO / "engine/src/layercad/ui/index.html").read_text()
+    assert "LAYERCAD_TOKEN" not in html     # the server adds its own when serving the page
+
+
+@pytest.fixture
+def opened(monkeypatch):
+    """Record what would be opened: "app" commands and "browser" urls."""
+    calls = {"app": [], "browser": [], "focus": []}
+    monkeypatch.setattr(cli.subprocess, "Popen", lambda cmd, **kw: calls["app"].append(cmd))
+    monkeypatch.setattr(cli.webbrowser, "open", lambda url: calls["browser"].append(url))
+    monkeypatch.setattr(cli, "focus_model", lambda st, model: calls["focus"].append(model))
+    monkeypatch.setattr(cli, "serve", lambda *a, **kw: calls["browser"].append("serve") or 0)
+    monkeypatch.setattr(cli.time, "sleep", lambda s: None)
+    return calls
+
+
+@pytest.mark.parametrize("running", [True, False])
+@pytest.mark.parametrize("own_python", [True, False])
+def test_open_uses_the_installed_app_never_a_browser(tmp_path, monkeypatch, opened, running,
+                                                     own_python):
+    app = tmp_path / "LayerCAD.app"
+    py = app / "Contents/Resources/python/bin/python3"
+    py.parent.mkdir(parents=True)
+    py.touch()
+    monkeypatch.delenv("LAYERCAD_NO_DESKTOP")
+    monkeypatch.setattr(cli.sys, "platform", "darwin")
+    if own_python:
+        monkeypatch.setattr(cli.sys, "executable", str(py))
+    else:
+        monkeypatch.setattr(cli, "desktop_app", lambda: app)
+    states = iter([{"port": 1}] if running else [None, {"port": 1}])
+    monkeypatch.setattr(cli, "running_server", lambda: next(states))
+
+    assert cli.main(["open", "hook"]) == 0
+    assert [c[0] for c in opened["app"]] == ["open"]
+    assert opened["app"][0][1].endswith("LayerCAD.app")
+    assert opened["focus"] == ["hook"]
+    assert opened["browser"] == []
+
+
+def test_open_falls_back_to_a_browser_without_the_app(monkeypatch, opened):
+    monkeypatch.setattr(cli, "running_server", lambda: {"port": 1})
+    cli.main(["open", "hook"])
+    assert opened["app"] == [] and opened["browser"] == ["http://127.0.0.1:1/?model=hook"]
