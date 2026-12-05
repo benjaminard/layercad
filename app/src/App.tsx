@@ -294,6 +294,7 @@ export default function App() {
     bodies_shown: meshes.map((m) => m.name),
     cut: cut ? `${cut.axis} at ${cutMm.toFixed(1)} mm` : null,
     support_plan_open: !!plan,
+    photo_trace_card: traceImage,
     message: toast || null,
     window: { width: window.innerWidth, height: window.innerHeight, visible: document.visibilityState },
   };
