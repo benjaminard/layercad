@@ -215,7 +215,7 @@ def test_gridfinity_skadis_and_sizes():
     b = gridfinity_bin(2, 1, 6, magnets=True, dividers=1)
     bb = b.bounding_box()
     assert (bb.size.X, bb.size.Y) == pytest.approx((83.5, 41.5), abs=0.01)
-    assert bb.size.Z == pytest.approx(6 * 7 + 4.4, abs=0.01)  # height units + stacking lip
+    assert bb.size.Z == pytest.approx(6 * 7 + 4.0, abs=0.01)  # units + lip (knife edge cut to 0.4 flat)
     for part in (b, gridfinity_bin(3, 2, 4), gridfinity_baseplate(3, 3)):
         assert part.is_valid
         assert not run_checks(Scene(Body(part, name="g")), P).supports["needed"]

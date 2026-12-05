@@ -2,6 +2,7 @@ from .enclosure import Enclosure, enclosure, port, standoffs, vents
 from .everyday import french_cleat, honeycomb, keyhole, knurl
 from .flex import articulate, ball_joint, living_hinge, living_hinge_length
 from .frameworks import (GF_PITCH, GF_UNIT_H, gridfinity_baseplate, gridfinity_bin,
+                         gridfinity_drawer,
                          skadis_mount)
 from .gears import gear, gear_distance, gear_pair, planet_counts, planetary, rack, ring_gear
 from .holes import SCREWS, THROUGH, hole, insert_hole, nut_trap, teardrop
@@ -21,7 +22,7 @@ __all__ = [
     "articulate", "ball_joint", "living_hinge", "living_hinge_length",
     "gear", "gear_distance", "gear_pair", "planet_counts", "planetary", "rack", "ring_gear",
     "Split", "split_part", "split_to_fit",
-    "GF_PITCH", "GF_UNIT_H", "gridfinity_baseplate", "gridfinity_bin", "skadis_mount",
+    "GF_PITCH", "GF_UNIT_H", "gridfinity_baseplate", "gridfinity_bin", "gridfinity_drawer", "skadis_mount",
     "MeshPart", "remix", "remix_parts",
     "MAGNETS", "captive_nut", "magnet_pocket",
     "rollup_door", "rollup_strain", "rollup_track", "rollup_width",
