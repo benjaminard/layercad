@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.8
 
 - **Scan rig**: a printable photo stage with markers and phone docks (`examples/scan_rig.py`,
   [docs/scan-rig.md](docs/scan-rig.md)). Drop its 2-3 photos on the app (or use the
