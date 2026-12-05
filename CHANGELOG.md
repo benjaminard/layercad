@@ -1,5 +1,16 @@
 # Changelog
 
+
+## Unreleased
+
+- Gridfinity to the spec (gridfinity-rebuilt): exact foot, lip support, baseplate
+  pocket; press-fit magnets, screws, label tabs, scoops, dividers both ways.
+- `gridfinity_drawer()`: baseplates that fill a drawer, split into pieces for the printer.
+- `gridfinity_fit()`: bins with pockets shaped to the things they hold, finger notches,
+  engraved names, smallest grid picked automatically.
+- `trace_photo()`: trace objects from a photo on Letter/A4 paper; drop a photo on the
+  app (or `trace_photo` MCP tool) for a fitted bin and a check image.
+
 ## 0.1.6
 
 - 34 design tests for AI (23 new), scored on whether the part does its job: things fit

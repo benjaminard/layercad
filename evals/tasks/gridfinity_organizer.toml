@@ -1,0 +1,6 @@
+prompt = "A Gridfinity organizer bin that holds a 98 x 63 x 16 mm battery bank and a 28 mm wide, 40 mm tall glue stick standing up, each in its own pocket with a way to get a finger under it."
+[expect]
+max_errors = 0
+support_free = true
+size_min = [83, 83, 46]
+size_max = [168, 126, 81]

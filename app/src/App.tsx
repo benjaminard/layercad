@@ -90,6 +90,11 @@ export default function App() {
   const [result, setResult] = useState<BuildResult | null>(null);
   const [meshes, setMeshes] = useState<MeshBody[]>([]);
   const [plates, setPlates] = useState<[number, number][]>([]);
+  // models made from a photo load "imports/<photo>.outlines.json": show its check image
+  const traceImage = useMemo(() => {
+    const m = /traced\("(imports\/[^"]+)\.outlines\.json"/.exec(code);
+    return m ? `${m[1]}.trace.png` : null;
+  }, [code]);
   // Assembled: the model as designed. Print plate: exactly what the 3MF export holds,
   // each piece lying as it prints, packed over as many plates as needed.
   const [viewMode, setViewMode] = useState<"assembled" | "plate">("assembled");
@@ -577,16 +582,22 @@ export default function App() {
             e.preventDefault();
             const f = e.dataTransfer.files[0];
             if (!f) return;
-            flash(`Importing ${f.name}…`);
+            const isPhoto = /\.(jpe?g|png|heic|heif|webp)$/i.test(f.name);
+            flash(isPhoto ? `Tracing the objects in ${f.name}…` : `Importing ${f.name}…`);
             const buf = new Uint8Array(await f.arrayBuffer());
             let bin = "";
             for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
             try {
-              const r = await engine.call<{ model: string }>("import_file", { filename: f.name, data_base64: btoa(bin) });
+              const r = await engine.call<{ model: string; objects?: number; warnings?: string[] }>(
+                "import_file", { filename: f.name, data_base64: btoa(bin) });
               const m = await engine.call<string[]>("list_models");
               setModels(m);
               setPath(r.model);
-              flash(`Imported as ${r.model}. Edit the code to remix it.`);
+              flash(
+                r.objects !== undefined
+                  ? `Traced ${r.objects} object(s) into ${r.model}. Check the outlines, then set their height.`
+                  : `Imported as ${r.model}. Edit the code to remix it.`,
+              );
             } catch (err) {
               flash(String(err));
             }
@@ -784,6 +795,20 @@ export default function App() {
                 {cal.measured && <button onClick={() => saveCal(true)}>Use defaults</button>}
                 <button onClick={() => setCalOpen(false)}>Close</button>
               </div>
+            </div>
+          )}
+
+          {traceImage && (
+            <div className="card trace">
+              <h3>Photo trace</h3>
+              <img
+                src={`/files/${traceImage}?token=${encodeURIComponent((window as any).LAYERCAD_TOKEN ?? "")}&v=${saved.length}`}
+                alt="The traced outlines on the paper"
+              />
+              <p className="muted">
+                Check each green outline matches its object. If one is off, retake the photo: paper flat on a
+                darker table, objects a finger apart, soft light from above.
+              </p>
             </div>
           )}
 

@@ -156,9 +156,26 @@ across Z (and faces under ~20 mm wide) get pin holes and separate pins. joint="p
 The build_volume check tells you when a part is too big.
 
 ## Gridfinity, SKADIS, real-world sizes
-gridfinity_bin(x, y, units, magnets=False, dividers=0, lip=True, solid=False)  42 mm grid,
-    7 mm units (+4.4 lip); solid=True to cut custom pockets from the top (z = units*7)
-gridfinity_baseplate(x, y)
+Gridfinity (to the spec of gridfinity-rebuilt): 42 mm grid, 7 mm height units, 41.5 mm bins.
+gridfinity_bin(x, y, units, magnets=False|"glue"|"press", screws=False, dividers=0,
+    dividers_y=0, label=False|"left"|"right"|"full", scoop=False, solid=False)
+    units * 7 mm plus the stacking lip; inside floor at 7 mm. solid=True: cut your own
+    pockets down from z = units * 7. "press" magnets have crush ribs (no glue).
+gridfinity_baseplate(x, y, magnets=False, screws=False)   5 mm open frame, or 8.4 mm
+    with a magnet floor
+d = gridfinity_drawer(width, depth, magnets=False)   fills a drawer (inside size, mm):
+    whole cells + a border taking up the slack, split into pieces that fit the printer;
+    Scene(*d.bodies("baseplate")); d.summary()
+Bins fitted to things (best for organizers): describe each thing and let it pack them
+    items = [item_box(98, 63, 16, "battery bank"), item_round(28, 40, "glue stick"),
+             item_outline(points_mm, height, "pliers")]
+    fit = gridfinity_fit(items, clearance=0.6, labels=True)  # smallest bin that holds
+    Scene(Body(fit.bin, name="organizer")); fit.summary()    # them, pockets + notches
+From a photo: the user lays the things on Letter/A4 paper and photographs them from
+    above. The trace_photo tool makes the model and returns a check image: LOOK at it.
+    In code: items = trace_photo("imports/desk.jpg", paper="letter", height=15).items
+    or items = traced("imports/desk.outlines.json", height=15, heights={"object 2": 30})
+    Ask the user how tall the things are (a photo can't show it).
 skadis_mount(width, height)   IKEA pegboard back plate with hooks (-Y); build on its +Y face
 size("aa_battery").d / find_size("battery") / lookup_size tool: batteries, USB, cards,
     bearings, Raspberry Pi, NEMA17, KALLAX, LEGO... "typical" entries: ask the user to measure.

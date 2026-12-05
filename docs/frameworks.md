@@ -2,15 +2,49 @@
 
 ## Gridfinity
 
-Open-source modular storage by Zack Freedman: 42 mm grid, 7 mm height units.
+Open-source modular storage by Zack Freedman: 42 mm grid, 7 mm height units. Code in
+`engine/src/layercad/lib/gridfinity.py` (bins, baseplates, drawers), `organizer.py` (bins
+fitted to objects) and `trace.py` (objects traced from a photo). Tests:
+`tests/test_gridfinity.py` (bins seat, stack, can't slide), `tests/test_trace.py`.
 
-- `gridfinity_bin(x, y, units, wall=1.2, floor=1.0, lip=True, magnets=False, dividers=0,
-  solid=False)`: feet use the standard profile (0.8 at 45°, 1.8 vertical, 2.15 at 45°;
-  41.5 mm per cell, 0.25 mm clearance), stacking lip 4.4 mm with a 45° shelf under it so
-  bins print without supports, optional 6.5 × 2.4 mm magnet pockets at ±13 mm.
-  `solid=True` gives a block with the Gridfinity outside to cut custom pockets into
-  (see `examples/gridfinity_bin.py`).
-- `gridfinity_baseplate(x, y, thickness=0)`: 4.65 mm profile, 42 mm cells.
+### The spec we follow
+
+From [gridfinity-rebuilt-openscad](https://github.com/kennetek/gridfinity-rebuilt-openscad)
+(MIT), the reference most published bins are made with (`src/core/standard.scad`,
+`gridfinity-baseplate.scad`, `base.scad`, `wall.scad`):
+
+| | |
+|---|---|
+| Pitch / bin size | 42 mm / 41.5 mm (0.25 mm gap per side), corner radius 3.75 |
+| Height | `units` × 7 mm, plus the lip; inside floor at 7 mm |
+| Foot | 0.8 at 45°, 1.8 vertical, 2.15 at 45° (4.75), bridge to 7 mm |
+| Baseplate pocket | 0.35 straight, 0.7 at 45°, 1.8 vertical, 2.15 at 45° (5 mm), corner radius 4 |
+| Stacking lip | 0.7 at 45°, 1.8 vertical, 1.9 at 45° (4.4), on a 1.2 mm vertical support and a 45° shelf |
+| Magnets | 6 × 2 mm in 6.5 × 2.4 mm holes; "press": 8 crush ribs to 5.9 mm |
+| Holes | 13 mm from the cell centre in X and Y; M3 screws |
+
+Our changes: the lip's knife-edge top is cut to a 0.4 mm flat (it prints; the rebuilt
+project fillets it), so bins are `units × 7 + 4.0` mm tall. The label tab's underside is
+45° (rebuilt uses 36°, which overhangs). The magnet baseplate floor is 3.4 mm with the
+middle of each cell hollowed out.
+
+### What you can make
+
+- `gridfinity_bin(x, y, units, magnets="press", screws, dividers, dividers_y, label,
+  scoop, solid)`. `solid=True`: cut your own pockets down from `units × 7`.
+- `gridfinity_baseplate(x, y, magnets, screws)`: an open 5 mm frame, or with a magnet
+  floor.
+- `gridfinity_drawer(width, depth, magnets, align)`: fills a drawer (its inside size)
+  with whole cells and a border that takes up the slack, cut into even pieces that fit
+  the printer (and its purge corner). The pieces butt together; the drawer holds them.
+- `gridfinity_fit(items, clearance, labels)`: a bin with a pocket shaped to each item
+  (`item_box`, `item_round`, `item_outline`), flush with the top, each with a finger
+  notch, names engraved below. Picks the smallest grid that holds them.
+- `trace_photo(path, paper="letter", height)`: objects lying on a sheet of paper, photo
+  from above → outlines in mm. The paper's known size undoes the camera's angle and
+  scale; a large max-filter evens out the light. About ±1 mm square-on. Drop a photo on
+  the app's 3D view (or use the `trace_photo` MCP tool) to get a fitted bin model and a
+  check image of the outlines.
 
 ## IKEA SKADIS
 
@@ -21,7 +55,8 @@ slot spacing varies a little between boards, so print one before a batch.
 
 ## Not yet
 
-openGrid / Multiboard-style wall grids (planned), IKEA drawer inserts.
+openGrid / Multiboard-style wall grids (planned). Gridfinity "lite" bins (hollow feet),
+baseplate connectors, half-grid (21 mm) bins.
 
 ## Real-world sizes
 

@@ -108,11 +108,13 @@ class Hub:
         import re
 
         from ..lib.remix import MESH_TYPES, STEP_TYPES
+        from ..lib.trace import PHOTO_TYPES
 
         filename = Path(params["filename"]).name
         ext = Path(filename).suffix.lower()
-        if ext not in MESH_TYPES + STEP_TYPES:
-            raise ValueError(f"can't import {ext or 'that'} files; use STL, 3MF, OBJ or STEP")
+        if ext not in MESH_TYPES + STEP_TYPES + PHOTO_TYPES:
+            raise ValueError(f"can't import {ext or 'that'} files; use STL, 3MF, OBJ or STEP "
+                             "(or a JPG/PNG/HEIC photo of objects on paper, for a fitted bin)")
         data = base64.b64decode(params["data_base64"])
         if len(data) > 200 * 1024 * 1024:
             raise ValueError("file is over 200 MB")
@@ -121,6 +123,17 @@ class Hub:
         dest = self.workspace / "imports" / f"{stem}{ext}"
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(data)
+        if ext in PHOTO_TYPES:
+            # a photo of objects on paper: trace them, write a model for a fitted bin
+            from ..lib.trace import photo_bin_model
+
+            r = await asyncio.to_thread(photo_bin_model, self.workspace, dest, f"{name}_bin",
+                                        paper=params.get("paper") or "letter",
+                                        height=float(params.get("height") or 20))
+            self.watch(str(self.workspace / r["model"]))
+            await self.broadcast({"event": "file_changed", "path": str(self.workspace / r["model"]),
+                                  "by": source})
+            return {**r, "file": str(dest)}
         model = self.workspace / f"{name}.py"
         n = 2
         while model.exists():
@@ -399,7 +412,20 @@ def create_app(workspace: Path, token: str | None = None) -> tuple[Starlette, Hu
     async def health(request) -> Any:
         return JSONResponse({"ok": True})
 
-    routes = [Route("/", index), Route("/health", health), WebSocketRoute("/ws", ws_endpoint)]
+    async def files(request) -> Any:
+        """Images from the models folder (trace check images), for the app to show."""
+        from starlette.responses import FileResponse, PlainTextResponse
+
+        if not secrets.compare_digest(request.query_params.get("token", ""), hub.token):
+            return PlainTextResponse("forbidden", status_code=403)
+        p = (hub.workspace / request.path_params["path"]).resolve()
+        if (not str(p).startswith(str(hub.workspace.resolve()) + os.sep) or not p.is_file()
+                or p.suffix.lower() not in (".png", ".jpg", ".jpeg")):
+            return PlainTextResponse("not found", status_code=404)
+        return FileResponse(p, headers={"Cache-Control": "no-store"})
+
+    routes = [Route("/", index), Route("/health", health), Route("/files/{path:path}", files),
+              WebSocketRoute("/ws", ws_endpoint)]
     ui = ui_dir()
     if ui and (ui / "assets").is_dir():
         routes.append(Mount("/assets", StaticFiles(directory=ui / "assets")))

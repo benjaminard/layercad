@@ -94,3 +94,35 @@ def test_no_paper_is_a_clear_error(tmp_path):
     cv2.imwrite(str(p), np.full((600, 800, 3), 40, np.uint8))
     with pytest.raises(ValueError, match="couldn't find the sheet"):
         trace_photo(str(p))
+
+
+def test_dropping_a_photo_makes_a_fitted_bin_model(tmp_path):
+    """What the app's drag-and-drop and the trace_photo MCP tool do."""
+    import base64
+    from pathlib import Path
+
+    from starlette.testclient import TestClient
+
+    from layercad.server.app import create_app
+
+    photo = Path(_photo(tmp_path))
+    ws = tmp_path / "models"
+    ws.mkdir()
+    app, hub = create_app(ws, token="t0k")
+    with TestClient(app) as c, c.websocket_connect("/ws?token=t0k&client=app") as w:
+        w.send_json({"id": 1, "method": "import_file", "params": {
+            "filename": "desk.jpg", "height": 14,
+            "data_base64": base64.b64encode(photo.read_bytes()).decode()}})
+        while (msg := w.receive_json()).get("id") != 1:
+            pass
+        r = msg["result"]
+        assert r["model"] == "desk_bin.py" and r["objects"] == 3
+        code = (ws / "desk_bin.py").read_text()
+        assert 'traced("imports/desk.outlines.json"' in code and "height=Param(14" in code
+        w.send_json({"id": 2, "method": "build", "params": {"model": {"path": "desk_bin.py"}}})
+        while (msg := w.receive_json()).get("id") != 2:
+            pass
+        assert msg["result"]["ok"], msg["result"].get("summary")
+        assert c.get("/files/imports/desk.trace.png?token=t0k").content[:4] == b"\x89PNG"
+        assert c.get("/files/imports/desk.trace.png?token=nope").status_code == 403
+        assert c.get("/files/../../etc/passwd?token=t0k").status_code == 404

@@ -340,6 +340,36 @@ async def export_model(name: str, format: str = "3mf", out: str | None = None,
 
 
 @mcp.tool()
+async def trace_photo(file_path: str, paper: str = "letter", height: float = 20.0,
+                      name: str | None = None) -> list:
+    """Make a Gridfinity bin with pockets shaped to real objects, from a photo of them lying
+    on a sheet of paper (taken from above; the paper's known size gives the scale and
+    undoes the camera angle). paper: letter, a4, legal, a5, a3, tabloid. height: how tall
+    the objects are, mm (a photo can't show it; per-object heights can be set in the model
+    afterwards). Returns the check image with each traced outline and its size: LOOK at it
+    and confirm every object traced cleanly before building or exporting."""
+    p = Path(file_path).expanduser()
+    if not p.is_file():
+        raise ToolError(f"no file at {p}")
+    r = await _call("import_file", {"filename": p.name, "name": name, "paper": paper,
+                                    "height": height,
+                                    "data_base64": base64.b64encode(p.read_bytes()).decode()})
+    out: list = []
+    st = read_state()
+    ws = Path(st["workspace"]) if st else None
+    img = (ws / r["trace_image"]) if ws else None
+    if img is None or not img.exists():
+        from ..config import workspace
+
+        img = workspace() / r["trace_image"]
+    if img.exists():
+        out.append(Image(data=img.read_bytes(), format="png"))
+    b = await _call("build", _model(r["model"], None, None, None))
+    out.append(f"{r['summary']}\nModel: {r['model']} (set heights there)\n{b['summary']}")
+    return out
+
+
+@mcp.tool()
 async def calibrate_fits(press: float | None = None, sliding: float | None = None,
                          loose: float | None = None, printer: str | None = None,
                          material: str | None = None) -> str:

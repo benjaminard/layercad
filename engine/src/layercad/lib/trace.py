@@ -227,3 +227,54 @@ def traced(path: str | Path, *, height: float | None = None,
 
 
 __all__ = ["PAPERS", "Traced", "find_paper", "trace_photo", "traced"]
+
+
+PHOTO_TYPES = (".jpg", ".jpeg", ".png", ".heic", ".heif", ".webp")
+
+_MODEL = '''"""Organizer bin for the objects traced from {photo} ({paper} paper).
+
+Check the outlines in imports/{stem}.trace.png before printing. A photo can't show
+height: set `height` for all of them, or per object in `heights` (names as in the trace).
+"""
+from layercad import *
+
+params = Params(
+    height=Param({height:g}, min=1, max=150, help="how tall the objects are, mm"),
+    clearance=Param(1.0, min=0.3, max=3, help="gap around each object, mm"),
+    labels=Param(False, help="engrave the names beside the pockets"),
+    magnets=Param(False, help="press-fit magnet holes under the bin"),
+)
+heights = {{}}   # e.g. {{"object 1": 12, "object 2": 30}}
+
+
+def model(p):
+    items = traced("imports/{stem}.outlines.json", height=p.height, heights=heights)
+    fit = gridfinity_fit(items, clearance=p.clearance, labels=p.labels,
+                         magnets="press" if p.magnets else False)
+    return Scene(Body(fit.bin, name="organizer", color="#2C6FD3"))
+'''
+
+
+def photo_bin_model(workspace: str | Path, photo: str | Path, name: str, *,
+                    paper: str = "letter", height: float = 20.0) -> dict:
+    """Trace a photo in the models folder's imports/ and write a model for a fitted bin.
+    Writes imports/<stem>.outlines.json and .trace.png; never overwrites a model."""
+    ws, photo = Path(workspace), Path(photo)
+    t = trace_photo(photo, paper=paper, height=height)
+    if not t.items:
+        raise ValueError(" ".join(t.warnings) or "no objects found on the paper")
+    stem = photo.stem
+    (photo.parent / f"{stem}.outlines.json").write_text(t.to_json())
+    t.save_debug(photo.parent / f"{stem}.trace.png")
+    model = ws / f"{name}.py"
+    n = 2
+    while model.exists():
+        model = ws / f"{name}_{n}.py"
+        n += 1
+    model.write_text(_MODEL.format(photo=photo.name, paper=t.paper, stem=stem, height=height))
+    return {"model": str(model.relative_to(ws)), "summary": t.summary(),
+            "trace_image": f"imports/{stem}.trace.png", "warnings": t.warnings,
+            "objects": len(t.items)}
+
+
+__all__ += ["PHOTO_TYPES", "photo_bin_model"]

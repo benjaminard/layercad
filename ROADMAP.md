@@ -98,8 +98,9 @@ from Ben's wishlist on 2026-11-29.
    from file / MakerWorld, edit existing files)
 5. **Text, labels and designs.** Emboss/deboss/multi-colour text helpers with stroke
    checks; SVG logos. (wishlist)
-6. PARTLY DONE (Gridfinity bins + baseplates, SKADIS mount, sizes table + lookup_size;
-   openGrid/Multiboard still to do): **Frameworks and real-world sizes.** Gridfinity, openGrid / Multiboard-style wall grids,
+6. PARTLY DONE (Gridfinity to the spec, drawer baseplates, bins fitted to objects traced
+   from a photo on paper; SKADIS mount, sizes table + lookup_size; openGrid/Multiboard,
+   Gridfinity lite bins, half-grid and baseplate connectors still to do): **Frameworks and real-world sizes.** Gridfinity, openGrid / Multiboard-style wall grids,
    IKEA Skadis pegboard: helpers that make custom pieces fit the system. A reference
    library of measurements (IKEA Kallax/Alex/Skadis, common devices, batteries, hardware).
    Built from published specs, respecting each project's license. (wishlist)
