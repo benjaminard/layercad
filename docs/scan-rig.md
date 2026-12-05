@@ -17,7 +17,7 @@ never smaller. Heights are within about 0.5 mm.
 Print the `scan_rig` example (`examples/scan_rig.py`): 111 pieces, all PLA, no
 supports, no AMS. Every plate is a single colour, so swap the spool between plates:
 
-- **White plates** (about 11 on a 256 mm bed, 26 on an A1 mini): floor tiles, walls,
+- **White plates** (10 on a 256 mm bed, 26 on an A1 mini): floor tiles, walls,
   mast, arm, stands, docks and the phone clamp.
 - **Black plates** (2 on a 256 mm bed, 4 on an A1 mini): the marker squares.
 

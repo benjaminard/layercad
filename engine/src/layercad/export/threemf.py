@@ -97,8 +97,10 @@ def _pack(sizes: list[tuple[float, float]], profile: Profile) -> list[dict]:
     """Shelf packing over as many plates as needed, in bed coordinates (origin front-left):
     deepest pieces first, rows from the back of the bed forward, a new plate when one is full.
     Pieces keep clear of the bed edges and of the printer's exclusion zones (the P1S/X1C purge
-    corner). Something bigger than the bed gets a plate of its own (the build_volume check
-    reports it). Returns [{"items": {index: centre}, ...}]."""
+    corner). A piece that would start a new plate first tries the gaps left on earlier plates
+    (under short pieces in a deep row, at the end of the last row). Something bigger than the
+    bed gets a plate of its own (the build_volume check reports it).
+    Returns [{"items": {index: centre}, ...}]."""
     bed_x, bed_y = profile.printer.build_volume[:2]
     margin, gap, clear = 5.0, 10.0, 6.0
     excl = [(x0 - clear, y0 - clear, x1 + clear, y1 + clear)
@@ -110,8 +112,28 @@ def _pack(sizes: list[tuple[float, float]], profile: Profile) -> list[dict]:
                 x = ex1
         return x
 
+    def clear(pl: dict, x: float, y: float, w: float, d: float) -> bool:
+        """Whether a w x d piece with its front-left corner at (x, y) is free on the plate."""
+        if x < margin or y < margin or x + w > bed_x - margin or y + d > bed_y - margin:
+            return False
+        for ex0, ey0, ex1, ey1 in excl:
+            if x < ex1 and x + w > ex0 and y < ey1 and y + d > ey0:
+                return False
+        return all(x >= r[2] + gap or x + w + gap <= r[0] or y >= r[3] + gap or y + d + gap <= r[1]
+                   for r in pl["rects"])
+
+    def gap_fill(pl: dict, w: float, d: float):
+        """The back-most, then left-most free spot, tried at the corners of what's there."""
+        xs = [margin] + [r[2] + gap for r in pl["rects"]] + [ex[2] for ex in excl]
+        ys = [bed_y - margin - d] + [r[1] - gap - d for r in pl["rects"]] + [ex[1] - d for ex in excl]
+        for y in sorted(set(ys), reverse=True):
+            for x in sorted(set(xs)):
+                if clear(pl, x, y, w, d):
+                    return x, y
+        return None
+
     order = sorted(range(len(sizes)), key=lambda i: (-sizes[i][1], -sizes[i][0]))
-    plates: list[dict] = []          # {"x", "top", "row_h", "items": {i: (cx, cy)}}
+    plates: list[dict] = []    # {"x", "top", "row_h", "items": {i: (cx, cy)}, "rects": [...]}
     for i in order:
         w, d = sizes[i]
         for pl in plates:
@@ -125,16 +147,29 @@ def _pack(sizes: list[tuple[float, float]], profile: Profile) -> list[dict]:
                 x = free_x(margin, top - d, top, w)
                 if x + w > bed_x - margin:
                     continue
+                if not clear(pl, x, top - d, w, d):
+                    continue
                 pl["top"], pl["row_h"] = top, 0.0
+            if not clear(pl, x, top - d, w, d):
+                continue
             pl["items"][i] = (x + w / 2, top - d / 2)
+            pl["rects"].append((x, top - d, x + w, top))
             pl["x"] = x + w + gap
             pl["row_h"] = max(pl["row_h"], d)
             break
         else:
-            top = bed_y - margin
-            x = free_x(margin, top - d, top, w)
-            plates.append({"x": x + w + gap, "top": top, "row_h": d,
-                           "items": {i: (x + w / 2, top - d / 2)}})
+            for pl in plates:
+                if (spot := gap_fill(pl, w, d)) is not None:
+                    x, y = spot
+                    pl["items"][i] = (x + w / 2, y + d / 2)
+                    pl["rects"].append((x, y, x + w, y + d))
+                    break
+            else:
+                top = bed_y - margin
+                x = free_x(margin, top - d, top, w)
+                plates.append({"x": x + w + gap, "top": top, "row_h": d,
+                               "items": {i: (x + w / 2, top - d / 2)},
+                               "rects": [(x, top - d, x + w, top)]})
     return plates
 
 

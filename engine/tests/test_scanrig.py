@@ -1,6 +1,8 @@
 """The scan rig prints on any Bambu printer with no AMS and no supports, and fits together."""
 import itertools
 
+import numpy as np
+
 import pytest
 
 from layercad.api import Scene
@@ -53,13 +55,20 @@ def test_prints_without_supports(printed):
 
 @pytest.mark.parametrize("printer", ["bambu_a1_mini", "bambu_p1s"])
 def test_one_colour_per_plate_on_every_bambu_bed(printed, printer):
+    """Single-colour plates, nothing off the bed or overlapping, and no plate wasted."""
     from layercad.export.threemf import _layout
     from layercad.profiles import make_profile
 
     prof = make_profile(printer)
     bx, by = prof.printer.build_volume[:2]
     colours: dict[int, set] = {}
+    boxes: dict[int, list] = {}
     for o in _layout(printed, prof, "preview"):
+        lo = o.offset[:2] + np.min([pt.mesh.bounds[0][:2] for pt in o.parts], axis=0)
+        hi = o.offset[:2] + np.max([pt.mesh.bounds[1][:2] for pt in o.parts], axis=0)
+        for blo, bhi, name in boxes.setdefault(o.plate, []):      # pieces never touch
+            assert (lo >= bhi).any() or (hi <= blo).any(), (o.name, name)
+        boxes[o.plate].append((lo, hi, o.name))
         colours.setdefault(o.plate, set()).update(pt.body.filament for pt in o.parts)
         ox, oy = o.offset[0] - o.plate_origin[0], o.offset[1] - o.plate_origin[1]
         for pt in o.parts:
@@ -67,6 +76,7 @@ def test_one_colour_per_plate_on_every_bambu_bed(printed, printer):
             assert -0.01 <= lo[0] + ox and hi[0] + ox <= bx + 0.01, o.name
             assert -0.01 <= lo[1] + oy and hi[1] + oy <= by + 0.01, o.name
     assert all(len(f) == 1 for f in colours.values())
+    assert len(colours) <= {"bambu_a1_mini": 30, "bambu_p1s": 12}[printer]
     # white plates first, then black
     order = [next(iter(colours[k])) for k in sorted(colours)]
     assert order == sorted(order)

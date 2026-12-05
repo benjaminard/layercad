@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Tighter plate packing: small pieces fill the gaps on earlier plates instead of starting
+  a new one (the scan rig drops from 13 plates to 12 on 256 mm beds).
+
 ## 0.1.8
 
 - **Scan rig**: a printable photo stage with markers and phone docks (`examples/scan_rig.py`,
