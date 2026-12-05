@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.9
 
 - Tighter plate packing: small pieces fill the gaps on earlier plates instead of starting
   a new one (the scan rig drops from 13 plates to 12 on 256 mm beds).
