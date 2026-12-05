@@ -4,8 +4,10 @@
 problem you don't fix, add it to Known issues. It's how the next person (or AI session)
 picks up where you stopped.
 
-Last updated: 2026-12-02 (released as 0.1.6). Still to do: look at the new app controls on screen
-(Known issues, first item). Worth printing first: the fit gauge, then `gear_bearing` and
+Last updated: 2026-12-05. Scan rig (docs/scan-rig.md) is built and tested on synthetic
+photos only: print it and scan with real iPhone photos next; the MakerWorld listing waits
+for the owner's go-ahead. Still to do: look at the new app controls on screen (Known
+issues, first item). Worth printing first: the fit gauge, then `gear_bearing` and
 `flexi_fish`, whose gaps are measured in software but haven't been printed.
 
 ## Done
@@ -99,7 +101,7 @@ from Ben's wishlist on 2026-11-29.
 5. **Text, labels and designs.** Emboss/deboss/multi-colour text helpers with stroke
    checks; SVG logos. (wishlist)
 6. PARTLY DONE (Gridfinity to the spec, drawer baseplates, bins fitted to objects traced
-   from a photo on paper; SKADIS mount, sizes table + lookup_size; openGrid/Multiboard,
+   from a photo on paper or measured in the printed scan rig; SKADIS mount, sizes table + lookup_size; openGrid/Multiboard,
    Gridfinity lite bins, half-grid and baseplate connectors still to do): **Frameworks and real-world sizes.** Gridfinity, openGrid / Multiboard-style wall grids,
    IKEA Skadis pegboard: helpers that make custom pieces fit the system. A reference
    library of measurements (IKEA Kallax/Alex/Skadis, common devices, batteries, hardware).

@@ -9,6 +9,7 @@ from .holes import SCREWS, THROUGH, hole, insert_hole, nut_trap, teardrop
 from .joints import hinge_swing, peg, pin_hinge, snap_hook
 from .magnets import MAGNETS, captive_nut, magnet_pocket
 from .organizer import Item, gridfinity_fit, item_box, item_outline, item_round
+from .scan import scan_photos
 from .trace import trace_photo, traced
 from .mechanisms import rollup_door, rollup_strain, rollup_track, rollup_width
 from .place import bottom, face, on, top
@@ -27,7 +28,7 @@ __all__ = [
     "GF_PITCH", "GF_UNIT_H", "gridfinity_baseplate", "gridfinity_bin", "gridfinity_drawer", "skadis_mount",
     "MeshPart", "remix", "remix_parts",
     "MAGNETS", "captive_nut", "magnet_pocket",
-    "Item", "gridfinity_fit", "item_box", "item_outline", "item_round", "trace_photo", "traced",
+    "Item", "gridfinity_fit", "item_box", "item_outline", "item_round", "scan_photos", "trace_photo", "traced",
     "rollup_door", "rollup_strain", "rollup_track", "rollup_width",
     "engrave", "inlay", "logo", "text",
     "teardrop",

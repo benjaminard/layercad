@@ -149,6 +149,11 @@ function, a tool, a guide rule), add a test, and add a row here.
 | Phone stand eval | The reference leaned at 86 deg, not 65, and scored 100% | functional eval expectations (`holds`, `lean`, `hole_spacing`, …) |
 | Daily use | LayerCAD kept opening in a browser though LayerCAD.app was installed | `layercad open` / `open_in_app` use the app whenever it's installed, also from its own Python; MCP instructions tell the AI never to open the local address |
 | Towel hook | "Fix orientation" result shown off-screen | plan card under the button, scrolled into view |
+| Scan rig (synthetic photos) | A side camera above the object can't measure its height (silhouette rays skim a wedge over flat tops) | rig's side dock is level at object height; `_height` takes min(first, last) footprint crossing; hull capped at that height |
+| Scan rig | A top photo alone makes tall things too big, and a level front camera can't trim floor-level slivers | front dock looks down 40 deg; `_on_the_floor` + `_seen_from_above` trim the footprint; never smaller than the object (tested) |
+| Scan rig | Printing a two-colour rig shouldn't need an AMS | `Scene(one_color_per_plate=True)`: the 3MF packs each filament on its own plates; marker inlays press in from behind |
+| Scan rig | A square socket tilted 50 deg needs support; a dock clamp's flat bar overhangs | `diamond=True` sockets/tenons (33 deg ceilings); tongue under the whole bar; gable-roofed sleeve; `test_scanrig` asserts no supports |
+| Scan rig | One photo from above found nothing: the carve slab was thinner than the coarse step | `_carve` always keeps one layer; with a known height the slab sits at the object's top |
 
 ## Gotchas we already hit (save yourself the time)
 

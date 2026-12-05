@@ -77,7 +77,8 @@ def as_printed(scene: Scene) -> Scene:
         for b, r in zip(bodies, rotated):
             new_bodies[b.name] = _shift(r, (0, 0, -zmin))
     out = Scene(*[new_bodies[b.name] for b in scene.bodies],
-                print_settings=scene.print_settings)
+                print_settings=scene.print_settings,
+                one_color_per_plate=getattr(scene, "one_color_per_plate", False))
     out.load_printed = _loads(scene, orients)
     return out
 

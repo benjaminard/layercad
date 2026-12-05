@@ -581,23 +581,39 @@ export default function App() {
           onDragOver={(e) => e.preventDefault()}
           onDrop={async (e) => {
             e.preventDefault();
-            const f = e.dataTransfer.files[0];
+            const all = Array.from(e.dataTransfer.files);
+            const f = all[0];
             if (!f) return;
-            const isPhoto = /\.(jpe?g|png|heic|heif|webp)$/i.test(f.name);
-            flash(isPhoto ? `Tracing the objects in ${f.name}…` : `Importing ${f.name}…`);
-            const buf = new Uint8Array(await f.arrayBuffer());
-            let bin = "";
-            for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+            const photoRe = /\.(jpe?g|png|heic|heif|webp)$/i;
+            const isPhoto = photoRe.test(f.name);
+            // several photos dropped together = the scan rig's top, front and side photos
+            const more = isPhoto ? all.slice(1).filter((x) => photoRe.test(x.name)) : [];
+            flash(
+              more.length
+                ? `Scanning the object in ${all.length} photos…`
+                : isPhoto
+                  ? `Measuring the objects in ${f.name}…`
+                  : `Importing ${f.name}…`,
+            );
+            const b64 = async (x: File) => {
+              const buf = new Uint8Array(await x.arrayBuffer());
+              let bin = "";
+              for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+              return btoa(bin);
+            };
             try {
-              const r = await engine.call<{ model: string; objects?: number; warnings?: string[] }>(
-                "import_file", { filename: f.name, data_base64: btoa(bin) });
+              const extra = await Promise.all(more.map(async (x) => ({ filename: x.name, data_base64: await b64(x) })));
+              const r = await engine.call<{ model: string; objects?: number; scan?: boolean; warnings?: string[] }>(
+                "import_file", { filename: f.name, data_base64: await b64(f), more: extra });
               const m = await engine.call<string[]>("list_models");
               setModels(m);
               setPath(r.model);
               flash(
-                r.objects !== undefined
-                  ? `Traced ${r.objects} object(s) into ${r.model}. Check the outlines, then set their height.`
-                  : `Imported as ${r.model}. Edit the code to remix it.`,
+                r.scan
+                  ? `Scanned ${r.objects} object(s) into ${r.model}: outlines and heights measured. Check the scan image.`
+                  : r.objects !== undefined
+                    ? `Traced ${r.objects} object(s) into ${r.model}. Check the outlines, then set their height.`
+                    : `Imported as ${r.model}. Edit the code to remix it.`,
               );
             } catch (err) {
               flash(String(err));
@@ -801,15 +817,22 @@ export default function App() {
 
           {traceImage && (
             <div className="card trace">
-              <h3>Photo trace</h3>
+              <h3>{traceImage.endsWith("_scan.trace.png") ? "Rig scan" : "Photo trace"}</h3>
               <img
                 src={`/files/${traceImage}?token=${encodeURIComponent((window as any).LAYERCAD_TOKEN ?? "")}&v=${saved.length}`}
-                alt="The traced outlines on the paper"
+                alt="The measured outlines on the photos"
               />
-              <p className="muted">
-                Check each green outline matches its object. If one is off, retake the photo: paper flat on a
-                darker table, objects a finger apart, soft light from above.
-              </p>
+              {traceImage.endsWith("_scan.trace.png") ? (
+                <p className="muted">
+                  Check the green outline hugs the object in every photo and the height looks right. If not, retake:
+                  object on the plain middle of the floor, phone snug in each dock, same zoom (1x) for all photos.
+                </p>
+              ) : (
+                <p className="muted">
+                  Check each green outline matches its object. If one is off, retake the photo: paper flat on a
+                  darker table, objects a finger apart, soft light from above.
+                </p>
+              )}
             </div>
           )}
 

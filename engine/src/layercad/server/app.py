@@ -124,6 +124,26 @@ class Hub:
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(data)
         if ext in PHOTO_TYPES:
+            from ..lib.scan import is_rig_photo, scan_bin_model
+
+            more = []          # the scan rig's other photos, dropped together
+            for extra in params.get("more") or []:
+                fn = Path(extra["filename"]).name
+                if Path(fn).suffix.lower() not in PHOTO_TYPES:
+                    raise ValueError(f"{fn} isn't a photo; drop only the rig photos together")
+                d = self.workspace / "imports" / fn
+                d.write_bytes(base64.b64decode(extra["data_base64"]))
+                more.append(d)
+            if more or await asyncio.to_thread(is_rig_photo, dest):
+                # photos from the scan rig: outlines and heights, nothing to measure
+                h = params.get("height")
+                r = await asyncio.to_thread(scan_bin_model, self.workspace, [dest, *more],
+                                            name,
+                                            height=float(h) if h and not more else None)
+                self.watch(str(self.workspace / r["model"]))
+                await self.broadcast({"event": "file_changed",
+                                      "path": str(self.workspace / r["model"]), "by": source})
+                return {**r, "file": str(dest)}
             # a photo of objects on paper: trace them, write a model for a fitted bin
             from ..lib.trace import photo_bin_model
 

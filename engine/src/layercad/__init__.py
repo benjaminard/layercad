@@ -27,7 +27,7 @@ from .lib import (
     GF_PITCH, GF_UNIT_H, gridfinity_baseplate, gridfinity_bin, gridfinity_drawer, skadis_mount,
     MeshPart, remix, remix_parts,
     MAGNETS, captive_nut, magnet_pocket,
-    Item, gridfinity_fit, item_box, item_outline, item_round, trace_photo, traced,
+    Item, gridfinity_fit, item_box, item_outline, item_round, scan_photos, trace_photo, traced,
     rollup_door, rollup_strain, rollup_track, rollup_width,
     engrave, inlay, logo, text,
     ISO_COARSE, SCREWS, THROUGH, bottom, face, hole, insert_hole, nut_trap, on, peg,

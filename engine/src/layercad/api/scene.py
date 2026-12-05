@@ -190,10 +190,15 @@ class Scene:
     print_orientation: tuple[float, float, float] | None = None
     # PrintSettings from the model file's `print_settings` (None = standard).
     print_settings: Any = None
+    # Lay each colour out on plates of its own, so a printer without an AMS prints every
+    # plate with one spool (a white plate, then a black plate...).
+    one_color_per_plate: bool = False
 
-    def __init__(self, *bodies: Body | Any, print_orientation=None, print_settings=None):
+    def __init__(self, *bodies: Body | Any, print_orientation=None, print_settings=None,
+                 one_color_per_plate: bool = False):
         self.print_orientation = _orient(print_orientation)
         self.print_settings = print_settings
+        self.one_color_per_plate = bool(one_color_per_plate)
         self.bodies = []
         for i, b in enumerate(bodies):
             self.bodies.append(b if isinstance(b, Body) else Body(b, name=f"body_{i + 1}"))

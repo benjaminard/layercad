@@ -187,7 +187,20 @@ def _layout(scene: Scene, profile: Profile, quality: str) -> list[_Object]:
         placed.append((name, parts, size))
         origins[name] = origin
     # Wrapper ids come after all part ids, as Bambu Studio numbers them.
-    plates, turned = _best_packing([(p[2][0], p[2][1]) for p in placed], profile)
+    sizes = [(p[2][0], p[2][1]) for p in placed]
+    if getattr(scene, "one_color_per_plate", False):
+        # each filament's objects packed on plates of their own, one colour after another
+        by_fil: dict[int, list[int]] = {}
+        for i, (_, parts, _) in enumerate(placed):
+            by_fil.setdefault(min(pt.body.filament for pt in parts), []).append(i)
+        plates, turned = [], set()
+        for fil in sorted(by_fil):
+            idx = by_fil[fil]
+            sub, sub_turned = _best_packing([sizes[i] for i in idx], profile)
+            plates += [{**pl, "items": {idx[i]: c for i, c in pl["items"].items()}} for pl in sub]
+            turned |= {idx[i] for i in sub_turned}
+    else:
+        plates, turned = _best_packing(sizes, profile)
     for i in turned:
         for part in placed[i][1]:
             part.mesh.apply_transform(trimesh.transformations.rotation_matrix(math.pi / 2, (0, 0, 1)))

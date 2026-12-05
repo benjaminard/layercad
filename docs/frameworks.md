@@ -45,6 +45,9 @@ middle of each cell hollowed out.
   scale; a large max-filter evens out the light. About ±1 mm square-on. Drop a photo on
   the app's 3D view (or use the `trace_photo` MCP tool) to get a fitted bin model and a
   check image of the outlines.
+- `scan_photos(paths)`: 2-3 photos from the printed scan rig's docks → outlines and
+  heights, nothing to measure. Pockets 0.2-0.9 mm over size, never under. See
+  [scan-rig.md](scan-rig.md); the `scan_photos` MCP tool, or drop the photos together.
 
 ## IKEA SKADIS
 

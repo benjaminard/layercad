@@ -176,6 +176,13 @@ From a photo: the user lays the things on Letter/A4 paper and photographs them f
     In code: items = trace_photo("imports/desk.jpg", paper="letter", height=15).items
     or items = traced("imports/desk.outlines.json", height=15, heights={"object 2": 30})
     Ask the user how tall the things are (a photo can't show it).
+From the scan rig (printed: examples/scan_rig.py, docs/scan-rig.md): 2-3 photos from its
+    top, front and side docks measure outline AND height. The scan_photos tool (or dropping
+    the photos together on the app) makes the model and a check image: LOOK at it.
+    In code: s = scan_photos(["imports/top.heic", "imports/front.heic", "imports/side.heic"])
+    then gridfinity_fit(s.items); or traced("imports/x_scan.outlines.json") (heights kept).
+Two-colour prints without an AMS: Scene(..., one_color_per_plate=True) puts each
+    filament's objects on plates of their own.
 skadis_mount(width, height)   IKEA pegboard back plate with hooks (-Y); build on its +Y face
 size("aa_battery").d / find_size("battery") / lookup_size tool: batteries, USB, cards,
     bearings, Raspberry Pi, NEMA17, KALLAX, LEGO... "typical" entries: ask the user to measure.

@@ -370,6 +370,43 @@ async def trace_photo(file_path: str, paper: str = "letter", height: float = 20.
 
 
 @mcp.tool()
+async def scan_photos(file_paths: list[str], name: str | None = None,
+                      height: float | None = None) -> list:
+    """Make a Gridfinity bin with pockets shaped to a real object, from 2-3 photos taken
+    in the LayerCAD scan rig (the printed stage with markers and phone docks: the
+    scan_rig model, docs/scan-rig.md): from above, from the front and from the side.
+    Measures each object's true outline AND height; nothing to measure by hand. One photo
+    from above also works, with `height` given. Returns the check image (the outline and
+    height on each photo): LOOK at it and confirm before building or exporting."""
+    paths = [Path(f).expanduser() for f in file_paths]
+    for p in paths:
+        if not p.is_file():
+            raise ToolError(f"no file at {p}")
+    if not paths:
+        raise ToolError("give the rig photos: top, front and side")
+    enc = [{"filename": p.name, "data_base64": base64.b64encode(p.read_bytes()).decode()}
+           for p in paths]
+    r = await _call("import_file", {**enc[0], "name": name, "height": height,
+                                    "more": enc[1:]})
+    if not r.get("scan"):
+        raise ToolError("that photo doesn't show the scan rig's markers; for objects on paper "
+                        "use trace_photo")
+    out: list = []
+    st = read_state()
+    ws = Path(st["workspace"]) if st else None
+    img = (ws / r["trace_image"]) if ws else None
+    if img is None or not img.exists():
+        from ..config import workspace
+
+        img = workspace() / r["trace_image"]
+    if img.exists():
+        out.append(Image(data=img.read_bytes(), format="png"))
+    b = await _call("build", _model(r["model"], None, None, None))
+    out.append(f"{r['summary']}\nModel: {r['model']}\n{b['summary']}")
+    return out
+
+
+@mcp.tool()
 async def calibrate_fits(press: float | None = None, sliding: float | None = None,
                          loose: float | None = None, printer: str | None = None,
                          material: str | None = None) -> str:

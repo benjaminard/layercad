@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- **Scan rig**: a printable photo stage with markers and phone docks (`examples/scan_rig.py`,
+  [docs/scan-rig.md](docs/scan-rig.md)). Drop its 2-3 photos on the app (or use the
+  `scan_photos` MCP tool) for a fitted bin with every outline and height measured:
+  nothing to measure by hand. 111 pieces, no supports, no AMS, fits an A1 mini.
+- `scan_photos()`: outlines and heights from rig photos (visual hull, lens solved from the
+  markers); pockets come out 0.2-0.9 mm over size, never under.
+- `Scene(one_color_per_plate=True)`: each colour on plates of its own, for two-colour
+  prints without an AMS.
+
 
 ## 0.1.7
 
