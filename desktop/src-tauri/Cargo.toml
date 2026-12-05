@@ -1,6 +1,6 @@
 [package]
 name = "layercad-desktop"
-version = "0.1.6"
+version = "0.1.7"
 description = "LayerCAD: CAD for 3D printing, built for AI"
 license = "Apache-2.0"
 edition = "2021"

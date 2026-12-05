@@ -1,6 +1,6 @@
 [project]
 name = "layercad"
-version = "0.1.6"
+version = "0.1.7"
 description = "CAD for 3D printing, written as code, built to work with AI"
 license = "Apache-2.0"
 readme = "README.md"

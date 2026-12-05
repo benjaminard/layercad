@@ -1,7 +1,7 @@
 # Changelog
 
 
-## Unreleased
+## 0.1.7
 
 - Gridfinity to the spec (gridfinity-rebuilt): exact foot, lip support, baseplate
   pocket; press-fit magnets, screws, label tabs, scoops, dividers both ways.
