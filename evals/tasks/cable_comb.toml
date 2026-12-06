@@ -1,0 +1,8 @@
+prompt = "A cable comb to keep a bundle of cables tidy: a flat piece with round slots the cables snap into. Make the number of cables and the cable diameter parameters named count and cable_d. Start with 6 cables of 6 mm."
+[expect]
+max_errors = 0
+support_free = true
+params = ["count", "cable_d"]
+holes = [{d_min = 6.0, d_max = 7.0, count = 6}]
+works_with = [{count = 10, cable_d = 8}]
+size_max = [100, 100, 20]

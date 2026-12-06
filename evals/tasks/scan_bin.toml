@@ -1,0 +1,7 @@
+prompt = "I photographed my multimeter on the LayerCAD scan rig: imports/meter_top.jpg, imports/meter_front.jpg and imports/meter_side.jpg. Make a Gridfinity bin with a pocket that fits it."
+files = ["meter_top.jpg", "meter_front.jpg", "meter_side.jpg"]
+[expect]
+max_errors = 0
+support_free = true
+holds = [{size = [76, 38, 12]}]
+size_max = [126, 126, 70]

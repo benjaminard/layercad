@@ -1,0 +1,8 @@
+prompt = "A door sign 150 x 60 mm that says WORKSHOP, in three colours: a dark base, a light raised border and red letters."
+[expect]
+max_errors = 0
+support_free = true
+filaments_min = 3
+text = true
+size_min = [140, 50, 2]
+size_max = [170, 80, 15]

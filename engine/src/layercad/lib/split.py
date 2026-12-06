@@ -246,12 +246,41 @@ def split_to_fit(part: Part, *, margin: float = 10.0, pins: int = 2,
         if best is None or n < best[1]:
             best = (ax, n)
     if best is None:
-        raise ValueError("too big to fit by cutting along one axis; cut it in two steps "
-                         "with split()")
+        if axis or size[2] > vol[2]:
+            raise ValueError("too big to fit by cutting along one axis; cut it in two steps "
+                             "with split()")
+        return _split_twice(part, size, mins, vol, margin, pins, joint)
     ax, n = best
     k = "XYZ".index(ax)
     at = [mins[k] + size[k] * i / n for i in range(1, n)]
     return split(part, ax, at, pins=pins, joint=joint)
+
+
+def _split_twice(part: Part, size, mins, vol, margin: float, pins: int,
+                 joint: str) -> Split:
+    """Too long AND too wide (a big round tray, a sign): cut across one axis, then cut every
+    piece across the other. Starts with whichever order gives fewer pieces."""
+    reach = 16.0 if joint in ("auto", "dovetail") and pins else 0.0
+    n = [math.ceil(size[k] / (vol[k] - reach)) for k in (0, 1)]
+    first = "X" if n[0] <= n[1] else "Y"
+    k = "XYZ".index(first)
+    at = [mins[k] + size[k] * i / n[k] for i in range(1, n[k])]
+    one = split(part, first, at, pins=pins, joint=joint)
+    pieces, loose = [], list(one.pins)
+    cuts = list(one.cuts)
+    for p in one.pieces:
+        two = split_to_fit(p, margin=margin, pins=pins, axis="Y" if first == "X" else "X",
+                           joint=joint)
+        pieces += two.pieces
+        loose += two.pins
+        cuts += [c for c in two.cuts if c not in cuts]
+    laid, bb = [], part.bounding_box()   # all the pins in one row beside the part
+    x = bb.min.X
+    for pin in loose:
+        pb = pin.bounding_box()
+        laid.append(Pos(x - pb.min.X, bb.min.Y - 12 - pb.min.Y, -pb.min.Z) * pin)
+        x += pb.size.X + 4
+    return Split(pieces=pieces, pins=laid, cuts=cuts)
 
 
 __all__ = ["Split", "split", "split_to_fit"]

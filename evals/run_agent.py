@@ -79,6 +79,7 @@ def read_transcript(out: str) -> tuple[dict, int, list[str]]:
     there in the end). Other agents' output gives an empty result."""
     said: dict = {}
     calls, errors = 0, []
+    ours: set = set()             # LayerCAD's tool calls (other tools' refusals aren't ours)
     for line in out.splitlines():
         try:
             ev = json.loads(line)
@@ -88,12 +89,15 @@ def read_transcript(out: str) -> tuple[dict, int, list[str]]:
             continue
         if ev.get("type") == "result":
             said = ev
-        for c in (ev.get("message") or {}).get("content") or []:
+        msg = ev.get("message")
+        content = msg.get("content") if isinstance(msg, dict) else None
+        for c in content if isinstance(content, list) else []:
             if not isinstance(c, dict):
                 continue
             if c.get("type") == "tool_use" and c.get("name", "").startswith("mcp__layercad"):
                 calls += 1
-            if c.get("type") == "tool_result":
+                ours.add(c.get("id"))
+            if c.get("type") == "tool_result" and c.get("tool_use_id") in ours:
                 body = c.get("content")
                 if isinstance(body, list):
                     body = " ".join(b.get("text", "") for b in body if isinstance(b, dict))
@@ -102,6 +106,23 @@ def read_transcript(out: str) -> tuple[dict, int, list[str]]:
                 if c.get("is_error") or BUILD_ERROR.search(body):
                     errors.append(body[:400])
     return said, calls, errors
+
+
+def pick_models(ws: Path, answer: str) -> list[Path]:
+    """The model the agent handed over: the one its final answer names first (agents also
+    save scratch models to test things, and may mention them later), else the last saved."""
+    saved = sorted(ws.glob("*.py"), key=lambda f: f.stat().st_mtime, reverse=True)
+    at = {m: re.search(rf"\b{re.escape(m.stem)}\b", answer) for m in saved}
+    named = sorted((m for m in saved if at[m]), key=lambda m: at[m].start())  # first named
+    return named + [m for m in saved if m not in named]
+
+
+def add_files(task: dict, ws: Path) -> None:
+    """The files a task starts from, in the models folder's imports/."""
+    if task.get("files"):
+        (ws / "imports").mkdir(exist_ok=True)
+        for name in task["files"]:
+            shutil.copy(HERE / "fixtures" / name, ws / "imports" / name)
 
 
 def compare(old: dict, new: dict) -> list[str]:
@@ -136,6 +157,7 @@ def main() -> int:
         task = load_task(t)
         root = Path(tempfile.mkdtemp(prefix=f"layercad-eval-{t.stem}-"))
         ws, env, cfg = prepare(root)
+        add_files(task, ws)
         cmd = [c.replace("{mcp_config}", str(cfg)) for c in agent] + [INSTRUCTION + task["prompt"]]
         t0 = time.time()
         said: dict = {}
@@ -160,7 +182,7 @@ def main() -> int:
             said, calls, errors = read_transcript(p.stdout)
         except subprocess.TimeoutExpired:
             note = f"the agent ran out of time ({a.timeout} s)"
-        models = sorted(ws.glob("*.py"), key=lambda f: f.stat().st_mtime, reverse=True)
+        models = pick_models(ws, said.get("result", "") if isinstance(said, dict) else "")
         if not models:
             r = {"task": t.stem, "score": 0.0, "passed": [], "failed": ["no model saved"]}
         else:

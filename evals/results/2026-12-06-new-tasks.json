@@ -1,0 +1,130 @@
+{
+  "agent": "claude (default model)",
+  "overall": 100.0,
+  "results": [
+    {
+      "task": "fold_hook",
+      "score": 100.0,
+      "passed": [
+        "builds without errors",
+        "print-check errors <= 0 (got 0)",
+        "watertight",
+        "prints without supports (needs 0 mm^2)",
+        "at most [30, 80, 160] mm (got [10.0, 51.2, 128.6])",
+        "2 hole(s) 4.2-5.2 mm (found 2; all holes: [4.65, 4.65, 5.8])",
+        ">= 2 separate solids (got 2)",
+        "swings 90 deg without hitting anything (declared 90 deg)"
+      ],
+      "failed": [],
+      "seconds": 208.7,
+      "workspace": "/var/folders/d1/zdmblbvj0818vkf5_7pb_yv40000gn/T/layercad-eval-fold_hook-ko3cgnkj",
+      "turns": 18,
+      "cost_usd": 0.921,
+      "tool_calls": 13,
+      "tool_errors": []
+    },
+    {
+      "task": "jar_lid",
+      "score": 100.0,
+      "passed": [
+        "builds without errors",
+        "print-check errors <= 0 (got 0)",
+        "watertight",
+        "prints without supports (needs 0 mm^2)",
+        ">= 2 bodies (got 2)",
+        "pieces go together without overlapping (ok)"
+      ],
+      "failed": [],
+      "seconds": 429.9,
+      "workspace": "/var/folders/d1/zdmblbvj0818vkf5_7pb_yv40000gn/T/layercad-eval-jar_lid-kikpzt09",
+      "turns": 62,
+      "cost_usd": 2.335,
+      "tool_calls": 51,
+      "tool_errors": [
+        "<tool_use_error>Error: No such tool available: mcp__layercad__Edit</tool_use_error>"
+      ]
+    },
+    {
+      "task": "remix_bracket",
+      "score": 100.0,
+      "passed": [
+        "builds without errors",
+        "print-check errors <= 0 (got 0)",
+        "watertight",
+        "prints without supports (needs 0 mm^2)",
+        "at least [34.5, 39.5, 39.5] mm (got [35.0, 40.0, 40.0])",
+        "at most [36, 41, 41] mm (got [35.0, 40.0, 40.0])",
+        "2 hole(s) 3.15-3.9 mm (found 2; all holes: [3.55, 3.55, 4.4, 4.4])",
+        "2 hole(s) 4.2-4.7 mm (found 2; all holes: [3.55, 3.55, 4.4, 4.4])"
+      ],
+      "failed": [],
+      "seconds": 38.2,
+      "workspace": "/var/folders/d1/zdmblbvj0818vkf5_7pb_yv40000gn/T/layercad-eval-remix_bracket-ivsl8taj",
+      "turns": 12,
+      "cost_usd": 0.368,
+      "tool_calls": 9,
+      "tool_errors": []
+    },
+    {
+      "task": "round_saucer",
+      "score": 100.0,
+      "passed": [
+        "builds without errors",
+        "print-check errors <= 0 (got 0)",
+        "watertight",
+        "prints without supports (needs 0 mm^2)",
+        "at least [19, 215, 215] mm (got [20.0, 220.0, 220.0])",
+        "at most [30, 230, 230] mm (got [20.0, 220.0, 220.0])",
+        ">= 2 bodies (got 4)",
+        "volume <= 220000 mm^3 (got 148293)"
+      ],
+      "failed": [],
+      "seconds": 21.7,
+      "workspace": "/var/folders/d1/zdmblbvj0818vkf5_7pb_yv40000gn/T/layercad-eval-round_saucer-cndj90os",
+      "turns": 7,
+      "cost_usd": 0.27,
+      "tool_calls": 5,
+      "tool_errors": []
+    },
+    {
+      "task": "scan_bin",
+      "score": 100.0,
+      "passed": [
+        "builds without errors",
+        "print-check errors <= 0 (got 0)",
+        "watertight",
+        "prints without supports (needs 0 mm^2)",
+        "at most [70, 126, 126] mm (got [39.0, 83.5, 125.5])",
+        "holds a [76, 38, 12] mm object, 5 sides enclosed (got 5)"
+      ],
+      "failed": [],
+      "seconds": 61.1,
+      "workspace": "/var/folders/d1/zdmblbvj0818vkf5_7pb_yv40000gn/T/layercad-eval-scan_bin-d94f7gf0",
+      "turns": 12,
+      "cost_usd": 0.403,
+      "tool_calls": 8,
+      "tool_errors": []
+    },
+    {
+      "task": "three_colour_sign",
+      "score": 100.0,
+      "passed": [
+        "builds without errors",
+        "print-check errors <= 0 (got 0)",
+        "watertight",
+        "prints without supports (needs 0 mm^2)",
+        "at least [2, 50, 140] mm (got [4.0, 60.0, 150.0])",
+        "at most [15, 80, 170] mm (got [4.0, 60.0, 150.0])",
+        ">= 3 colours (got 3)",
+        "has text or detailed lettering (199 faces)"
+      ],
+      "failed": [],
+      "seconds": 26.0,
+      "workspace": "/var/folders/d1/zdmblbvj0818vkf5_7pb_yv40000gn/T/layercad-eval-three_colour_sign-g0lj86iu",
+      "turns": 6,
+      "cost_usd": 0.27,
+      "tool_calls": 4,
+      "tool_errors": []
+    }
+  ]
+}

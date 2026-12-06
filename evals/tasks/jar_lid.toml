@@ -1,0 +1,7 @@
+prompt = "I downloaded a screw-top jar, imports/jar.stl, but its lid is missing. Make a lid that screws onto it. Show the lid screwed on, as its own piece next to the jar."
+files = ["jar.stl"]
+[expect]
+max_errors = 0
+support_free = true
+fits = true
+bodies_min = 2

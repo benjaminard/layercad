@@ -1,0 +1,25 @@
+{
+  "agent": "claude (default model)",
+  "overall": 100.0,
+  "results": [
+    {
+      "task": "jar_lid",
+      "score": 100.0,
+      "passed": [
+        "builds without errors",
+        "print-check errors <= 0 (got 0)",
+        "watertight",
+        "prints without supports (needs 0 mm^2)",
+        ">= 2 bodies (got 2)",
+        "pieces go together without overlapping (ok)"
+      ],
+      "failed": [],
+      "seconds": 50.3,
+      "workspace": "/var/folders/d1/zdmblbvj0818vkf5_7pb_yv40000gn/T/layercad-eval-jar_lid-w03z9bjm",
+      "turns": 13,
+      "cost_usd": 0.395,
+      "tool_calls": 9,
+      "tool_errors": []
+    }
+  ]
+}

@@ -490,3 +490,67 @@ def test_fits_between_assembled_pieces_are_measured(tmp_path):
     assert r["pairs"][0]["gap_mm"] == pytest.approx(0.2, abs=0.02) and "sliding" in r["summary"]
     assert "overlap" in fits(-0.2)["summary"]
     assert fits(2)["pairs"] == [] and "assembled positions" in fits(2)["summary"]
+
+
+def test_split_to_fit_cuts_both_ways_when_one_way_is_not_enough():
+    """A 220 mm round tray on an A1 mini (180 mm bed): quarters, each fitting the bed."""
+    from layercad import Align, Cylinder, Pos, split_to_fit
+    from layercad.profiles import _active, make_profile, use_profile
+
+    tray = Cylinder(110, 15, align=(Align.CENTER, Align.CENTER, Align.MIN))
+    tray -= Pos(0, 0, 3) * Cylinder(107, 20, align=(Align.CENTER, Align.CENTER, Align.MIN))
+    token = use_profile(make_profile("bambu_a1_mini"))
+    try:
+        s = split_to_fit(tray)
+    finally:
+        _active.reset(token)
+    assert len(s.pieces) == 4
+    for p in s.pieces:
+        bb = p.bounding_box()
+        assert bb.size.X <= 170 and bb.size.Y <= 170
+    assert abs(sum(p.volume for p in s.pieces) - tray.volume) / tray.volume < 0.01
+
+
+def test_mesh_booleans_drop_paper_thin_slivers():
+    """(a + b) - a leaves slivers along a's surface that would print as mid-air islands."""
+    import trimesh
+
+    from layercad import Align, Cylinder, Pos
+    from layercad.lib.remix import MeshPart
+
+    ring = trimesh.creation.annulus(20, 25, 10)
+    ring.apply_translation((0, 0, 5))
+    m = MeshPart(ring)
+    cap = (m + Pos(0, 0, 2) * Cylinder(27, 12, align=(Align.CENTER, Align.CENTER, Align.MIN))) - m
+    assert len(cap._mf.decompose()) == 1
+
+
+def test_find_thread_measures_downloaded_threads():
+    from layercad import Align, Cylinder, as_mesh, on, tap, threaded_rod, top
+
+    rod = as_mesh(threaded_rod(d=20, pitch=2.5, length=15)).find_thread()
+    assert rod.external and rod.pitch == pytest.approx(2.5, abs=0.05)
+    assert 19.5 < rod.major_d <= 20.0 and rod.right_handed
+    nut = Cylinder(20, 12, align=(Align.CENTER, Align.CENTER, Align.MIN))
+    nut = as_mesh(tap(nut, on(top(nut)), d=20, pitch=2.5, depth=12)).find_thread()
+    assert not nut.external and nut.pitch == pytest.approx(2.5, abs=0.05)
+
+
+def test_thread_cutter_makes_a_lid_that_screws_on():
+    """A cap cut by a downloaded jar's own thread fits with the sliding fit, no overlap."""
+    from pathlib import Path
+
+    from layercad import Align, Cylinder, Pos, as_mesh, remix
+    from layercad.profiles import fit
+
+    jar = remix(Path(__file__).parents[2] / "evals" / "fixtures" / "jar.stl")
+    t = jar.find_thread()
+    assert t.external and t.pitch == pytest.approx(3.0, abs=0.05)
+    z0 = t.origin[2] + 0.4
+    cap = Pos(0, 0, z0) * Cylinder(t.major_d / 2 + 2.4, t.length + 1 + 2.4,
+                                   align=(Align.CENTER, Align.CENTER, Align.MIN))
+    lid = as_mesh(cap) - jar.thread_cutter(t)
+    assert (lid._mf ^ jar._mf).volume() < 0.05                   # nothing overlaps
+    # screwed down, it can still rattle sideways by the sliding fit
+    moved = lid.moved(Pos(fit("sliding") + 0.05, 0, 0))
+    assert (moved._mf ^ jar._mf).volume() > 0.05

@@ -32,6 +32,13 @@ Expectations (all optional):
     text = true                        has engraved/embossed text (many small faces)
     captive_inserts = 2                sealed magnet/nut pockets recognised (print pauses)
     volume_max = 50000                 mm^3, to catch solid blocks where a shell was asked
+    swing_min = 90                     a hinged body (Body(swing=...)) turns at least this
+                                       many degrees and the swing check finds nothing in its way
+    fits = true                        the pieces are shown assembled (at least two come within
+                                       1 mm of each other) and none overlap: they go together
+
+A task can start from files (`files = ["jar.stl"]`): evals/fixtures/<name> is copied into
+the models folder's imports/ before the agent starts.
 """
 
 from __future__ import annotations
@@ -42,7 +49,7 @@ from pathlib import Path
 from typing import Any
 
 from .engine import Engine, ModelRef
-from .evalgeom import best_hold, face_angles, holes, spacings
+from .evalgeom import best_hold, face_angles, holes, mesh_holes, spacings
 
 
 @dataclass
@@ -128,7 +135,13 @@ def score(task: dict[str, Any], model_path: str | Path, engine: Engine | None = 
         check(vol <= ex["volume_max"], f"volume <= {ex['volume_max']} mm^3 (got {vol:.0f})")
     scene = e.scene(ref)
     breps = [bd.shape for bd in scene.bodies if bd.is_brep]
-    found = [h for s in breps for h in holes(s)] if {"holes", "hole_spacing"} & ex.keys() else []
+    found = []
+    if {"holes", "hole_spacing"} & ex.keys():
+        from .scene import print_mesh
+
+        found = [h for s in breps for h in holes(s)]
+        found += [h for bd in scene.bodies if not bd.is_brep and bd.role == "part"
+                  for h in mesh_holes(print_mesh(bd, "export"))]
     if "holes" in ex:
         diams = [h.d for h in found]
         for h in ex["holes"]:
@@ -190,6 +203,19 @@ def score(task: dict[str, Any], model_path: str | Path, engine: Engine | None = 
                 for f in checks["findings"] if f["check"] == "captive_insert")
         check(n >= ex["captive_inserts"],
               f">= {ex['captive_inserts']} sealed inserts with a pause (got {n})")
+    if "swing_min" in ex:
+        movers = [bd for bd in scene.bodies if bd.swing is not None]
+        span = max((abs(bd.swing.range[1] - bd.swing.range[0]) for bd in movers), default=0)
+        hits = [f["message"] for f in checks["findings"] if f["check"] == "swing"]
+        check(span >= ex["swing_min"] - 0.01 and not hits,
+              f"swings {ex['swing_min']} deg without hitting anything (" +
+              ("no Body(swing=...) declared" if not movers else
+               hits[0][:120] if hits else f"declared {span:g} deg") + ")")
+    if ex.get("fits"):
+        pairs = e.fits(ref)["pairs"]
+        over = [p["summary"] for p in pairs if p["overlap_mm3"] > 0.05]
+        check(bool(pairs) and not over, "pieces go together without overlapping (" +
+              (over[0][:120] if over else "not shown assembled" if not pairs else "ok") + ")")
     if ex.get("text"):
         faces = sum(len(bd.shape.faces()) for bd in scene.bodies if bd.is_brep)
         check(faces >= 40, f"has text or detailed lettering ({faces} faces)")

@@ -146,7 +146,8 @@ part += on(face) * logo("logo.svg", width=30, height=0.8)      SVG artwork (fill
 Use size >= 4 (bold) so strokes print; LayerCAD warns about text that's too small.
 
 ## Parts bigger than the printer
-s = split_to_fit(part)                 cuts for the active printer, fewest pieces
+s = split_to_fit(part)                 cuts for the active printer, fewest pieces (both ways
+                                       if one way is not enough: big round trays, signs)
 s = split_part(part, "X", at=[0])      or cut where you choose ("X", "Y", "Z")
 return Scene(*s.bodies("sign", color="#2C6FD3"))   pieces + printed alignment pins
 Vertical cuts (across X or Y) get sliding dovetails: one piece grows a flared tongue, the other a
@@ -269,9 +270,18 @@ walls -= rollup_track(door_y, floor_z, bend_z, run_end_y, inner_half, radius=20,
 - Check moving parts by probing: shape.is_inside(Vector(...)) along the path must be False.
 
 ## Remixing a downloaded part that screws or snaps together
-Copy the mating geometry from the original instead of redrawing it: intersect the original
-mesh with a cylinder around the thread (m & Cylinder(...)) and move the copy. A redrawn thread
-almost never matches the author's clearance; a copied one fits exactly.
+Copy the mating geometry from the original instead of redrawing it. A redrawn thread almost
+never matches the author's clearance; a copied one fits exactly.
+t = jar.find_thread()          measures it: print(t) -> outer/inner diameter, pitch, where it
+                               runs, external (bolt/neck) or internal (nut); direction= for others
+cutter = jar.thread_cutter(t)  the mating thread's cutter: the copy grown by fit("sliding"),
+                               filled to the axis, 1 mm past each end (fit="snug" etc.)
+lid = as_mesh(cap) - cutter    as_mesh(shape) puts a build123d shape on the left of a mesh boolean
+    A lid for a jar: cap = Pos(0, 0, t.origin[2] + 0.4) * Cylinder(t.major_d / 2 + 2.4,
+    t.length + 1 + 2.4, align=(Align.CENTER, Align.CENTER, Align.MIN)); show it screwed on
+    (group="lid", orientation=(180, 0, 0)) and check with measure_fits.
+    For a nut, thread_cutter gives the bolt that fits it.
+Or copy by hand: intersect the mesh with a cylinder around the thread (m & Cylinder(...)).
 Too tight as downloaded? Loosen the copy instead of redrawing (do both mating parts):
 m = m.loosen_thread(origin, (0, 0, 1), length=8, d=15, external=True)   bolt/post thinner
 m = m.loosen_thread(origin, axis, length=7, d=15, external=False)       hole wider

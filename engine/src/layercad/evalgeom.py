@@ -29,6 +29,54 @@ class Hole:
         return float(np.linalg.norm(v - self.axis * np.dot(v, self.axis)))
 
 
+def _inside(p, ring) -> bool:
+    """Point in polygon (even-odd ray cast)."""
+    x, y = ring[:, 0], ring[:, 1]
+    x2, y2 = np.roll(x, -1), np.roll(y, -1)
+    cross = (y > p[1]) != (y2 > p[1])
+    with np.errstate(divide="ignore", invalid="ignore"):
+        xs = x + (p[1] - y) * (x2 - x) / (y2 - y)
+    return bool(np.count_nonzero(cross & (p[0] < xs)) % 2)
+
+
+def mesh_holes(mesh) -> list[Hole]:
+    """Round holes in a triangle mesh (imported STLs, remixes), along X, Y or Z: slices
+    across each axis, closed round gaps in the slices. One per hole and diameter."""
+    out: list[Hole] = []
+    lo, hi = mesh.bounds
+    for k in range(3):
+        n = np.zeros(3)
+        n[k] = 1.0
+        for f in np.linspace(0.08, 0.92, 9):
+            at = lo + (hi - lo) * f
+            sec = mesh.section(plane_origin=at, plane_normal=n)
+            if sec is None:
+                continue
+            try:
+                flat, to_3d = sec.to_2D(normal=n)
+            except Exception:
+                continue
+            loops = [np.asarray(l)[:, :2] for l in flat.discrete if len(l) >= 8]
+            for i, ring in enumerate(loops):
+                x, y = ring[:, 0], ring[:, 1]
+                area = abs(float(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1)))) / 2
+                per = float(np.linalg.norm(np.diff(ring, axis=0), axis=1).sum())
+                if per == 0 or 4 * np.pi * area / per ** 2 < 0.95:
+                    continue                           # not round
+                c2 = ring.mean(axis=0)
+                inside = sum(_inside(c2, o) for j, o in enumerate(loops) if j != i)
+                if inside % 2 == 0:
+                    continue                           # an outline, not a hole in material
+                d = 2 * float(np.sqrt(area / np.pi))
+                o = (to_3d @ np.array([c2[0], c2[1], 0.0, 1.0]))[:3]
+                twin = next((h for h in out if abs(h.d - d) < 0.15 and abs(h.axis[k]) > 0.999
+                             and np.linalg.norm((h.origin - o) - n * np.dot(h.origin - o, n)) < 0.5),
+                            None)
+                if twin is None:
+                    out.append(Hole(d, o, n.copy()))
+    return out
+
+
 def holes(shape) -> list[Hole]:
     """Round holes (concave cylindrical faces), one per hole and diameter. Slot ends and
     rounded inside corners (half a circle or less) aren't holes; teardrops and D holes are."""

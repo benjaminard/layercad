@@ -2,7 +2,7 @@
 
 Each task in `tasks/` is a plain-language request (`prompt`) plus checkable expectations
 (`[expect]`: builds, no print errors, no supports, size, holes, bodies, colours, params…;
-the full list is in `engine/src/layercad/evals.py`). There are 34.
+the full list is in `engine/src/layercad/evals.py`). There are 41.
 
 Expectations should test that the part **does its job**, not just that it's the right size:
 `holds` (a deck of cards really fits inside, with walls around it), `hole_spacing` (the VESA
@@ -40,6 +40,19 @@ whole design session: a full run uses a lot of tokens.
 
 Track the overall score over time; a change to the API, `llms.txt` or the tools should
 not lower it.
+
+## Tasks that start from files
+
+Some requests start from something the user has: a downloaded STL to remix, a jar whose lid
+is lost, photos from the scan rig. `files = ["jar.stl"]` in the task copies
+`fixtures/jar.stl` into the agent's `imports/` folder (and beside the reference solution in
+CI). `fixtures/make_fixtures.py` rebuilds them.
+
+## Reading a run
+
+Each result has `tool_calls` and `tool_errors`: the build errors and tool errors the agent
+hit before it finished. A task can score 100% after five failed builds; those errors are
+where the API, `llms.txt` or a tool's message can get better.
 
 ## Adding a task
 

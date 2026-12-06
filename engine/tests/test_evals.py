@@ -10,10 +10,18 @@ TASKS = sorted((EVALS / "tasks").glob("*.toml"))
 
 
 @pytest.mark.parametrize("task", TASKS, ids=[t.stem for t in TASKS])
-def test_reference_solution_scores_100(task):
+def test_reference_solution_scores_100(task, tmp_path):
     sol = EVALS / "solutions" / f"{task.stem}.py"
     assert sol.exists(), f"add a reference solution: {sol}"
-    r = score(load_task(task), sol)
+    t = load_task(task)
+    if t.get("files"):            # like the agent: the model sits beside imports/<files>
+        import shutil
+
+        (tmp_path / "imports").mkdir()
+        for name in t["files"]:
+            shutil.copy(EVALS / "fixtures" / name, tmp_path / "imports" / name)
+        sol = Path(shutil.copy(sol, tmp_path / sol.name))
+    r = score(t, sol)
     assert not r.failed, r.summary()
 
 
@@ -64,3 +72,17 @@ def test_hole_spacing_and_lean():
     assert [round(d, 1) for d in ds] == [49, 49, 58, 58, 75.9, 75.9]
     lean = Box(80, 60, 5) + Rot(65, 0, 0) * Box(80, 60, 5)
     assert 65.0 in face_angles(lean, 1000)
+
+
+def test_mesh_holes_finds_round_holes_in_an_stl():
+    """Remixed STLs have no B-rep faces: holes are found by slicing the mesh."""
+    from layercad import Body, Box, Cylinder, Pos, Rot
+    from layercad.evalgeom import mesh_holes, spacings
+    from layercad.scene import print_mesh
+
+    part = Box(60, 40, 10) - Pos(-15, 0, 0) * Cylinder(2.2, 20) - Pos(15, 0, 0) * Cylinder(2.2, 20)
+    part -= Pos(0, 0, 0) * Rot(0, 90, 0) * Cylinder(1.7, 80)        # one along X
+    part -= Pos(0, 12, 0) * Box(10, 6, 20)                          # a square hole: not round
+    found = mesh_holes(print_mesh(Body(part), "export"))
+    assert sorted(round(h.d, 1) for h in found) == [3.4, 4.4, 4.4]
+    assert [round(d, 1) for d in spacings(found)] == [30.0]

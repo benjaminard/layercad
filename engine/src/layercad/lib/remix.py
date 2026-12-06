@@ -18,11 +18,12 @@ Downloaded models keep their license: credit the author when you share a remix.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 import trimesh
-from build123d import Location, Plane, Vector
+from build123d import Align, Cylinder, Location, Plane, Vector
 
 MESH_TYPES = (".stl", ".3mf", ".obj", ".ply", ".off", ".glb", ".gltf")
 STEP_TYPES = (".step", ".stp")
@@ -53,6 +54,49 @@ def _to_trimesh(mf) -> trimesh.Trimesh:
     out = mf.to_mesh()
     return trimesh.Trimesh(np.asarray(out.vert_properties)[:, :3],
                            np.asarray(out.tri_verts), process=False)
+
+
+def _rot_z_to(a) -> Location:
+    """A rotation taking +Z to direction a."""
+    a = np.asarray(a, float) / np.linalg.norm(a)
+    if abs(a[2]) > 0.9999:
+        return Location((0, 0, 0), (1, 0, 0), 0 if a[2] > 0 else 180)
+    axis = np.cross((0, 0, 1.0), a)
+    return Location((0, 0, 0), tuple(axis / np.linalg.norm(axis)),
+                    float(np.degrees(np.arccos(a[2]))))
+
+
+def _place(shape, origin, rot):
+    return Location(tuple(float(v) for v in origin)) * rot * shape
+
+
+@dataclass
+class ThreadInfo:
+    """A thread found on a mesh (MeshPart.find_thread). Lengths in mm."""
+    origin: tuple[float, float, float]     # on the axis, where the thread starts
+    direction: tuple[float, float, float]  # the axis, pointing along the thread
+    length: float
+    major_d: float                         # outer diameter (crests of a bolt / roots of a nut)
+    minor_d: float
+    pitch: float
+    external: bool                         # a bolt/neck (True) or a nut/threaded hole (False)
+    right_handed: bool = True
+
+    def __str__(self) -> str:
+        kind = "external (bolt/neck)" if self.external else "internal (nut/hole)"
+        o = ", ".join(f"{v:.2f}" for v in self.origin)
+        return (f"{kind} thread: {self.major_d:.2f} mm outer, {self.minor_d:.2f} mm inner, "
+                f"pitch {self.pitch:.2f} mm{'' if self.right_handed else ' (left-handed)'}, "
+                f"{self.length:.2f} mm long from ({o}) along {self.direction}")
+
+
+def as_mesh(shape) -> "MeshPart":
+    """A build123d shape as a MeshPart, so it can go on the left of - / + / & with meshes:
+    lid = as_mesh(cap) - jar.thread_cutter()."""
+    from ..api import Body
+    from ..scene import print_mesh
+
+    return MeshPart(print_mesh(Body(shape, name="shape"), "export"), "shape")
 
 
 class MeshPart:
@@ -106,6 +150,15 @@ class MeshPart:
         raise TypeError(f"can't combine a mesh with {type(other).__name__}")
 
     def _new(self, mf) -> "MeshPart":
+        # a - (a + b) or cuts along a mesh's own surface leave paper-thin slivers that print
+        # as islands in mid-air: drop separate bits with next to no volume
+        bits = mf.decompose()
+        if len(bits) > 1:
+            keep = [b for b in bits if b.volume() > 0.05]
+            if keep and len(keep) < len(bits):
+                import manifold3d as m3
+
+                mf = m3.Manifold.compose(keep)
         out = MeshPart.__new__(MeshPart)
         out.mesh, out._mf, out.source = _to_trimesh(mf), mf, self.source
         if out.mesh.is_empty:
@@ -200,14 +253,142 @@ class MeshPart:
         if not external:  # moving outward must not pass the wall around the thread
             near = span & (r > r_max) & (r <= r_max + by + 0.05)
             if near.any():
+                # the thread's real outer diameter: the furthest surface that faces the axis
+                # in a band just past r_max (where the groove bottoms out)
+                band = span & (facing > 0) & (r <= r_max + 2.0)
+                hint = (f"; the thread reaches {r[band].max():.2f} mm from the axis here, so "
+                        f"try d={2 * r[band].max() + 0.1:.1f}") if band.any() else ""
                 raise ValueError(
                     f"other surface sits {r_max:.2f}-{r_max + by + 0.05:.2f} mm from the "
-                    "axis, so widening the hole would cut into it; check d or use a smaller by")
+                    "axis, so widening the hole would cut into it; check d or use a smaller "
+                    f"by{hint}. Start origin/length inside the thread, clear of the part's "
+                    "end faces")
         # full shift from r = d/4 outwards, fading to 0 on the axis (no folded triangles)
         w = np.clip(r / (d / 4), 0.0, 1.0)
         step = (-by if external else by) * w
         v2 = v.copy()
         v2[sel] += unit[sel] * step[sel, None]
+        return MeshPart(trimesh.Trimesh(v2, np.asarray(self.mesh.faces), process=False),
+                        self.source)
+
+    def find_thread(self, direction=(0.0, 0.0, 1.0), center=None) -> ThreadInfo:
+        """Measure a thread on this mesh: where it runs, its diameters, pitch and hand.
+
+        direction: the thread's axis (default Z); center: a point on the axis (default the
+        middle of the bounding box). Finds the longest threaded stretch, outside (a bolt or
+        jar neck) or inside (a nut or threaded hole). print(m.find_thread()) to read it."""
+        a = np.asarray(direction, float)
+        a /= np.linalg.norm(a)
+        c = np.asarray(center if center is not None else
+                       (self.mesh.bounds[0] + self.mesh.bounds[1]) / 2, float)
+        e1 = np.cross(a, (1.0, 0, 0) if abs(a[0]) < 0.9 else (0, 1.0, 0))
+        e1 /= np.linalg.norm(e1)
+        e2 = np.cross(a, e1)
+        t = (np.asarray(self.mesh.vertices) - c) @ a
+        t0, t1 = float(t.min()), float(t.max())
+        by_t: dict[float, list] = {}         # per slice: loops round the axis
+        for tt in np.arange(t0 + 0.05, t1 - 0.05, 0.1):
+            sec = self.mesh.section(plane_origin=c + a * tt, plane_normal=a)
+            if sec is None:
+                continue
+            for loop in sec.discrete:
+                q = np.asarray(loop) - c
+                x, y = q @ e1, q @ e2
+                r = np.hypot(x, y)
+                ang = np.arctan2(y, x)
+                if np.ptp(np.unwrap(ang)) < 1.9 * np.pi:
+                    continue                  # doesn't go round the axis
+                # the thread's phase here: the first harmonic of r(angle), weighted by the
+                # length of each piece of the loop (robust to uneven tessellation)
+                seg = np.linalg.norm(np.diff(q, axis=0, append=q[:1]), axis=1)
+                phase = float(np.angle(np.sum(seg * (r - r.mean()) * np.exp(1j * ang))))
+                by_t.setdefault(round(float(tt), 3), []).append(
+                    (float(tt), r.min(), r.max(), phase, r.mean()))
+        # the outermost loop carries an external thread, the innermost an internal one
+        best = None
+        for kind in (True, False):
+            pick = [(max if kind else min)(v, key=lambda w: w[4]) for _, v in sorted(by_t.items())]
+            run, runs = [], []
+            for row in pick:
+                if row[2] - row[1] > 0.2:      # not round: threaded here
+                    run.append(row)
+                elif run:
+                    runs.append(run)
+                    run = []
+            if run:
+                runs.append(run)
+            for run in runs:
+                if len(run) >= 10 and (best is None or len(run) > len(best[1])):
+                    best = (kind, run)
+        if best is None:
+            raise ValueError("no thread found along that axis; give direction= (and center=) "
+                             "for a thread that isn't along Z through the middle")
+        kind, run = best
+        ts = np.array([r[0] for r in run])
+        phase = np.unwrap(np.array([r[3] for r in run]))
+        mid = slice(len(run) // 6, len(run) - len(run) // 6)   # leave out chamfered ends
+        slope = np.polyfit(ts[mid], phase[mid], 1)[0]   # radians per mm along the axis
+        pitch = abs(2 * np.pi / slope) if abs(slope) > 1e-6 else 0.0
+        o = c + a * ts[0]
+        return ThreadInfo(origin=tuple(round(float(v), 3) for v in o),
+                          direction=tuple(round(float(v), 4) for v in a),
+                          length=round(float(ts[-1] - ts[0]) + 0.1, 2),
+                          major_d=round(2 * max(r[2] for r in run), 2),
+                          minor_d=round(2 * min(r[1] for r in run), 2),
+                          pitch=round(float(pitch), 2), external=kind,
+                          right_handed=bool(slope > 0))
+
+    def thread_cutter(self, thread: ThreadInfo | None = None, *, fit: str = "sliding",
+                      extend: float = 1.0) -> "MeshPart":
+        """The shape that cuts the mating thread: a copy of this mesh's thread, grown by the
+        fit's clearance, filled in to the axis and `extend` mm longer at each end. Pitch,
+        profile and phase are the original's, so the new part screws on.
+
+            t = jar.find_thread()                   # the jar's neck
+            z0 = t.origin[2] + 0.4                  # clear of the jar's shoulder
+            cap = Pos(0, 0, z0) * Cylinder(t.major_d / 2 + 2.4, t.length + 1 + 2.4,
+                                           align=(Align.CENTER, Align.CENTER, Align.MIN))
+            lid = as_mesh(cap) - jar.thread_cutter(t)    # screws onto the jar
+            Body(lid, name="lid", group="lid", orientation=(180, 0, 0))   # print upside down
+
+        The cutter reaches `extend` mm past the thread's ends, so leave that much room above
+        it in a cap (the + 1 above) before the top wall.
+
+        For an internal thread (a nut) it gives the bolt that fits it (shrunk by the fit)."""
+        from ..profiles import fit as _fit
+
+        t = thread or self.find_thread()
+        by = _fit(fit)
+        o, a = np.asarray(t.origin, float), np.asarray(t.direction, float)
+        rot = _rot_z_to(a)
+        span = t.length + 2 * extend               # copy past both ends: run-outs, the rim
+        start = o - a * extend
+        if t.external:
+            band = Cylinder(t.major_d / 2 + 1.0, span, align=(Align.CENTER, Align.CENTER,
+                                                               Align.MIN))
+            copy = self & _place(band, start, rot)
+            grown = copy._shift_radial(start, a, span, t.major_d, +by, outward_facing=True)
+            core = Cylinder(t.minor_d / 2 - 0.2, span, align=(Align.CENTER, Align.CENTER, Align.MIN))
+            return grown + _place(core, start, rot)
+        # the space inside the nut is the bolt (only along the thread: past its ends there's
+        # no nut to shape it)
+        band = Cylinder(t.major_d / 2 + 0.5, t.length, align=(Align.CENTER, Align.CENTER,
+                                                               Align.MIN))
+        hole = as_mesh(_place(band, o, rot)) - self
+        return hole._shift_radial(o, a, t.length, t.major_d, -by, outward_facing=True)
+
+    def _shift_radial(self, o, a, length, d, by, *, outward_facing: bool) -> "MeshPart":
+        v = np.asarray(self.mesh.vertices, float)
+        rel = v - o
+        tt = rel @ a
+        radial = rel - np.outer(tt, a)
+        r = np.linalg.norm(radial, axis=1)
+        unit = np.divide(radial, r[:, None], out=np.zeros_like(radial), where=r[:, None] > 1e-9)
+        facing = np.einsum("ij,ij->i", np.asarray(self.mesh.vertex_normals), unit)
+        sel = (r <= d / 2 + 0.5) & ((facing > 0) if outward_facing else (facing < 0))
+        w = np.clip(r / (d / 4), 0.0, 1.0)
+        v2 = v.copy()
+        v2[sel] += unit[sel] * (by * w[sel])[:, None]
         return MeshPart(trimesh.Trimesh(v2, np.asarray(self.mesh.faces), process=False),
                         self.source)
 
@@ -397,4 +578,4 @@ def remix_parts(path: str | Path) -> dict[str, MeshPart]:
     return out
 
 
-__all__ = ["MeshPart", "remix", "remix_parts"]
+__all__ = ["MeshPart", "ThreadInfo", "as_mesh", "remix", "remix_parts"]

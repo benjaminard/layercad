@@ -1,0 +1,8 @@
+prompt = "I downloaded an L bracket, imports/bracket.stl. Make its upright 10 mm taller and add two M3 screw holes through the upright. Keep the two holes in the foot."
+files = ["bracket.stl"]
+[expect]
+max_errors = 0
+support_free = true
+size_min = [34.5, 39.5, 39.5]
+size_max = [36, 41, 41]
+holes = [{d_min = 3.15, d_max = 3.9, count = 2}, {d_min = 4.2, d_max = 4.7, count = 2}]

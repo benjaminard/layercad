@@ -1,0 +1,8 @@
+prompt = "A fold-away wall hook: a plate that screws to the wall with two M4 screws, and a print-in-place hinged arm that lies flat against the plate when not in use and swings out at least 90 degrees to hang a bag on. Prove it swings out without hitting anything."
+[expect]
+max_errors = 0
+support_free = true
+solids_min = 2
+swing_min = 90
+holes = [{d_min = 4.2, d_max = 5.2, count = 2}]
+size_max = [80, 160, 30]

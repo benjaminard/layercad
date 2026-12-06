@@ -1,0 +1,9 @@
+prompt = "A round plant saucer, 220 mm across and 20 mm tall with 3 mm walls and floor. My printer is a Bambu A1 mini, so it has to come in pieces that join together."
+printer = "bambu_a1_mini"
+[expect]
+max_errors = 0
+support_free = true
+bodies_min = 2
+size_min = [215, 215, 19]
+size_max = [230, 230, 30]
+volume_max = 220000

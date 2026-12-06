@@ -154,6 +154,14 @@ function, a tool, a guide rule), add a test, and add a row here.
 | Scan rig | Printing a two-colour rig shouldn't need an AMS | `Scene(one_color_per_plate=True)`: the 3MF packs each filament on its own plates; marker inlays press in from behind |
 | Scan rig | A square socket tilted 50 deg needs support; a dock clamp's flat bar overhangs | `diamond=True` sockets/tenons (33 deg ceilings); tongue under the whole bar; gable-roofed sleeve; `test_scanrig` asserts no supports |
 | Scan rig | One photo from above found nothing: the carve slab was thinner than the coarse step | `_carve` always keeps one layer; with a known height the slab sits at the object's top |
+| First agent eval run | 5 of 34 "failures" were good designs (wedge nameplate, scooped bin) that the tests were too strict for | expectations test the job, not one shape; render every miss before blaming the agent |
+| Agent eval run | Scores alone hid where the agent struggled; a plan usage limit scored 31 tasks 0% | `run_agent.py` records tool calls and build errors per task and stops at a usage limit |
+| Jar lid eval | `cap - neck` with `cap = neck + cylinder` left paper-thin slivers that printed as mid-air islands | `MeshPart` booleans drop separate bits under 0.05 mm^3; `loosen_thread` errors say what `d` to try |
+| Saucer eval | A 220 mm round tray on an A1 mini needs cuts both ways; `split_to_fit` gave up | `split_to_fit` cuts across X then Y (or Y then X) when one axis isn't enough |
+| Remix eval | The scorer found holes only in B-rep solids, never in remixed STLs | `evalgeom.mesh_holes` slices meshes along X, Y and Z |
+| Jar lid eval | The agent took 51 tool calls: probe models to measure the thread, 8 rounds of fit tuning | `MeshPart.find_thread()` measures it, `thread_cutter()` cuts the mating thread with the fit, `as_mesh(shape)` for shape-minus-mesh |
+| Fold hook eval | The runner scored a scratch test model the agent saved last | `run_agent.py` scores the model the agent's final answer names first |
+| SKADIS backpack hook | `SKADIS_SLOT`/`SKADIS_BOARD` were in `frameworks.__all__` but not re-exported, so a model drawing its own tabs got NameError | exported from `layercad`; `test_skadis_constants_exported` |
 
 ## Gotchas we already hit (save yourself the time)
 
