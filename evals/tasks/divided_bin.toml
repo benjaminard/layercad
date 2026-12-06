@@ -4,5 +4,5 @@ max_errors = 0
 support_free = true
 size_min = [125, 83, 42]
 size_max = [126, 84, 47]
-holds = [{size = [34, 70, 25]}]
+holds = [{size = [34, 60, 20]}]   # leaves room for a scoop and a label shelf
 volume_max = 140000

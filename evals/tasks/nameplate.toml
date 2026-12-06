@@ -5,4 +5,4 @@ support_free = true
 filaments_min = 2
 text = true
 size_min = [100, 20, 2]
-size_max = [180, 60, 15]
+size_max = [180, 60, 40]

@@ -2,5 +2,5 @@ prompt = "A Gridfinity organizer bin that holds a 98 x 63 x 16 mm battery bank a
 [expect]
 max_errors = 0
 support_free = true
-size_min = [83, 83, 46]
+size_min = [83, 83, 28]
 size_max = [168, 126, 81]

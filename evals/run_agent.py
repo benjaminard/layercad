@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import os
 import shlex
 import shutil
@@ -51,7 +52,7 @@ def find_claude() -> str:
 def claude_command(model: str | None) -> list[str]:
     return [find_claude(), "-p", "--mcp-config", "{mcp_config}", "--strict-mcp-config",
             "--allowedTools=mcp__layercad__*", f"--disallowedTools={NO_WINDOWS}",
-            "--output-format", "json", *(["--model", model] if model else [])]
+            "--output-format", "stream-json", "--verbose", *(["--model", model] if model else [])]
 
 
 def prepare(root: Path) -> tuple[Path, dict[str, str], Path]:
@@ -66,6 +67,41 @@ def prepare(root: Path) -> tuple[Path, dict[str, str], Path]:
     cfg.write_text(json.dumps({"mcpServers": {"layercad": {
         "command": sys.executable, "args": ["-m", "layercad.cli", "mcp"], "env": env}}}))
     return ws, env, cfg
+
+
+LIMIT = re.compile(r"(hit|reached) your [^\"]*?limit[^\"]*")
+BUILD_ERROR = re.compile(r"^(Saved \S+\.\n)?(runtime|syntax) error|^(Saved \S+\.\n)?\w+Error: ")
+
+
+def read_transcript(out: str) -> tuple[dict, int, list[str]]:
+    """Claude Code's stream-json output: the final result, the number of LayerCAD tool
+    calls and the errors those calls returned (where the agent struggled, even if it got
+    there in the end). Other agents' output gives an empty result."""
+    said: dict = {}
+    calls, errors = 0, []
+    for line in out.splitlines():
+        try:
+            ev = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(ev, dict):
+            continue
+        if ev.get("type") == "result":
+            said = ev
+        for c in (ev.get("message") or {}).get("content") or []:
+            if not isinstance(c, dict):
+                continue
+            if c.get("type") == "tool_use" and c.get("name", "").startswith("mcp__layercad"):
+                calls += 1
+            if c.get("type") == "tool_result":
+                body = c.get("content")
+                if isinstance(body, list):
+                    body = " ".join(b.get("text", "") for b in body if isinstance(b, dict))
+                body = str(body)
+                # a tool error, or a model that didn't build (reported as plain text)
+                if c.get("is_error") or BUILD_ERROR.search(body):
+                    errors.append(body[:400])
+    return said, calls, errors
 
 
 def compare(old: dict, new: dict) -> list[str]:
@@ -103,20 +139,25 @@ def main() -> int:
         cmd = [c.replace("{mcp_config}", str(cfg)) for c in agent] + [INSTRUCTION + task["prompt"]]
         t0 = time.time()
         said: dict = {}
+        calls, errors = 0, []
         note = None
         try:
-            p = subprocess.run(cmd, env={**os.environ, **env}, cwd=ws, timeout=a.timeout,
+            # run as a clean session: not a child of whatever Claude Code session started this
+            base = {k: v for k, v in os.environ.items() if not k.startswith("CLAUDE_CODE_")}
+            p = subprocess.run(cmd, env={**base, **env}, cwd=ws, timeout=a.timeout,
                                capture_output=True, text=True, stdin=subprocess.DEVNULL)
             (root / "agent.log").write_text(p.stdout + "\n--- stderr ---\n" + p.stderr)
             if p.returncode and "Not logged in" in p.stdout + p.stderr:
                 sys.exit("Claude Code isn't logged in, so nothing was scored. Run this once in a "
                          f"terminal, then /login:\n  {shlex.quote(cmd[0])}")
+            if p.returncode and LIMIT.search(p.stdout + p.stderr):
+                print(f"Stopped at {t.stem}: the Claude plan's usage limit was reached "
+                      f"({LIMIT.search(p.stdout + p.stderr)[0]}). Scored only the tasks that "
+                      "ran; run the rest later with --tasks.")
+                break
             if p.returncode:
                 note = f"the agent exited with {p.returncode}: {(p.stderr or p.stdout)[-300:]}"
-            try:
-                said = json.loads(p.stdout)
-            except ValueError:
-                pass
+            said, calls, errors = read_transcript(p.stdout)
         except subprocess.TimeoutExpired:
             note = f"the agent ran out of time ({a.timeout} s)"
         models = sorted(ws.glob("*.py"), key=lambda f: f.stat().st_mtime, reverse=True)
@@ -130,8 +171,10 @@ def main() -> int:
             r["note"] = note
         if isinstance(said, dict) and "total_cost_usd" in said:
             r["turns"], r["cost_usd"] = said.get("num_turns"), round(said["total_cost_usd"], 3)
+        r["tool_calls"], r["tool_errors"] = calls, errors
         results.append(r)
         print(f"{t.stem:24s} {r['score']:5.0f}%  {r['seconds']:6.0f}s"
+              + f"  {calls} tool calls, {len(errors)} errors"
               + "".join(f"\n    {f}" for f in r["failed"]) + (f"\n    {note}" if note else ""))
     overall = round(sum(r["score"] for r in results) / max(len(results), 1), 1)
     print(f"{'overall':24s} {overall:5.0f}%")
