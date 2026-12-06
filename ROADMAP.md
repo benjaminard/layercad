@@ -70,13 +70,13 @@ from Ben's wishlist on 2026-11-29.
    misses were over-strict tests, fixed. 2026-12-06: 8 harder tasks (remix an STL, a lid
    for a downloaded jar, a fold-away hook that must swing 90 deg, a 220 mm saucer on an A1
    mini, scan-rig photos -> bin, parametric comb, 3-colour sign), tasks can start from
-   fixture files, runner records tool calls/errors. Full run: 98.9% on 42 tasks, 39 perfect,
+   fixture files, runner records tool calls/errors. First full run: 98.9% on 42 tasks, 39 perfect,
    ~$16 of usage (evals/results/2026-12-06-full.json). What the runs taught LayerCAD:
    find_thread / thread_cutter / as_mesh (jar lid 51 tool calls -> 9), two-way
    split_to_fit, sliver-free mesh booleans, a counterbore check, list_faces on trimmed
-   cylinders, clean tool errors. Real misses left: pi_tray walls below the board's top;
-   towel_hook ran before its prompt named the param. Next: re-run nema17_mount, pi_tray,
-   towel_hook; harder tasks still (imperial threads, multi-part kits with fits).
+   cylinders, clean tool errors, Pi board thickness/part heights in sizes. After re-running
+   the three misses: 100% on all 42. Next: harder tasks still (imperial threads,
+   multi-part kits with fits, a real-photo scan once the rig is printed).
    Original plan: `evals/`: ~30 plain-language requests scored
    automatically (builds, watertight, checks pass, dimensions, no supports), run in CI.
    Plus an MCP prompt `design_part` that asks the right questions (what it attaches to,

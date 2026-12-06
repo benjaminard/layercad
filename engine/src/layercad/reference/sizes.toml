@@ -150,8 +150,10 @@ hole_spacing_x = 58.0
 hole_spacing_y = 49.0
 hole_d = 2.7
 hole_inset = 3.5
+board_thickness = 1.4
+tallest_part = 16.0
 confidence = "spec"
-note = "M2.5 mounting holes."
+note = "M2.5 mounting holes. tallest_part: USB/Ethernet stack above the board's top (GPIO header 8.5); ports overhang the board edge by ~2 mm."
 
 [arduino_uno]
 name = "Arduino Uno board"
