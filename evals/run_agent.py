@@ -112,7 +112,13 @@ def pick_models(ws: Path, answer: str) -> list[Path]:
     """The model the agent handed over: the one its final answer names first (agents also
     save scratch models to test things, and may mention them later), else the last saved."""
     saved = sorted(ws.glob("*.py"), key=lambda f: f.stat().st_mtime, reverse=True)
-    at = {m: re.search(rf"\b{re.escape(m.stem)}\b", answer) for m in saved}
+    def first(pattern: str) -> dict:
+        return {m: re.search(pattern.format(re.escape(m.stem)), answer) for m in saved}
+
+    # written as a name (`jar_lid`, 'jar_lid'), else as a plain word ("your jar" is not a name)
+    at = first(r"[`'\"]{}[`'\"]")
+    if not any(at.values()):
+        at = first(r"\b{}\b")
     named = sorted((m for m in saved if at[m]), key=lambda m: at[m].start())  # first named
     return named + [m for m in saved if m not in named]
 

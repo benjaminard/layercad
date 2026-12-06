@@ -2,7 +2,7 @@
 
 Each task in `tasks/` is a plain-language request (`prompt`) plus checkable expectations
 (`[expect]`: builds, no print errors, no supports, size, holes, bodies, colours, params…;
-the full list is in `engine/src/layercad/evals.py`). There are 41.
+the full list is in `engine/src/layercad/evals.py`). There are 42.
 
 Expectations should test that the part **does its job**, not just that it's the right size:
 `holds` (a deck of cards really fits inside, with walls around it), `hole_spacing` (the VESA

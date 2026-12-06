@@ -554,3 +554,37 @@ def test_thread_cutter_makes_a_lid_that_screws_on():
     # screwed down, it can still rattle sideways by the sliding fit
     moved = lid.moved(Pos(fit("sliding") + 0.05, 0, 0))
     assert (moved._mf ^ jar._mf).volume() > 0.05
+
+
+def test_list_faces_gives_the_radius_of_trimmed_cylinders():
+    """The fold hook eval: list_faces crashed on a cylinder face built on a trimmed
+    surface, where build123d's Face.radius is None."""
+    from build123d import Face
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeFace
+    from OCP.Geom import Geom_CylindricalSurface, Geom_RectangularTrimmedSurface
+    from OCP.gp import gp_Ax3
+
+    from layercad.lib.selectors import describe_faces
+
+    surf = Geom_RectangularTrimmedSurface(Geom_CylindricalSurface(gp_Ax3(), 4.0), 0, 3.0, 0, 10)
+    f = Face(BRepBuilderAPI_MakeFace(surf, 1e-6).Face())
+    assert f.radius is None and f.geom_type.name == "CYLINDER"
+    d = describe_faces(f, "part")
+    assert d[0]["radius"] == 4.0
+
+
+def test_counterbore_that_goes_through_is_flagged():
+    """NEMA 17 eval: a 5 mm foot with M5 socket counterbores (5.2 mm deep) had no shank
+    left, so the screw heads would pull through."""
+    from layercad import Align, Body, Box, Pos, Scene, hole
+    from layercad.checks import run_checks
+    from layercad.profiles import make_profile
+
+    def foot(t):
+        p = Box(40, 40, t, align=(Align.CENTER, Align.CENTER, Align.MIN))
+        p -= Pos(0, 0, t) * hole(screw="M5", through=True, head="socket")
+        rep = run_checks(Scene(Body(p, name="foot")), make_profile())
+        return [f for f in rep.findings if f.check == "counterbore"]
+
+    assert foot(5) and "M5" in foot(5)[0].message
+    assert not foot(9)

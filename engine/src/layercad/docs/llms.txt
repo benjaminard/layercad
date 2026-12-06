@@ -291,6 +291,8 @@ m = m.loosen_thread(origin, axis, length=7, d=15, external=False)       hole wid
 ## Printability rules of thumb (the checks enforce these)
 - Walls >= 2 x line width (0.84 mm on a 0.4 nozzle); horizontal layers >= 2 layers.
 - Overhangs <= 45 deg from vertical; flat ceilings only as bridges (<= ~25 mm PLA).
+- A counterbore (hole(head="socket")) needs material under it: plate thicker than the head
+  + 2 mm, or the head pulls through (counterbore check).
 - Freestanding pins and pillars: no taller than 10x their width (pillar check); thicken, rib, or
   print them lying down. Never leave an overhang inside a closed space (trapped_support).
 - A flat face on the bed. Fits the printer's build volume.

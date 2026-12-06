@@ -1,4 +1,4 @@
-prompt = "A wall hook for 8 mm thick towel loops, screwed to the wall with two M4 countersunk screws. Make the rod size a parameter."
+prompt = "A wall hook for 8 mm thick towel loops, screwed to the wall with two M4 countersunk screws. Make the rod size a parameter named rod."
 [expect]
 max_errors = 0
 support_free = true

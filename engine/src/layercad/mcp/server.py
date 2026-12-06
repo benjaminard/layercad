@@ -108,6 +108,8 @@ async def _call(method: str, params: dict[str, Any]) -> Any:
             return await (await _engine()).call(method, params)
     except Exception as err:
         msg = str(err)
+        # the AI needs the message, not the engine's own traceback
+        msg = msg.split("\nTraceback (most recent call last):")[0].rstrip()
         for prefix in ("FileNotFoundError: ", "ValueError: ", "PermissionError: "):
             msg = msg.removeprefix(prefix)
         raise ToolError(msg) from None

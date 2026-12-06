@@ -71,6 +71,14 @@ def edge_selector(shape, index: int, var: str = "part") -> str:
     return f"{var}.edges()[{index}]"
 
 
+def _cyl_radius(f) -> float:
+    """A cylindrical face's radius; build123d's f.radius is None for trimmed cylinders
+    (faces left by cuts and splits)."""
+    from OCP.BRepAdaptor import BRepAdaptor_Surface
+
+    return BRepAdaptor_Surface(f.wrapped).Cylinder().Radius()
+
+
 def describe_faces(shape, var: str = "part", limit: int = 60) -> list[dict]:
     out = []
     for i, f in enumerate(shape.faces()[:limit]):
@@ -79,7 +87,7 @@ def describe_faces(shape, var: str = "part", limit: int = 60) -> list[dict]:
         if f.geom_type == GeomType.PLANE:
             d["normal"] = [round(c, 3) for c in Plane(f).z_dir]
         elif f.geom_type == GeomType.CYLINDER:
-            d["radius"] = round(f.radius, 3) if hasattr(f, "radius") else None
+            d["radius"] = round(_cyl_radius(f), 3)
         d["selector"] = face_selector(shape, i, var)
         out.append(d)
     return out

@@ -161,6 +161,9 @@ function, a tool, a guide rule), add a test, and add a row here.
 | Remix eval | The scorer found holes only in B-rep solids, never in remixed STLs | `evalgeom.mesh_holes` slices meshes along X, Y and Z |
 | Jar lid eval | The agent took 51 tool calls: probe models to measure the thread, 8 rounds of fit tuning | `MeshPart.find_thread()` measures it, `thread_cutter()` cuts the mating thread with the fit, `as_mesh(shape)` for shape-minus-mesh |
 | Fold hook eval | The runner scored a scratch test model the agent saved last | `run_agent.py` scores the model the agent's final answer names first |
+| NEMA 17 eval | A 5 mm foot with M5 socket counterbores had no shank left: the heads would pull through, and no check said so | `counterbore` check |
+| Fold hook eval | `list_faces` crashed on trimmed cylinder faces (build123d's `Face.radius` is None for them) and tool errors leaked engine tracebacks to the AI | radius read from the OCP surface; MCP errors cut at the traceback |
+| Jar lid / towel hook evals | The runner took "your jar" for the model `jar`; a task demanded a param name the request never gave | runner prefers names written as code; prompts name any param the scorer checks |
 | SKADIS backpack hook | `SKADIS_SLOT`/`SKADIS_BOARD` were in `frameworks.__all__` but not re-exported, so a model drawing its own tabs got NameError | exported from `layercad`; `test_skadis_constants_exported` |
 
 ## Gotchas we already hit (save yourself the time)

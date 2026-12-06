@@ -1,0 +1,883 @@
+{
+  "agent": "claude (default model)",
+  "note": "run in two parts (usage limit); re-scored after fixing the runner's model pick and 3 over-strict tasks",
+  "overall": 98.9,
+  "results": [
+    {
+      "task": "battery_bin",
+      "score": 100.0,
+      "passed": [
+        "builds without errors",
+        "print-check errors <= 0 (got 0)",
+        "watertight",
+        "prints without supports (needs 0 mm^2)",
+        "at least [25, 41, 83] mm (got [41.5, 46.0, 83.5])",
+        "at most [42, 84, 90] mm (got [41.5, 46.0, 83.5])",
+        "6 hole(s) 14.5-16 mm (found 8; all holes: [15.3, 15.3, 15.3, 15.3, 15.3, 15.3, 15.3, 15.3])"
+      ],
+      "failed": [],
+      "seconds": 31.0,
+      "workspace": "/var/folders/d1/zdmblbvj0818vkf5_7pb_yv40000gn/T/layercad-eval-battery_bin-xxwwg8ve",
+      "turns": 8,
+      "cost_usd": 0.298,
+      "tool_calls": 6,
+      "tool_errors": []
+    },
+    {
+      "task": "bearing_block",
+      "score": 100.0,
+      "passed": [
+        "builds without errors",
+        "print-check errors <= 0 (got 0)",
+        "watertight",
+        "prints without supports (needs 0 mm^2)",
+        "at least [9, 28, 40] mm (got [11.0, 35.0, 64.0])",
+        "at most [45, 50, 90] mm (got [11.0, 35.0, 64.0])",
+        "1 hole(s) 21.9-22.4 mm (found 1; all holes: [16.0, 4.65, 4.65, 22.25])",
+        "1 hole(s) 8.5-21 mm (found 1; all holes: [16.0, 4.65, 4.65, 22.25])",
+        "2 hole(s) 4.2-5.0 mm (found 2; all holes: [16.0, 4.65, 4.65, 22.25])"
+      ],
+      "failed": [],
+      "seconds": 60.7,
+      "workspace": "/var/folders/d1/zdmblbvj0818vkf5_7pb_yv40000gn/T/layercad-eval-bearing_block-h1del3r9",
+      "turns": 11,
+      "cost_usd": 0.428,
+      "tool_calls": 6,
+      "tool_errors": []
+    },
+    {
+      "task": "bolt_and_nut",
+      "score": 100.0,
+      "passed": [
+        "builds without errors",
+        "print-check errors <= 0 (got 0)",
+        "watertight",
+        "prints without supports (needs 0 mm^2)",
+        "2 bodies (got 2)"
+      ],
+      "failed": [],
+      "seconds": 109.8,
+      "workspace": "/var/folders/d1/zdmblbvj0818vkf5_7pb_yv40000gn/T/layercad-eval-bolt_and_nut-7ricd2tc",
+      "turns": 20,
+      "cost_usd": 0.502,
+      "tool_calls": 14,
+      "tool_errors": []
+    },
+    {
+      "task": "box_with_lid",
+      "score": 100.0,
+      "passed": [
+        "builds without errors",
+        "print-check errors <= 0 (got 0)",
+        "watertight",
+        "prints without supports (needs 0 mm^2)",
+        "at most [40, 120, 160] mm (got [30.0, 40.0, 60.0])",
+        "2 bodies (got 2)",
+        "volume <= 60000 mm^3 (got 23951)",
+        "holds a [50, 30, 18] mm object, 5 sides enclosed (got 5)"
+      ],
+      "failed": [],
+      "seconds": 51.6,
+      "workspace": "/var/folders/d1/zdmblbvj0818vkf5_7pb_yv40000gn/T/layercad-eval-box_with_lid-x4c1oqz_",
+      "turns": 10,
+      "cost_usd": 0.367,
+      "tool_calls": 7,
+      "tool_errors": []
+    },
+    {
+      "task": "bud_vase",
+      "score": 100.0,
+      "passed": [
+        "builds without errors",
+        "print-check errors <= 0 (got 0)",
+        "watertight",
+        "prints without supports (needs 0 mm^2)",
+        "at least [30, 30, 140] mm (got [50.4, 50.4, 150.0])",
+        "at most [100, 100, 160] mm (got [50.4, 50.4, 150.0])",
+        "volume <= 250000 mm^3 (got 42595)",
+        "holds a 15 x 100 mm round object, 5 sides enclosed (got 6)",
+        "print settings for watertight (got watertight)"
+      ],
+      "failed": [],
+      "seconds": 43.2,
+      "workspace": "/var/folders/d1/zdmblbvj0818vkf5_7pb_yv40000gn/T/layercad-eval-bud_vase-at948vu3",
+      "turns": 6,
+      "cost_usd": 0.306,
+      "tool_calls": 4,
+      "tool_errors": []
+    },
+    {
+      "task": "cable_clip",
+      "score": 100.0,
+      "passed": [
+        "builds without errors",
+        "print-check errors <= 0 (got 0)",
+        "watertight",
+        "prints without supports (needs 0 mm^2)",
+        "at most [40, 40, 70] mm (got [10.8, 12.0, 37.8])",
+        "1 hole(s) 3.2-4.2 mm (found 1; all holes: [3.55])"
+      ],
+      "failed": [],
+      "seconds": 55.8,
+      "workspace": "/var/folders/d1/zdmblbvj0818vkf5_7pb_yv40000gn/T/layercad-eval-cable_clip-zrjvwiba",
+      "turns": 8,
+      "cost_usd": 0.371,
+      "tool_calls": 5,
+      "tool_errors": []
+    },
+    {
+      "task": "cable_comb",
+      "score": 100.0,
+      "passed": [
+        "builds without errors",
+        "print-check errors <= 0 (got 0)",
+        "watertight",
+        "prints without supports (needs 0 mm^2)",
+        "at most [20, 100, 100] mm (got [5.0, 13.8, 83.4])",
+        "exposes params ['count', 'cable_d']",
+        "6 hole(s) 6.0-7.0 mm (found 6; all holes: [6.3, 6.3, 6.3, 6.3, 6.3, 6.3, 4.65, 4.65])",
+        "still works with {'count': 10, 'cable_d': 8}"
+      ],
+      "failed": [],
+      "seconds": 48.2,
+      "workspace": "/var/folders/d1/zdmblbvj0818vkf5_7pb_yv40000gn/T/layercad-eval-cable_comb-no4lcj2k",
+      "turns": 11,
+      "cost_usd": 0.363,
+      "tool_calls": 8,
+      "tool_errors": []
+    },
+    {
+      "task": "card_box",
+      "score": 100.0,
+      "passed": [
+        "builds without errors",
+        "print-check errors <= 0 (got 0)",
+        "watertight",
+        "prints without supports (needs 0 mm^2)",
+        "at most [80, 110, 110] mm (got [23.0, 69.5, 94.5])",
+        "volume <= 90000 mm^3 (got 25553)",
+        "holds a [64, 89, 20] mm object, 4 sides enclosed (got 5)"
+      ],
+      "failed": [],
+      "seconds": 24.6,
+      "workspace": "/var/folders/d1/zdmblbvj0818vkf5_7pb_yv40000gn/T/layercad-eval-card_box-6efxskzf",
+      "turns": 6,
+      "cost_usd": 0.277,
+      "tool_calls": 4,
+      "tool_errors": []
+    },
+    {
+      "task": "divided_bin",
+      "score": 100.0,
+      "passed": [
+        "builds without errors",
+        "print-check errors <= 0 (got 0)",
+        "watertight",
+        "prints without supports (needs 0 mm^2)",
+        "at least [42, 83, 125] mm (got [46.0, 83.5, 125.5])",
+        "at most [47, 84, 126] mm (got [46.0, 83.5, 125.5])",
+        "volume <= 140000 mm^3 (got 110478)",
+        "holds a [34, 60, 20] mm object, 5 sides enclosed (got 6)"
+      ],
+      "failed": [],
+      "seconds": 21.3,
+      "workspace": "/var/folders/d1/zdmblbvj0818vkf5_7pb_yv40000gn/T/layercad-eval-divided_bin-4dgi37vu",
+      "turns": 7,
+      "cost_usd": 0.25,
+      "tool_calls": 5,
+      "tool_errors": []
+    },
+    {
+      "task": "drill_stand",
+      "score": 100.0,
+      "passed": [
+        "builds without errors",
+        "print-check errors <= 0 (got 0)",
+        "watertight",
+        "prints without supports (needs 0 mm^2)",
+        "at least [15, 20, 50] mm (got [28.0, 40.0, 106.0])",
+        "at most [60, 100, 160] mm (got [28.0, 40.0, 106.0])",
+        "1 hole(s) 3.1-3.9 mm (found 1; all holes: [3.8, 4.8, 5.8, 6.8, 8.8, 10.8])",
+        "1 hole(s) 4.1-4.9 mm (found 1; all holes: [3.8, 4.8, 5.8, 6.8, 8.8, 10.8])",
+        "1 hole(s) 5.1-5.9 mm (found 1; all holes: [3.8, 4.8, 5.8, 6.8, 8.8, 10.8])",
+        "1 hole(s) 6.1-6.9 mm (found 1; all holes: [3.8, 4.8, 5.8, 6.8, 8.8, 10.8])",
+        "1 hole(s) 8.1-8.9 mm (found 1; all holes: [3.8, 4.8, 5.8, 6.8, 8.8, 10.8])",
+        "1 hole(s) 10.1-10.9 mm (found 1; all holes: [3.8, 4.8, 5.8, 6.8, 8.8, 10.8])",
+        "has text or detailed lettering (203 faces)"
+      ],
+      "failed": [],
+      "seconds": 49.9,
+      "workspace": "/var/folders/d1/zdmblbvj0818vkf5_7pb_yv40000gn/T/layercad-eval-drill_stand-fg1rqasy",
+      "turns": 11,
+      "cost_usd": 0.354,
+      "tool_calls": 8,
+      "tool_errors": []
+    },
+    {
+      "task": "flexi_snake",
+      "score": 100.0,
+      "passed": [
+        "builds without errors",
+        "print-check errors <= 0 (got 0)",
+        "watertight",
+        "prints without supports (needs 0 mm^2)",
+        "at least [4, 10, 130] mm (got [10.0, 20.0, 150.0])",
+        "at most [30, 80, 220] mm (got [10.0, 20.0, 150.0])",
+        ">= 5 separate solids (got 8)"
+      ],
+      "failed": [],
+      "seconds": 55.5,
+      "workspace": "/var/folders/d1/zdmblbvj0818vkf5_7pb_yv40000gn/T/layercad-eval-flexi_snake-nkdkeh36",
+      "turns": 10,
+      "cost_usd": 0.351,
+      "tool_calls": 7,
+      "tool_errors": []
+    },
+    {
+      "task": "fold_hook",
+      "score": 100.0,
+      "passed": [
+        "builds without errors",
+        "print-check errors <= 0 (got 0)",
+        "watertight",
+        "prints without supports (needs 0 mm^2)",
+        "at most [30, 80, 160] mm (got [16.0, 46.7, 128.0])",
+        "2 hole(s) 4.2-5.2 mm (found 2; all holes: [4.65, 4.65, 6.7])",
+        ">= 2 separate solids (got 2)",
+        "swings 90 deg without hitting anything (declared 90 deg)"
+      ],
+      "failed": [],
+      "seconds": 245.6,
+      "workspace": "/var/folders/d1/zdmblbvj0818vkf5_7pb_yv40000gn/T/layercad-eval-fold_hook-6myx_nv7",
+      "turns": 20,
+      "cost_usd": 1.075,
+      "tool_calls": 13,
+      "tool_errors": [
+        "Error executing tool strength_check: say how 'arm' is held and loaded: Body(part, name=..., fixed=[face(part, ...)], loads=[Load(face(part, ...), kg=3)])\nTraceback (most recent call last):\n  File \"/Users/ben/projects/layercad/engine/src/layercad/server/pool.py\", line 38, in _worker_main\n    result = getattr(engine, method)(ModelRef.from_dict(ref), **kwargs)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+        "Error executing tool list_faces: TypeError: type NoneType doesn't define __round__ method\nTraceback (most recent call last):\n  File \"/Users/ben/projects/layercad/engine/src/layercad/server/pool.py\", line 38, in _worker_main\n    result = getattr(engine, method)(ModelRef.from_dict(ref), **kwargs)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/ben/projects/laye"
+      ]
+    },
+    {
+      "task": "fridge_magnet",
+      "score": 100.0,
+      "passed": [
+        "builds without errors",
+        "print-check errors <= 0 (got 0)",
+        "watertight",
+        "prints without supports (needs 0 mm^2)",
+        "at most [10, 50, 100] mm (got [5.0, 24.0, 60.0])",
+        ">= 2 sealed inserts with a pause (got 2)",
+        "has text or detailed lettering (67 faces)"
+      ],
+      "failed": [],
+      "seconds": 20.1,
+      "workspace": "/var/folders/d1/zdmblbvj0818vkf5_7pb_yv40000gn/T/layercad-eval-fridge_magnet-vcsotby1",
+      "turns": 6,
+      "cost_usd": 0.26,
+      "tool_calls": 4,
+      "tool_errors": []
+    },
+    {
+      "task": "funnel",
+      "score": 100.0,
+      "passed": [
+        "builds without errors",
+        "print-check errors <= 0 (got 0)",
+        "watertight",
+        "prints without supports (needs 0 mm^2)",
+        "at least [60, 78, 78] mm (got [80.0, 80.0, 96.6])",
+        "at most [90, 90, 130] mm (got [80.0, 80.0, 96.6])",
+        "volume <= 45000 mm^3 (got 16954)",
+        "holds a 8 x 60 mm round object, 4 sides enclosed (got 6)"
+      ],
+      "failed": [],
+      "seconds": 47.3,
+      "workspace": "/var/folders/d1/zdmblbvj0818vkf5_7pb_yv40000gn/T/layercad-eval-funnel-rs54yx9q",
+      "turns": 7,
+      "cost_usd": 0.343,
+      "tool_calls": 5,
+      "tool_errors": []
+    },
+    {
+      "task": "gear_bearing",
+      "score": 100.0,
+      "passed": [
+        "builds without errors",
+        "print-check errors <= 0 (got 0)",
+        "watertight",
+        "prints without supports (needs 0 mm^2)",
+        "at least [6, 45, 45] mm (got [12.0, 60.7, 60.7])",
+        "at most [25, 80, 80] mm (got [12.0, 60.7, 60.7])",
+        ">= 5 separate solids (got 6)"
+      ],
+      "failed": [],
+      "seconds": 95.9,
+      "workspace": "/var/folders/d1/zdmblbvj0818vkf5_7pb_yv40000gn/T/layercad-eval-gear_bearing-06leq6k5",
+      "turns": 13,
+      "cost_usd": 0.367,
+      "tool_calls": 9,
+      "tool_errors": []
+    },
+    {
+      "task": "gear_pair",
+      "score": 100.0,
+      "passed": [
+        "builds without errors",
+        "print-check errors <= 0 (got 0)",
+        "watertight",
+        "prints without supports (needs 0 mm^2)",
+        "at least [8, 62, 92] mm (got [8.0, 62.9, 92.9])",
+        "at most [14, 65, 97] mm (got [8.0, 62.9, 92.9])",
+        "2 bodies (got 2)",
+        "2 hole(s) 5-5.8 mm (found 2; all holes: [5.55, 5.55])",
+        "holes 45 mm apart (closest: 45.00)"
+      ],
+      "failed": [],
+      "seconds": 19.2,
+      "workspace": "/var/folders/d1/zdmblbvj0818vkf5_7pb_yv40000gn/T/layercad-eval-gear_pair-vidc5mm8",
+      "turns": 7,
+      "cost_usd": 0.255,
+      "tool_calls": 5,
+      "tool_errors": []
+    },
+    {
+      "task": "gridfinity_organizer",
+      "score": 100.0,
+      "passed": [
+        "builds without errors",
+        "print-check errors <= 0 (got 0)",
+        "watertight",
+        "prints without supports (needs 0 mm^2)",
+        "at least [28, 83, 83] mm (got [39.0, 125.5, 125.5])",
+        "at most [81, 126, 168] mm (got [39.0, 125.5, 125.5])"
+      ],
+      "failed": [],
+      "seconds": 83.4,
+      "workspace": "/var/folders/d1/zdmblbvj0818vkf5_7pb_yv40000gn/T/layercad-eval-gridfinity_organizer-0_xp9dnz",
+      "turns": 16,
+      "cost_usd": 0.526,
+      "tool_calls": 10,
+      "tool_errors": []
+    },
+    {
+      "task": "headphone_hook",
+      "score": 100.0,
+      "passed": [
+        "builds without errors",
+        "print-check errors <= 0 (got 0)",
+        "watertight",
+        "prints without supports (needs 0 mm^2)",
+        "at least [30, 30, 38] mm (got [30.0, 67.0, 130.0])",
+        "at most [90, 90, 140] mm (got [30.0, 67.0, 130.0])",
+        "2 hole(s) 4.2-5.2 mm (found 2; all holes: [4.65, 4.65])",
+        "print settings for strong (got strong)"
+      ],
+      "failed": [],
+      "seconds": 67.4,
+      "workspace": "/var/folders/d1/zdmblbvj0818vkf5_7pb_yv40000gn/T/layercad-eval-headphone_hook-faf8v8sl",
+      "turns": 10,
+      "cost_usd": 0.429,
+      "tool_calls": 7,
+      "tool_errors": []
+    },
+    {
+      "task": "hinge",
+      "score": 100.0,
+      "passed": [
+        "builds without errors",
+        "print-check errors <= 0 (got 0)",
+        "watertight",
+        "prints without supports (needs 0 mm^2)",
+        "at least [3, 20, 45] mm (got [8.0, 44.8, 50.0])",
+        ">= 2 separate solids (got 2)"
+      ],
+      "failed": [],
+      "seconds": 25.8,
+      "workspace": "/var/folders/d1/zdmblbvj0818vkf5_7pb_yv40000gn/T/layercad-eval-hinge-7em_1unr",
+      "turns": 10,
+      "cost_usd": 0.299,
+      "tool_calls": 8,
+      "tool_errors": []
+    },
+    {
+      "task": "jar_lid",
+      "score": 100.0,
+      "passed": [
+        "builds without errors",
+        "print-check errors <= 0 (got 0)",
+        "watertight",
+        "prints without supports (needs 0 mm^2)",
+        ">= 2 bodies (got 2)",
+        "pieces go together without overlapping (ok)"
+      ],
+      "failed": [],
+      "seconds": 34.6,
+      "workspace": "/var/folders/d1/zdmblbvj0818vkf5_7pb_yv40000gn/T/layercad-eval-jar_lid-mfqxrn31",
+      "turns": 11,
+      "cost_usd": 0.342,
+      "tool_calls": 9,
+      "tool_errors": []
+    },
+    {
+      "task": "key_tag",
+      "score": 100.0,
+      "passed": [
+        "builds without errors",
+        "print-check errors <= 0 (got 0)",
+        "watertight",
+        "prints without supports (needs 0 mm^2)",
+        "at least [2.4, 12, 50] mm (got [4.0, 22.0, 60.0])",
+        "at most [5, 35, 75] mm (got [4.0, 22.0, 60.0])",
+        ">= 2 colours (got 2)",
+        "1 hole(s) 4.8-6 mm (found 1; all holes: [5.0])",
+        "has text or detailed lettering (268 faces)"
+      ],
+      "failed": [],
+      "seconds": 28.7,
+      "workspace": "/var/folders/d1/zdmblbvj0818vkf5_7pb_yv40000gn/T/layercad-eval-key_tag-rho3oyqd",
+      "turns": 6,
+      "cost_usd": 0.287,
+      "tool_calls": 4,
+      "tool_errors": []
+    },
+    {
+      "task": "lego_brick",
+      "score": 100.0,
+      "passed": [
+        "builds without errors",
+        "print-check errors <= 0 (got 0)",
+        "watertight",
+        "prints without supports (needs 0 mm^2)",
+        "at least [11, 15.4, 31.4] mm (got [11.3, 15.8, 31.8])",
+        "at most [11.6, 16, 32] mm (got [11.3, 15.8, 31.8])",
+        "volume <= 3500 mm^3 (got 2267)"
+      ],
+      "failed": [],
+      "seconds": 46.2,
+      "workspace": "/var/folders/d1/zdmblbvj0818vkf5_7pb_yv40000gn/T/layercad-eval-lego_brick-hs6n0770",
+      "turns": 12,
+      "cost_usd": 0.392,
+      "tool_calls": 7,
+      "tool_errors": []
+    },
+    {
+      "task": "long_tray",
+      "score": 100.0,
+      "passed": [
+        "builds without errors",
+        "print-check errors <= 0 (got 0)",
+        "watertight",
+        "prints without supports (needs 0 mm^2)",
+        ">= 2 bodies (got 2)",
+        "volume <= 450000 mm^3 (got 186323)",
+        "holds a [100, 60, 30] mm object, 3 sides enclosed (got 4)"
+      ],
+      "failed": [],
+      "seconds": 35.5,
+      "workspace": "/var/folders/d1/zdmblbvj0818vkf5_7pb_yv40000gn/T/layercad-eval-long_tray-z3nxngb2",
+      "turns": 13,
+      "cost_usd": 0.352,
+      "tool_calls": 10,
+      "tool_errors": []
+    },
+    {
+      "task": "nameplate",
+      "score": 100.0,
+      "passed": [
+        "builds without errors",
+        "print-check errors <= 0 (got 0)",
+        "watertight",
+        "prints without supports (needs 0 mm^2)",
+        "at least [2, 20, 100] mm (got [32.0, 32.0, 120.0])",
+        "at most [40, 60, 180] mm (got [32.0, 32.0, 120.0])",
+        ">= 2 colours (got 2)",
+        "has text or detailed lettering (268 faces)"
+      ],
+      "failed": [],
+      "seconds": 39.4,
+      "workspace": "/var/folders/d1/zdmblbvj0818vkf5_7pb_yv40000gn/T/layercad-eval-nameplate-2pflonqd",
+      "turns": 9,
+      "cost_usd": 0.347,
+      "tool_calls": 6,
+      "tool_errors": []
+    },
+    {
+      "task": "nema17_mount",
+      "score": 90.0,
+      "passed": [
+        "builds without errors",
+        "print-check errors <= 0 (got 0)",
+        "watertight",
+        "prints without supports (needs 0 mm^2)",
+        "at least [25, 42, 42] mm (got [40.0, 49.3, 50.0])",
+        "at most [80, 80, 90] mm (got [40.0, 49.3, 50.0])",
+        "4 hole(s) 3.2-3.9 mm (found 4; all holes: [3.55, 3.55, 3.55, 23.15, 3.55, 9.05, 9.05])",
+        "1 hole(s) 22-24 mm (found 1; all holes: [3.55, 3.55, 3.55, 23.15, 3.55, 9.05, 9.05])",
+        "holes 31 mm apart (closest: 31.00)"
+      ],
+      "failed": [
+        "2 hole(s) 5.2-6.2 mm (found 0; all holes: [3.55, 3.55, 3.55, 23.15, 3.55, 9.05, 9.05])"
+      ],
+      "seconds": 55.5,
+      "workspace": "/var/folders/d1/zdmblbvj0818vkf5_7pb_yv40000gn/T/layercad-eval-nema17_mount-6_z_6fgd",
+      "turns": 16,
+      "cost_usd": 0.434,
+      "tool_calls": 11,
+      "tool_errors": []
+    },
+    {
+      "task": "phone_stand",
+      "score": 100.0,
+      "passed": [
+        "builds without errors",
+        "print-check errors <= 0 (got 0)",
+        "watertight",
+        "prints without supports (needs 0 mm^2)",
+        "at most [120, 120, 140] mm (got [80.0, 101.6, 116.1])",
+        "large faces at 65 deg (got [0.0, 8.4, 20.0, 28.4, 29.6, 32.0, 40.4, 45.0, 60.4, 61.6, 65.0, 70.0, 73.4, 74.6, 90.0])"
+      ],
+      "failed": [],
+      "seconds": 139.0,
+      "workspace": "/var/folders/d1/zdmblbvj0818vkf5_7pb_yv40000gn/T/layercad-eval-phone_stand-xr_uo01f",
+      "turns": 12,
+      "cost_usd": 0.677,
+      "tool_calls": 8,
+      "tool_errors": []
+    },
+    {
+      "task": "pi_tray",
+      "score": 90.0,
+      "passed": [
+        "builds without errors",
+        "print-check errors <= 0 (got 0)",
+        "watertight",
+        "prints without supports (needs 0 mm^2)",
+        "at most [45, 80, 110] mm (got [8.0, 62.0, 91.0])",
+        "volume <= 60000 mm^3 (got 15071)",
+        "4 hole(s) 1.9-3.6 mm (found 4; all holes: [2.25, 2.25, 2.25, 2.25])",
+        "holes 58 mm apart (closest: 58.00)",
+        "holes 49 mm apart (closest: 49.00)"
+      ],
+      "failed": [
+        "holds a [85, 56, 6] mm object, 5 sides enclosed (it does not fit)"
+      ],
+      "seconds": 34.2,
+      "workspace": "/var/folders/d1/zdmblbvj0818vkf5_7pb_yv40000gn/T/layercad-eval-pi_tray-1lixy46b",
+      "turns": 7,
+      "cost_usd": 0.31,
+      "tool_calls": 5,
+      "tool_errors": []
+    },
+    {
+      "task": "remix_bracket",
+      "score": 100.0,
+      "passed": [
+        "builds without errors",
+        "print-check errors <= 0 (got 0)",
+        "watertight",
+        "prints without supports (needs 0 mm^2)",
+        "at least [34.5, 39.5, 39.5] mm (got [35.0, 40.0, 40.0])",
+        "at most [36, 41, 41] mm (got [35.0, 40.0, 40.0])",
+        "2 hole(s) 3.15-3.9 mm (found 2; all holes: [3.55, 3.55, 4.4, 4.4])",
+        "2 hole(s) 4.2-4.7 mm (found 2; all holes: [3.55, 3.55, 4.4, 4.4])"
+      ],
+      "failed": [],
+      "seconds": 30.5,
+      "workspace": "/var/folders/d1/zdmblbvj0818vkf5_7pb_yv40000gn/T/layercad-eval-remix_bracket-1tlrme20",
+      "turns": 9,
+      "cost_usd": 0.315,
+      "tool_calls": 7,
+      "tool_errors": []
+    },
+    {
+      "task": "round_saucer",
+      "score": 100.0,
+      "passed": [
+        "builds without errors",
+        "print-check errors <= 0 (got 0)",
+        "watertight",
+        "prints without supports (needs 0 mm^2)",
+        "at least [19, 215, 215] mm (got [20.0, 220.0, 220.0])",
+        "at most [30, 230, 230] mm (got [20.0, 220.0, 220.0])",
+        ">= 2 bodies (got 4)",
+        "volume <= 220000 mm^3 (got 147869)"
+      ],
+      "failed": [],
+      "seconds": 27.0,
+      "workspace": "/var/folders/d1/zdmblbvj0818vkf5_7pb_yv40000gn/T/layercad-eval-round_saucer-vgb3s_j7",
+      "turns": 8,
+      "cost_usd": 0.281,
+      "tool_calls": 6,
+      "tool_errors": []
+    },
+    {
+      "task": "scan_bin",
+      "score": 100.0,
+      "passed": [
+        "builds without errors",
+        "print-check errors <= 0 (got 0)",
+        "watertight",
+        "prints without supports (needs 0 mm^2)",
+        "at most [70, 126, 126] mm (got [39.0, 83.5, 125.5])",
+        "holds a [76, 38, 12] mm object, 5 sides enclosed (got 5)"
+      ],
+      "failed": [],
+      "seconds": 41.9,
+      "workspace": "/var/folders/d1/zdmblbvj0818vkf5_7pb_yv40000gn/T/layercad-eval-scan_bin-f3qfhpa8",
+      "turns": 10,
+      "cost_usd": 0.365,
+      "tool_calls": 6,
+      "tool_errors": []
+    },
+    {
+      "task": "screw_jar",
+      "score": 100.0,
+      "passed": [
+        "builds without errors",
+        "print-check errors <= 0 (got 0)",
+        "watertight",
+        "prints without supports (needs 0 mm^2)",
+        "at most [70, 110, 160] mm (got [34.0, 56.4, 56.4])",
+        "2 bodies (got 2)",
+        "volume <= 90000 mm^3 (got 46372)",
+        "holds a 40 x 30 mm round object, 5 sides enclosed (got 5)"
+      ],
+      "failed": [],
+      "seconds": 63.2,
+      "workspace": "/var/folders/d1/zdmblbvj0818vkf5_7pb_yv40000gn/T/layercad-eval-screw_jar-qb2sye8b",
+      "turns": 11,
+      "cost_usd": 0.408,
+      "tool_calls": 9,
+      "tool_errors": []
+    },
+    {
+      "task": "sd_card_stand",
+      "score": 100.0,
+      "passed": [
+        "builds without errors",
+        "print-check errors <= 0 (got 0)",
+        "watertight",
+        "prints without supports (needs 0 mm^2)",
+        "at least [14, 26, 26] mm (got [14.0, 34.8, 70.8])",
+        "at most [40, 130, 130] mm (got [14.0, 34.8, 70.8])",
+        "holds a [24, 10, 2.1] mm object, 5 sides enclosed (got 5)"
+      ],
+      "failed": [],
+      "seconds": 41.0,
+      "workspace": "/var/folders/d1/zdmblbvj0818vkf5_7pb_yv40000gn/T/layercad-eval-sd_card_stand-29vns4el",
+      "turns": 8,
+      "cost_usd": 0.347,
+      "tool_calls": 6,
+      "tool_errors": []
+    },
+    {
+      "task": "shaft_knob",
+      "score": 100.0,
+      "passed": [
+        "builds without errors",
+        "print-check errors <= 0 (got 0)",
+        "watertight",
+        "prints without supports (needs 0 mm^2)",
+        "at least [12, 33, 33] mm (got [18.0, 34.9, 35.0])",
+        "at most [35, 42, 42] mm (got [18.0, 34.9, 35.0])",
+        "1 hole(s) 6-6.6 mm (found 1; all holes: [6.2])"
+      ],
+      "failed": [],
+      "seconds": 54.4,
+      "workspace": "/var/folders/d1/zdmblbvj0818vkf5_7pb_yv40000gn/T/layercad-eval-shaft_knob-fn3cjbue",
+      "turns": 12,
+      "cost_usd": 0.432,
+      "tool_calls": 6,
+      "tool_errors": []
+    },
+    {
+      "task": "shelf_bracket",
+      "score": 100.0,
+      "passed": [
+        "builds without errors",
+        "print-check errors <= 0 (got 0)",
+        "watertight",
+        "prints without supports (needs 0 mm^2)",
+        "at least [20, 100, 100] mm (got [30.0, 145.0, 150.0])",
+        "2 hole(s) 5.2-6.5 mm (found 2; all holes: [5.65, 5.65, 12.0, 4.5, 4.5])",
+        "print settings for strong (got strong)"
+      ],
+      "failed": [],
+      "seconds": 136.2,
+      "workspace": "/var/folders/d1/zdmblbvj0818vkf5_7pb_yv40000gn/T/layercad-eval-shelf_bracket-fgitjyf5",
+      "turns": 12,
+      "cost_usd": 0.638,
+      "tool_calls": 7,
+      "tool_errors": []
+    },
+    {
+      "task": "skadis_screwdrivers",
+      "score": 100.0,
+      "passed": [
+        "builds without errors",
+        "print-check errors <= 0 (got 0)",
+        "watertight",
+        "prints without supports (needs 0 mm^2)",
+        "at least [25, 25, 70] mm (got [40.0, 42.4, 120.0])",
+        "at most [90, 90, 200] mm (got [40.0, 42.4, 120.0])",
+        "4 hole(s) 8.2-12 mm (found 4; all holes: [10.0, 10.0, 10.0, 10.0])"
+      ],
+      "failed": [],
+      "seconds": 41.3,
+      "workspace": "/var/folders/d1/zdmblbvj0818vkf5_7pb_yv40000gn/T/layercad-eval-skadis_screwdrivers-i_qd1831",
+      "turns": 11,
+      "cost_usd": 0.378,
+      "tool_calls": 7,
+      "tool_errors": []
+    },
+    {
+      "task": "snap_box",
+      "score": 100.0,
+      "passed": [
+        "builds without errors",
+        "print-check errors <= 0 (got 0)",
+        "watertight",
+        "prints without supports (needs 0 mm^2)",
+        "at most [40, 120, 160] mm (got [20.0, 40.8, 60.8])",
+        "2 bodies (got 2)",
+        "volume <= 50000 mm^3 (got 17840)",
+        "holds a [50, 30, 15] mm object, 5 sides enclosed (got 5)"
+      ],
+      "failed": [],
+      "seconds": 32.2,
+      "workspace": "/var/folders/d1/zdmblbvj0818vkf5_7pb_yv40000gn/T/layercad-eval-snap_box-78qgl738",
+      "turns": 13,
+      "cost_usd": 0.341,
+      "tool_calls": 9,
+      "tool_errors": []
+    },
+    {
+      "task": "strong_hook",
+      "score": 100.0,
+      "passed": [
+        "builds without errors",
+        "print-check errors <= 0 (got 0)",
+        "watertight",
+        "prints without supports (needs 0 mm^2)",
+        "at most [60, 90, 140] mm (got [30.0, 52.0, 100.0])",
+        "volume <= 90000 mm^3 (got 45400)",
+        "2 hole(s) 4.2-5.2 mm (found 2; all holes: [4.65, 4.65])",
+        "holds 3x its load (got 14.15)",
+        "designed for 8 kg (got 8.0)"
+      ],
+      "failed": [],
+      "seconds": 38.2,
+      "workspace": "/var/folders/d1/zdmblbvj0818vkf5_7pb_yv40000gn/T/layercad-eval-strong_hook-xy2r0ttl",
+      "turns": 7,
+      "cost_usd": 0.325,
+      "tool_calls": 5,
+      "tool_errors": []
+    },
+    {
+      "task": "three_colour_sign",
+      "score": 100.0,
+      "passed": [
+        "builds without errors",
+        "print-check errors <= 0 (got 0)",
+        "watertight",
+        "prints without supports (needs 0 mm^2)",
+        "at least [2, 50, 140] mm (got [4.2, 60.0, 150.0])",
+        "at most [15, 80, 170] mm (got [4.2, 60.0, 150.0])",
+        ">= 3 colours (got 3)",
+        "has text or detailed lettering (203 faces)"
+      ],
+      "failed": [],
+      "seconds": 24.0,
+      "workspace": "/var/folders/d1/zdmblbvj0818vkf5_7pb_yv40000gn/T/layercad-eval-three_colour_sign-j4of23sy",
+      "turns": 6,
+      "cost_usd": 0.271,
+      "tool_calls": 4,
+      "tool_errors": []
+    },
+    {
+      "task": "towel_hook",
+      "score": 75.0,
+      "passed": [
+        "builds without errors",
+        "print-check errors <= 0 (got 0)",
+        "watertight",
+        "prints without supports (needs 0 mm^2)",
+        "at most [60, 60, 120] mm (got [32.0, 46.7, 76.0])",
+        "2 hole(s) 4.3-5.5 mm (found 2; all holes: [4.6, 4.6])"
+      ],
+      "failed": [
+        "exposes params ['rod'] (missing ['rod'])",
+        "still works with {'rod': 12}: api error: unknown param(s) ['rod']; this model has ['rod_d', 'rod_length', 'width']"
+      ],
+      "seconds": 112.2,
+      "workspace": "/var/folders/d1/zdmblbvj0818vkf5_7pb_yv40000gn/T/layercad-eval-towel_hook-pzaj2eoz",
+      "turns": 10,
+      "cost_usd": 0.557,
+      "tool_calls": 8,
+      "tool_errors": []
+    },
+    {
+      "task": "tpu_foot",
+      "score": 100.0,
+      "passed": [
+        "builds without errors",
+        "print-check errors <= 0 (got 0)",
+        "watertight",
+        "prints without supports (needs 0 mm^2)",
+        "at least [9.8, 24, 24] mm (got [10.0, 58.0, 58.0])",
+        "at most [10.2, 130, 130] mm (got [10.0, 58.0, 58.0])",
+        "4 bodies (got 4)",
+        "4 hole(s) 4.2-5.2 mm (found 4; all holes: [4.6, 9.0, 4.6, 9.0, 4.6, 9.0, 4.6, 9.0])"
+      ],
+      "failed": [],
+      "seconds": 32.7,
+      "workspace": "/var/folders/d1/zdmblbvj0818vkf5_7pb_yv40000gn/T/layercad-eval-tpu_foot-e7s7c37w",
+      "turns": 7,
+      "cost_usd": 0.308,
+      "tool_calls": 5,
+      "tool_errors": []
+    },
+    {
+      "task": "two_colour_coaster",
+      "score": 100.0,
+      "passed": [
+        "builds without errors",
+        "print-check errors <= 0 (got 0)",
+        "watertight",
+        "prints without supports (needs 0 mm^2)",
+        "at least [3, 85, 85] mm (got [6.0, 90.0, 90.0])",
+        "at most [12, 100, 100] mm (got [6.0, 90.0, 90.0])",
+        ">= 2 colours (got 2)"
+      ],
+      "failed": [],
+      "seconds": 24.2,
+      "workspace": "/var/folders/d1/zdmblbvj0818vkf5_7pb_yv40000gn/T/layercad-eval-two_colour_coaster-8o0rtniz",
+      "turns": 6,
+      "cost_usd": 0.269,
+      "tool_calls": 4,
+      "tool_errors": []
+    },
+    {
+      "task": "vesa_adapter",
+      "score": 100.0,
+      "passed": [
+        "builds without errors",
+        "print-check errors <= 0 (got 0)",
+        "watertight",
+        "prints without supports (needs 0 mm^2)",
+        "at least [5, 108, 108] mm (got [5.0, 116.0, 116.0])",
+        "at most [8, 150, 150] mm (got [5.0, 116.0, 116.0])",
+        "8 hole(s) 4.2-5.0 mm (found 8; all holes: [4.65, 4.65, 4.65, 4.65, 4.65, 4.65, 4.65, 4.65])",
+        "holes 75 mm apart (closest: 75.00)",
+        "holes 100 mm apart (closest: 100.00)"
+      ],
+      "failed": [],
+      "seconds": 50.3,
+      "workspace": "/var/folders/d1/zdmblbvj0818vkf5_7pb_yv40000gn/T/layercad-eval-vesa_adapter-326vmb41",
+      "turns": 11,
+      "cost_usd": 0.391,
+      "tool_calls": 5,
+      "tool_errors": []
+    }
+  ]
+}

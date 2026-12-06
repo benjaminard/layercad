@@ -148,6 +148,39 @@ def _watertight(ctx: Ctx) -> list[Finding]:
                          "overlap them a little or line them up exactly")]
 
 
+@check("counterbore")
+def _counterbores(ctx: Ctx) -> list[Finding]:
+    """A socket-head counterbore that goes all the way through: nothing left for the
+    screw's head to sit on (the plate was thinner than the head)."""
+    if not ctx.body.is_brep:
+        return []
+    from ..evalgeom import holes
+    from ..lib.holes import SCREWS
+
+    shrink = ctx.profile.material.hole_shrink_mm
+    found = holes(ctx.body.shape)
+    out = []
+    for name, sc in SCREWS.items():
+        cb = sc["head_d"] + shrink + 0.4                    # what hole(head="socket") cuts
+        shank = [sc[k] + shrink for k in ("clearance", "close", "tap")]
+        for h in found:
+            if abs(h.d - cb) > 0.05:
+                continue
+            under = [o for o in found if o is not h and min(abs(o.d - x) for x in shank) < 0.1
+                     and abs(float(np.dot(o.axis, h.axis))) > 0.999
+                     and np.linalg.norm(np.cross(o.origin - h.origin, h.axis)) < 0.3]
+            if not under:
+                out.append(Finding(
+                    "counterbore", "warning", ctx.body.name,
+                    f"the {name} counterbore ({h.d:.2f} mm) goes all the way through: the "
+                    "screw head has nothing to sit on",
+                    value=round(h.d, 2),
+                    hint=f"make it at least {sc['head_h'] + 0.2 + 2:.1f} mm thick there "
+                         f"({sc['head_h'] + 0.2:.1f} mm head + 2 mm under it), or use "
+                         "head='countersunk' or no head"))
+    return out
+
+
 @check("island")
 def _islands(ctx: Ctx) -> list[Finding]:
     """Places where a layer starts with nothing under it: the lowest point of a region
