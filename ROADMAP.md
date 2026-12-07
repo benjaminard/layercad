@@ -4,7 +4,7 @@
 problem you don't fix, add it to Known issues. It's how the next person (or AI session)
 picks up where you stopped.
 
-Last updated: 2026-12-07 (0.1.11 released with the security pass; repo is public: github.com/benjaminard/layercad, see Done). Scan rig (docs/scan-rig.md) is built and tested on synthetic
+Last updated: 2026-12-07 (0.1.12 released: 0.1.11's security pass plus the ornament check fixes; repo is public: github.com/benjaminard/layercad, see Done). Scan rig (docs/scan-rig.md) is built and tested on synthetic
 photos only: print it and scan with real iPhone photos next; the MakerWorld listing waits
 for the owner's go-ahead. Still to do: look at the new app controls on screen (Known
 issues, first item). Worth printing first: the fit gauge, then `gear_bearing` and
