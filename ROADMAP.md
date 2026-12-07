@@ -4,7 +4,7 @@
 problem you don't fix, add it to Known issues. It's how the next person (or AI session)
 picks up where you stopped.
 
-Last updated: 2026-12-06 (repo is public: github.com/benjaminard/layercad, see Done). Scan rig (docs/scan-rig.md) is built and tested on synthetic
+Last updated: 2026-12-07 (0.1.11 released with the security pass; repo is public: github.com/benjaminard/layercad, see Done). Scan rig (docs/scan-rig.md) is built and tested on synthetic
 photos only: print it and scan with real iPhone photos next; the MakerWorld listing waits
 for the owner's go-ahead. Still to do: look at the new app controls on screen (Known
 issues, first item). Worth printing first: the fit gauge, then `gear_bearing` and
@@ -198,8 +198,6 @@ from Ben's wishlist on 2026-11-29.
 - macOS ignores the worker's memory limit (`RLIMIT_AS`); the timeout is the real backstop.
 - OS sandbox for model code is macOS-only. Linux and Windows have just the Python guard,
   which code can switch off; Linux could use Landlock (writes; TCP from ABI 4) next.
-- The LayerCAD.app in /Applications still bundles the engine from before the Host/Origin
-  check and the OS sandbox: rebuild and release it (0.1.11) so desktop users get them.
 - Selectors assume the user's shape variable is named `part`.
 - `describe_faces`/`describe_edges` list at most 60/80 items for the AI.
 - Single worker process: builds are serialized.
