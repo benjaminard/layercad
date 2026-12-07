@@ -2,7 +2,10 @@
 
 Runs on localhost. Every connection must present the session token from
 ~/.layercad/server.json (the app gets it embedded in its page), so other websites
-open in your browser can't reach the engine and run code.
+open in your browser can't reach the engine and run code. Requests must also name the
+engine by a local host name (127.0.0.1, localhost, ::1), and browser WebSockets must come
+from a local page: otherwise a website could point its own domain at 127.0.0.1 (DNS
+rebinding), read the page that carries the token and take over the engine.
 """
 
 from __future__ import annotations
@@ -15,9 +18,11 @@ import os
 import secrets
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from starlette.applications import Starlette
-from starlette.responses import FileResponse, HTMLResponse, JSONResponse
+from starlette.middleware import Middleware
+from starlette.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse
 from starlette.routing import Mount, Route, WebSocketRoute
 from starlette.staticfiles import StaticFiles
 from starlette.websockets import WebSocket, WebSocketDisconnect
@@ -28,13 +33,46 @@ from ..profiles import materials, printers
 from .pool import Worker, WorkerError
 
 MODEL_EXTS = (".py", ".scad")
+LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
+
+
+def _hostname(value: str) -> str:
+    """'127.0.0.1:8765' -> '127.0.0.1', '[::1]:80' -> '::1', 'http://localhost:5173' -> 'localhost'."""
+    try:
+        return (urlsplit(value if "//" in value else f"//{value}").hostname or "").lower()
+    except ValueError:
+        return ""
+
+
+class LocalOnly:
+    """Refuse requests that don't name the engine by a local host name, and WebSockets
+    opened by pages from anywhere else. Clients without an Origin (the MCP server, tests)
+    still need the token."""
+
+    def __init__(self, app) -> None:
+        self.app = app
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] in ("http", "websocket"):
+            headers = {k.decode("latin-1"): v.decode("latin-1") for k, v in scope["headers"]}
+            origin = headers.get("origin")
+            if (_hostname(headers.get("host", "")) not in LOCAL_HOSTS
+                    or (scope["type"] == "websocket" and origin is not None
+                        and _hostname(origin) not in LOCAL_HOSTS)):
+                if scope["type"] == "http":
+                    await PlainTextResponse("forbidden host", status_code=403)(scope, receive, send)
+                else:
+                    await receive()  # websocket.connect
+                    await send({"type": "websocket.close", "code": 4403})
+                return
+        await self.app(scope, receive, send)
 
 
 class Hub:
     def __init__(self, workspace: Path, token: str):
         self.workspace = workspace.resolve()
         self.token = token
-        self.worker = Worker()
+        self.worker = Worker(writable=[self.workspace])
         self.clients: set[WebSocket] = set()
         self.app_clients: set[WebSocket] = set()  # the app's own windows (for app_snapshot)
         self.snapshots: dict[str, asyncio.Future] = {}
@@ -435,8 +473,6 @@ def create_app(workspace: Path, token: str | None = None) -> tuple[Starlette, Hu
 
     async def files(request) -> Any:
         """Images from the models folder (trace check images), for the app to show."""
-        from starlette.responses import FileResponse, PlainTextResponse
-
         if not secrets.compare_digest(request.query_params.get("token", ""), hub.token):
             return PlainTextResponse("forbidden", status_code=403)
         p = (hub.workspace / request.path_params["path"]).resolve()
@@ -467,7 +503,7 @@ def create_app(workspace: Path, token: str | None = None) -> tuple[Starlette, Hu
             hub.worker.close()
             clear_state(hub.token)  # here, not after server.run(): SIGTERM may skip that
 
-    app = Starlette(routes=routes, lifespan=lifespan)
+    app = Starlette(routes=routes, lifespan=lifespan, middleware=[Middleware(LocalOnly)])
     return app, hub
 
 

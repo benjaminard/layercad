@@ -87,6 +87,11 @@ Model code always runs in the **worker process** (`server/pool.py`), never in th
 9. **Nothing depends on the repo checkout at runtime.** Installed users have only the
    package: find files with `importlib.resources`, settings with `config.py`, never
    `Path(__file__).parents[...]` into the repo (except the dev fallback in `config.ui_dir`).
+10. **Model code runs only in the sandboxed worker** (`server/pool.py`), never in the server,
+   the MCP server or the CLI. Don't loosen `sandbox.macos_profile` to make a feature work:
+   if something can't run sandboxed (Bambu Studio's CLI), add a narrow job to
+   `Worker._host_job` that takes plain arguments and runs no model code. New server routes
+   stay behind `LocalOnly` and the token. See SECURITY.md.
 
 ## Recipes (step-by-step, with the exact files to touch)
 

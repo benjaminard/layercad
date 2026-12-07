@@ -73,7 +73,10 @@ selector expression and *verifies it by evaluation* before returning it.
 requires the session token from `~/.layercad/server.json` (the app gets it injected),
 confines writes to the workspace, watches files, and broadcasts `file_changed` and
 `focus` events — so when Claude edits or builds a model, the app switches to it live.
-Model evaluation happens in a spawned worker process with a timeout and automatic restart.
+It answers only to local host names and local pages (no DNS rebinding). Model evaluation
+happens in a spawned worker process with a timeout and automatic restart; on macOS the worker
+runs in the OS sandbox (no network, writes only to the models, cache and temp folders). See
+[SECURITY.md](SECURITY.md).
 
 `mcp/server.py` exposes 10 tools. If an engine server is running it connects to it (so
 the app follows along); otherwise it runs the same `Hub` in-process.

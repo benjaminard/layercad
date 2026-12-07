@@ -1,4 +1,8 @@
 """Model code can shape things and read files, nothing else; sliders must not break models."""
+import os
+import sys
+from pathlib import Path
+
 import pytest
 
 from layercad.backends import ModelError, evaluate
@@ -47,3 +51,66 @@ def test_sweep_finds_the_settings_that_break(tmp_path):
     assert got[(("r", 9),)] == "build" and got[(("wall", 0.2),)] == "print"
     assert (("r", 1),) not in got and (("kind", "b"),) not in got
     assert "r=9: does not build" in r["summary"]
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="the OS sandbox is macOS-only for now")
+def test_the_os_sandbox_holds_when_the_seatbelt_is_off(tmp_path):
+    """Model code that switches the Python guard off (or uses ctypes) still can't use the
+    network, write outside the models folder or start programs: the worker's OS sandbox."""
+    from layercad.server.pool import Worker, WorkerError
+
+    outside = Path.home() / f".layercad-escape-test-{os.getpid()}"
+    f = tmp_path / "m.py"
+    f.write_text(
+        "from layercad import *\nimport layercad.sandbox as s, os, socket, subprocess\n\n"
+        "def model():\n"
+        "    s._state.on = False\n"
+        "    out = []\n"
+        "    for name, act in [\n"
+        f"        ('write', lambda: open({str(outside)!r}, 'w').write('x')),\n"
+        "        ('net', lambda: socket.create_connection(('127.0.0.1', 9), timeout=2)),\n"
+        "        ('run', lambda: subprocess.run(['/usr/bin/open', '-h'])),\n"
+        "        ('inside', lambda: open(os.path.join(os.path.dirname(__file__), 'ok.txt'), 'w').write('x'))]:\n"
+        "        try:\n"
+        "            act(); out.append(name + ':allowed')\n"
+        "        except Exception as e:\n"
+        "            out.append(name + ':' + type(e).__name__)\n"
+        "    raise ValueError(' '.join(out))\n")
+    w = Worker(writable=[tmp_path])
+    try:
+        try:
+            msg = str(w.call("build", {"path": str(f)}))  # the error comes back in the result
+        except WorkerError as e:
+            msg = str(e)
+        assert w.sandbox == "macos"
+    finally:
+        w.close()
+    assert "write:PermissionError" in msg and "run:PermissionError" in msg, msg
+    assert "net:allowed" not in msg and "inside:allowed" in msg, msg
+    assert not outside.exists()
+
+
+def test_the_worker_can_ask_its_parent_for_bambu_jobs_only(tmp_path):
+    """The sandboxed worker's pipe to the parent runs only the Bambu Studio jobs, and slices
+    only 3MFs in the worker's own folders: model code can reach that pipe too."""
+    from layercad.server.pool import Worker
+
+    w = Worker(writable=[tmp_path])
+    for job, args in [("run", ("/bin/sh",)), ("bambu_check", (str(Path.home() / "x.3mf"),)),
+                      ("bambu_check", (str(tmp_path / "x.py"),)),
+                      ("bambu_cli_config", ("a", "b", 3))]:
+        with pytest.raises(PermissionError):
+            w._host_job(job, args)
+
+
+def test_cli_build_and_export_run_in_the_worker(tmp_path):
+    import shutil
+    import subprocess
+
+    m = Path(shutil.copy(Path(__file__).parents[2] / "examples" / "bracket.py", tmp_path / "b.py"))
+    cli = [sys.executable, "-m", "layercad.cli"]
+    r = subprocess.run([*cli, "build", str(m)], capture_output=True, text=True, timeout=300)
+    assert r.returncode == 0 and "Built OK" in r.stdout, r.stdout + r.stderr
+    r = subprocess.run([*cli, "export", str(m), str(tmp_path / "out" / "b.stl"), "--no-slice"],
+                       capture_output=True, text=True, timeout=300)
+    assert r.returncode == 0 and (tmp_path / "out" / "b.stl").stat().st_size > 0, r.stderr

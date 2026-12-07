@@ -86,3 +86,14 @@ def test_mesh_holes_finds_round_holes_in_an_stl():
     found = mesh_holes(print_mesh(Body(part), "export"))
     assert sorted(round(h.d, 1) for h in found) == [3.4, 4.4, 4.4]
     assert [round(d, 1) for d in spacings(found)] == [30.0]
+
+
+def test_scoring_in_the_sandbox_matches(tmp_path):
+    """`layercad eval` and evals/run_agent.py score the AI's model in a sandboxed process."""
+    import shutil
+
+    from layercad.evals import score_sandboxed
+
+    sol = Path(shutil.copy(EVALS / "solutions" / "battery_bin.py", tmp_path / "battery_bin.py"))
+    r = score_sandboxed(load_task(EVALS / "tasks" / "battery_bin.toml"), sol)
+    assert r.score == 100 and not r.failed, r.summary()

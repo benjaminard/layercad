@@ -82,7 +82,7 @@ def test_dropping_rig_photos_makes_a_measured_bin(tmp_path):
     ws = tmp_path / "models"
     ws.mkdir()
     app, _ = create_app(ws, token="t0k")
-    with TestClient(app) as c, c.websocket_connect("/ws?token=t0k&client=app") as w:
+    with TestClient(app, base_url="http://127.0.0.1") as c, c.websocket_connect("ws://127.0.0.1/ws?token=t0k&client=app") as w:
         w.send_json({"id": 1, "method": "import_file", "params": {**enc[0], "more": enc[1:]}})
         while (msg := w.receive_json()).get("id") != 1:
             pass

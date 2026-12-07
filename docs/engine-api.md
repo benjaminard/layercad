@@ -3,7 +3,9 @@
 The engine server (`layercad serve`, `engine/src/layercad/server/app.py`) speaks
 JSON-RPC over a WebSocket at `ws://127.0.0.1:<port>/ws?token=<token>&client=<app|mcp>`.
 The port and token are in `~/.layercad/server.json` (mode 600). The app and the MCP
-server both use this API.
+server both use this API. The server refuses HTTP requests whose Host isn't 127.0.0.1,
+localhost or ::1 (403), and WebSockets whose Origin, when sent, isn't one of those (see
+SECURITY.md).
 
 Request: `{"id": 1, "method": "build", "params": {...}}`
 Reply: `{"id": 1, "result": ...}` or `{"id": 1, "error": {"message": "..."}}`
