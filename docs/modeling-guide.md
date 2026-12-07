@@ -119,6 +119,11 @@ Materials: PLA, PETG, ABS, ASA, PCTG, PC, PLA-CF, PETG-CF, PA-CF, TPU
 Text smaller than about 4 mm (bold) has strokes thinner than the nozzle; LayerCAD warns
 with the line number. `examples/nameplate.py` shows a two-colour inlay.
 
+For small labels (4-5 mm) a heavy font (`font="Arial Black"`) prints much more solidly than
+the default bold. Raised relief up to 2 mm tall with strokes under two perimeters is reported
+as an info note ("raised details"), not a weak wall: it's decoration. Letters standing on a
+body of another colour are held by it, so they're never called moving parts.
+
 ## Importing and remixing
 
 Drop an STL, 3MF, OBJ or STEP file onto the app (or ask Claude to `import_model` a path).

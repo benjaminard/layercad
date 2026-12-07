@@ -465,6 +465,9 @@ def _bridged(tm: trimesh.Trimesh, sel: np.ndarray, max_bridge: float,
     return ok >= 0.97 * len(samples), round(float(worst), 1)
 
 
+RELIEF_HEIGHT = 2.0     # thin walls no taller than this are decoration, not structure
+
+
 @check("wall_thickness")
 def _wall_thickness(ctx: Ctx) -> list[Finding]:
     """Cast a ray inward from each surface point; the distance to the far side is the
@@ -515,6 +518,19 @@ def _wall_thickness(ctx: Ctx) -> list[Finding]:
                 continue
             kind = "layers" if horiz else "walls"
             frac = float(tm.area_faces[mask].sum() / tm.area)
+            zs = tm.vertices[tm.faces[mask]][:, :, 2]
+            if (not horiz and sev == "warning"
+                    and float(zs.max() - zs.min()) <= RELIEF_HEIGHT):
+                # Low relief (raised lettering, icons on a plate): narrow strokes print as
+                # single lines and look fine; "weak" doesn't matter for decoration.
+                out.append(Finding(
+                    "wall_thickness", "info", ctx.body.name,
+                    f"raised details down to {float(thick[thin].min()):.2f} mm are thinner "
+                    "than two perimeters: they print as single lines, fine for lettering and "
+                    "decoration but not for strength",
+                    value=float(thick[thin].min()), limit=limit, faces=_faces(ctx, mask),
+                    hint=hint))
+                break
             if frac < 0.03:  # small details (thread run-outs, fine lettering): the
                 # slicer just drops them, the part still prints
                 sev = {"error": "warning", "warning": "info"}.get(sev, sev)
@@ -541,7 +557,8 @@ def _fused_gaps(ctx: Ctx) -> list[Finding]:
     if len(solids) < 2 or len(solids) > 40:
         return []
     if ctx.neighbours is not None:
-        # Letters inlaid in another body are held by it, however close they are to each other.
+        # Letters inlaid in, or standing on, another body are held by it, however close
+        # they are to each other.
         solids = [s for s in solids if not _set_in(s, ctx.neighbours)]
         if len(solids) < 2:
             return []
@@ -631,14 +648,20 @@ def _gaps_between_bodies(scene: Scene, groups: dict[str, list[Body]], prof: Prof
 
 
 def _set_in(solid, neighbours: trimesh.Trimesh) -> bool:
-    """Is this solid an inlay: do most of its corners meet the surrounding body exactly?"""
+    """Is this solid held by another body: an inlay (most of its corners meet the
+    surrounding body exactly) or raised work standing on it (its whole underside lies on
+    the other body's surface, like letters on a medallion of another colour)?"""
     from scipy.spatial import cKDTree
 
     pts = np.array([[v.X, v.Y, v.Z] for v in solid.vertices()])
     if not len(pts):
         return False
     d, _ = cKDTree(neighbours.vertices).query(pts)
-    return float((d < 0.02).mean()) >= 0.5
+    if float((d < 0.02).mean()) >= 0.5:
+        return True
+    # A big flat face has few mesh vertices, so test the surface, not its corners.
+    _, dist, _ = neighbours.nearest.on_surface(pts)
+    return float((dist < 0.02).mean()) >= 0.25
 
 
 PILLAR_W = 8.0          # wider than this and it's a block, not a pillar

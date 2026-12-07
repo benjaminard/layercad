@@ -144,6 +144,10 @@ name = on(top(part)) * inlay("HELLO", size=8, depth=0.6)       flush, second col
     part -= name; Scene(Body(part, ...), Body(name, name="name", filament=2, color=...))
 part += on(face) * logo("logo.svg", width=30, height=0.8)      SVG artwork (filled paths)
 Use size >= 4 (bold) so strokes print; LayerCAD warns about text that's too small.
+Small labels (size 4-5): a heavy font such as font="Arial Black" gives strokes about twice
+as thick as the default bold. Raised decoration in other colours (icons, letters on a
+medallion): stand every piece on the same top face so it prints with an AMS, or with one
+manual filament change at that layer.
 
 ## Parts bigger than the printer
 s = split_to_fit(part)                 cuts for the active printer, fewest pieces (both ways

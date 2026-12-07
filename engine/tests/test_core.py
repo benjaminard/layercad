@@ -622,3 +622,24 @@ def test_counterbore_that_goes_through_is_flagged():
 
     assert foot(5) and "M5" in foot(5)[0].message
     assert not foot(9)
+
+
+def test_raised_details_on_another_colour_are_held_and_not_weak():
+    """2026 ornament: letters standing on a medallion of another colour were called
+    'moving parts', and 1 mm raised lettering was called weak."""
+    m = (Align.CENTER, Align.CENTER, Align.MIN)
+    plate = Box(60, 20, 3, align=m)
+    raised = (Pos(-2.6, 0, 3) * Box(5, 5, 1, align=m) + Pos(2.6, 0, 3) * Box(5, 5, 1, align=m)
+              + Pos(12, 0, 3) * Box(0.6, 10, 1, align=m))     # 0.2 mm apart, a 0.6 mm stroke
+
+    def found(*bodies):
+        return {(f.check, f.severity) for f in run_checks(Scene(*bodies), P).findings
+                if f.body == "raised"}
+
+    on_plate = found(Body(plate, name="plate"), Body(raised, name="raised", filament=2))
+    assert not any(c == "fused_gaps" for c, _ in on_plate)
+    assert ("wall_thickness", "warning") not in on_plate
+    assert ("wall_thickness", "info") in on_plate
+    # the same pieces alone on the bed really are separate parts that may stick
+    alone = found(Body(Pos(0, 0, -3) * raised, name="raised"))
+    assert ("fused_gaps", "warning") in alone

@@ -12,6 +12,8 @@ issues, first item). Worth printing first: the fit gauge, then `gear_bearing` an
 
 ## Done
 
+- Checks after the 2026 ornament: raised relief on another colour's body is held (no
+  "moving parts"), and low relief (<= 2 mm) with sub-2-perimeter strokes is an info note.
 - Engine core: `Params`, `Scene`/`Body`, build123d backend with line-numbered errors and hints.
 - Profiles: Bambu P1S, X1C, A1, A1 mini, generic FDM; PLA, PETG, ABS/ASA, TPU with fits.
 - Print layer (`lib/`): ISO screw holes (clearance/close/tap, socket and countersunk heads),
