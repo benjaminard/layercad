@@ -1,5 +1,6 @@
 """Engine server: token required, writes confined to the workspace, live file events."""
 import shutil
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -164,6 +165,22 @@ def test_publish_package_has_everything_and_credits_remixes(tmp_path):
                         "stl/box.stl", "stl/lid.stl"} <= set(r["files"])
     text = (tmp_path / "out/description.md").read_text()
     assert "No supports needed" in text and "Raspberry Pi" in text and "Credit" not in text
+    assert {"project_box.step", "cover_3x4.png", "listing.md", "listing.json"} <= set(r["files"])
+    from PIL import Image
+
+    assert Image.open(tmp_path / "out/cover_3x4.png").size == (900, 1200)
+    assert "Designed with LayerCAD" in text
+    # the AI's listing goes into listing.md and the 3MF, and is kept for the next run
+    long = "A " + "very " * 12 + "long name"
+    Engine().publish(ModelRef.from_dict({"path": str(f)}), str(tmp_path / "out"),
+                     {"title": long, "tags": ["raspberry pi", "case"], "category": "Electronics"})
+    Engine().publish(ModelRef.from_dict({"path": str(f)}), str(tmp_path / "out"))
+    form = (tmp_path / "out/listing.md").read_text()
+    assert long in form and "`raspberry pi`" in form and "Electronics" in form
+    assert "MakerWorld allows 50" in form and "3 photos" in form
+    root = zipfile.ZipFile(tmp_path / "out/project_box.3mf").read("3D/3dmodel.model").decode()
+    assert f'name="Title">{long}<' in root and "Designed with LayerCAD" in root
     f.write_text(f.read_text() + "\n# remix('x.stl') would need credit\n")
     Engine().publish(ModelRef.from_dict({"path": str(f)}), str(tmp_path / "out"))
     assert "Credit them" in (tmp_path / "out/description.md").read_text()
+    assert "post it as a remix" in (tmp_path / "out/listing.md").read_text()

@@ -2,7 +2,7 @@
 filament, support material and slicer warnings.
 
 Uses OrcaSlicer's command line (open source, reads the same Bambu presets). Bambu Studio's
-own CLI crashes on macOS at startup (2.9.2: null pointer in CLI::run, even for --info).
+own CLI slices whole 3MFs for the MakerWorld check (export/bambu_presets.py: bambu_check).
 The presets come from the installed Bambu Studio (export/bambu_presets.py), flattened to
 full JSON, because OrcaSlicer 2.5 packs its own profiles in a format the CLI can't read
 until the app has been opened once.

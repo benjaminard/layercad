@@ -62,7 +62,11 @@ def test_clean_examples_have_no_warnings():
         assert rep.verdict == "ok", rep.summary()
 
 
-def test_3mf_is_bambu_project(tmp_path):
+def test_3mf_is_bambu_project(tmp_path, monkeypatch):
+    """Without Bambu Studio's command line: preset names and a few material values only."""
+    from layercad.export import bambu_presets
+
+    monkeypatch.setattr(bambu_presets, "find_bambu_cli", lambda: None)
     scene = evaluate(EX / "coaster.py").scene
     f = export(scene, tmp_path / "c.3mf", P)
     z = zipfile.ZipFile(f)
@@ -77,6 +81,36 @@ def test_3mf_is_bambu_project(tmp_path):
     assert cfg["printer_settings_id"] == "Bambu Lab P1S 0.4 nozzle"
     assert cfg["filament_colour"] == ["#222222", "#F2B705"]
     assert not any(k.endswith("_gcode") for k in cfg)  # G-code makes Bambu warn
+
+
+def test_3mf_passes_bambus_own_slicer(tmp_path):
+    """MakerWorld slices every upload with Bambu Studio's engine, which crashed on a 3MF with
+    only preset names ("Please refresh the page and try again"). With Bambu Studio installed
+    the 3MF carries the complete settings it would save itself, and its engine slices every
+    plate; multi-colour plates keep room for the prime tower (MakerWorld checks it with a
+    bigger tower than the app)."""
+    from layercad.engine import Engine, ModelRef
+    from layercad.export.bambu_presets import bambu_check, find_bambu_cli, profiles_dir
+
+    if find_bambu_cli() is None or profiles_dir() is None:
+        pytest.skip("needs Bambu Studio")
+    for name, printer in (("coaster", "bambu_a1_mini"), ("hinge", "bambu_p1s")):
+        out = tmp_path / f"{name}.3mf"
+        Engine().export(ModelRef.from_dict({"path": str(EX / f"{name}.py"), "printer": printer}),
+                        str(out), "3mf", force=True, slice=False)
+        z = zipfile.ZipFile(out)
+        cfg = json.loads(z.read("Metadata/project_settings.config"))
+        assert len(cfg) > 600 and "machine_start_gcode" in cfg
+        assert "inherits_group" not in cfg and cfg["curr_bed_type"] == "Textured PEI Plate"
+        root = z.read("3D/3dmodel.model").decode()
+        assert f"BambuStudio-{cfg['version']}" in root and "Designed with LayerCAD" in root
+        if name == "coaster":       # two colours
+            assert cfg["filament_colour"] == ["#222222", "#F2B705"]
+            assert cfg["flush_volumes_matrix"] == ["0", "280", "280", "0"]
+            assert float(cfg["wipe_tower_x"][0]) > 90       # back right, clear of the coaster
+        r = bambu_check(out)
+        assert r["ok"], r["error"]
+        assert all(p["time_s"] > 60 and p["weight_g"] > 1 for p in r["plates"])
 
 
 def test_stl_and_step(tmp_path):

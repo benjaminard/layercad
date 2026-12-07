@@ -259,11 +259,12 @@ class Engine:
             out.append(d)
         return {"bodies": out, "summary": "\n\n".join(d["summary"] for d in out)}
 
-    def publish(self, ref: ModelRef, out: str) -> dict[str, Any]:
-        """A folder ready to post on MakerWorld or Printables (see publish.py)."""
+    def publish(self, ref: ModelRef, out: str, listing: dict | None = None) -> dict[str, Any]:
+        """A folder ready to post on MakerWorld or Printables (see publish.py). `listing`:
+        title, description, tags, category, license, profile_title, profile_description."""
         from .publish import make_package
 
-        return make_package(self, ref, Path(out))
+        return make_package(self, ref, Path(out), listing)
 
     def fits(self, ref: ModelRef, within: float = 1.0) -> dict[str, Any]:
         """The gap between every two pieces that come within `within` mm where the model puts
@@ -481,7 +482,8 @@ class Engine:
         return slice_scene(scene, ref.profile(), self._settings(scene, rep), supports).to_dict()
 
     def export(self, ref: ModelRef, out: str, fmt: str | None = None,
-               force: bool = False, slice: bool = False) -> dict[str, Any]:
+               force: bool = False, slice: bool = False,
+               info: dict[str, str] | None = None) -> dict[str, Any]:
         """Export, running print checks first. Errors block the export unless force=True.
         slice=True also slices it with a real slicer when one is installed."""
         scene = self.printed(ref)
@@ -499,7 +501,7 @@ class Engine:
             buf = io.BytesIO()
             places = self._plate_places(scene, prof)     # the picture shows the plate
             render_view(scene, "iso", 512, meshes=moved_meshes(scene, places)).save(buf, "PNG")
-            kw = {"thumbnail": buf.getvalue(), "title": Path(ref.path).stem,
+            kw = {"thumbnail": buf.getvalue(), "title": Path(ref.path).stem, "info": info,
                   "settings": self._settings(scene, rep),
                   # (piece, height): the export puts each pause on that piece's plate
                   "pauses": [(scene.body(f.body).object_name, f.value) for f in rep.findings

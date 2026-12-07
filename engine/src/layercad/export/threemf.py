@@ -39,6 +39,9 @@ NS_MAT = "http://schemas.microsoft.com/3dmanufacturing/material/2015/02"
 NS_BBS = "http://schemas.bambulab.com/package/2021"
 REL_3D = "http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"
 REL_THUMB = "http://schemas.openxmlformats.org/package/2006/relationships/metadata/thumbnail"
+CREDIT = "Designed with LayerCAD"
+INFO_KEYS = ("Title", "Description", "Designer", "License", "Copyright", "Origin",
+             "ProfileTitle", "ProfileDescription")
 ROLE_SUBTYPE = {
     "part": "normal_part", "modifier": "modifier_part",
     "support_blocker": "support_blocker", "support_enforcer": "support_enforcer",
@@ -93,7 +96,8 @@ def _mesh_xml(tm: trimesh.Trimesh) -> str:
     return f"<mesh><vertices>{verts}</vertices><triangles>{tris}</triangles></mesh>"
 
 
-def _pack(sizes: list[tuple[float, float]], profile: Profile) -> list[dict]:
+def _pack(sizes: list[tuple[float, float]], profile: Profile,
+          extra: tuple[tuple[float, float, float, float], ...] = ()) -> list[dict]:
     """Shelf packing over as many plates as needed, in bed coordinates (origin front-left):
     deepest pieces first, rows from the back of the bed forward, a new plate when one is full.
     Pieces keep clear of the bed edges and of the printer's exclusion zones (the P1S/X1C purge
@@ -104,7 +108,7 @@ def _pack(sizes: list[tuple[float, float]], profile: Profile) -> list[dict]:
     bed_x, bed_y = profile.printer.build_volume[:2]
     margin, gap, clear = 5.0, 10.0, 6.0
     excl = [(x0 - clear, y0 - clear, x1 + clear, y1 + clear)
-            for x0, y0, x1, y1 in profile.printer.bed_exclude]
+            for x0, y0, x1, y1 in (*profile.printer.bed_exclude, *extra)]
 
     def free_x(x: float, y0: float, y1: float, w: float) -> float:
         for ex0, ey0, ex1, ey1 in excl:
@@ -173,7 +177,24 @@ def _pack(sizes: list[tuple[float, float]], profile: Profile) -> list[dict]:
     return plates
 
 
-def _best_packing(sizes: list[tuple[float, float]], profile: Profile) -> tuple[list[dict], set[int]]:
+# Room kept for the prime (wipe) tower on multi-colour plates: Bambu's tower is 35 mm wide
+# plus a 3 mm brim, and MakerWorld checks uploads with "more conservative parameters" (a
+# bigger tower) than the app, so keep a generous corner free.
+TOWER_W, TOWER_D, TOWER_ROOM = 35.0, 35.0, (60.0, 75.0)
+
+
+def wipe_tower(scene: Scene, profile: Profile) -> tuple[float, float, float, float] | None:
+    """The bed area (x0, y0, x1, y1) kept for the prime tower, at the back right, or None
+    when no plate changes colour."""
+    if len(scene.filaments) < 2 or getattr(scene, "one_color_per_plate", False):
+        return None
+    bed_x, bed_y = profile.printer.build_volume[:2]
+    w, d = TOWER_ROOM
+    return (bed_x - 5 - w, bed_y - 5 - d, bed_x - 5, bed_y - 5)
+
+
+def _best_packing(sizes: list[tuple[float, float]], profile: Profile,
+                  extra: tuple = ()) -> tuple[list[dict], set[int]]:
     """(plates, pieces given a quarter turn). Pieces stay as modelled unless turning some of
     them saves a whole plate, or is the only way a long one fits the bed."""
     bed_x, bed_y = profile.printer.build_volume[:2]
@@ -190,7 +211,8 @@ def _best_packing(sizes: list[tuple[float, float]], profile: Profile) -> tuple[l
                   and fits(sizes[i][1], sizes[i][0])]
     best = None
     for t in tries:
-        plates = _pack([(d, w) if i in t else (w, d) for i, (w, d) in enumerate(sizes)], profile)
+        plates = _pack([(d, w) if i in t else (w, d) for i, (w, d) in enumerate(sizes)], profile,
+                       extra)
         if best is None or len(plates) < len(best[0]):
             best = (plates, t)
     return best
@@ -223,6 +245,7 @@ def _layout(scene: Scene, profile: Profile, quality: str) -> list[_Object]:
         origins[name] = origin
     # Wrapper ids come after all part ids, as Bambu Studio numbers them.
     sizes = [(p[2][0], p[2][1]) for p in placed]
+    tower = wipe_tower(scene, profile)
     if getattr(scene, "one_color_per_plate", False):
         # each filament's objects packed on plates of their own, one colour after another
         by_fil: dict[int, list[int]] = {}
@@ -235,7 +258,7 @@ def _layout(scene: Scene, profile: Profile, quality: str) -> list[_Object]:
             plates += [{**pl, "items": {idx[i]: c for i, c in pl["items"].items()}} for pl in sub]
             turned |= {idx[i] for i in sub_turned}
     else:
-        plates, turned = _best_packing(sizes, profile)
+        plates, turned = _best_packing(sizes, profile, (tower,) if tower else ())
     for i in turned:
         for part in placed[i][1]:
             part.mesh.apply_transform(trimesh.transformations.rotation_matrix(math.pi / 2, (0, 0, 1)))
@@ -267,7 +290,11 @@ def export_3mf(scene: Scene, path: str | Path, profile: Profile, *,
                thumbnail: bytes | None = None, title: str = "",
                pauses: list[float | tuple[str, float]] | None = None,
                settings: dict | None = None,
-               supports: set[str] | None = None) -> Path:
+               supports: set[str] | None = None,
+               info: dict[str, str] | None = None) -> Path:
+    """`info` fills Bambu Studio's project information (what its Project tab shows and what
+    goes up with the file): Title, Description, Designer, License, ProfileTitle,
+    ProfileDescription, Copyright, Origin. LayerCAD is credited unless told otherwise."""
     if dialect not in APP:
         raise ValueError(f"dialect must be one of {list(APP)}")
     path = Path(path)
@@ -311,9 +338,16 @@ def export_3mf(scene: Scene, path: str | Path, profile: Profile, *,
         items.append(f'<item objectid="{o.wrapper_id}" p:UUID="{_uuid()}" '
                      f'transform="1 0 0 0 1 0 0 0 1 {x:.4f} {y:.4f} {z:.4f}" printable="1"/>')
     today = date.today().isoformat()
-    meta = [("Application", APP[dialect]), ("BambuStudio:3mfVersion", "1"),
-            ("CreationDate", today), ("ModificationDate", today), ("Title", title),
-            ("Designer", ""), ("Description", "Made with LayerCAD")]
+    app = APP[dialect]
+    plates = max(o.plate for o in objects)
+    project = _project_settings(scene, profile, app, settings, plates) if slicer else None
+    if project and dialect == "bambu":
+        # say we're the Bambu Studio version that wrote the settings
+        app = "BambuStudio-" + json.loads(project).get("version", app.split("-", 1)[1])
+    about = {"Title": title, "Designer": "", "Description": CREDIT, **(info or {})}
+    meta = [("Application", app), ("BambuStudio:3mfVersion", "1"),
+            ("CreationDate", today), ("ModificationDate", today)]
+    meta += [(k, about.get(k, "")) for k in INFO_KEYS if k in about or slicer]
     meta_xml = "".join(f' <metadata name="{k}">{_esc(v)}</metadata>\n' for k, v in meta
                        if slicer or not k.startswith("BambuStudio"))
     root_model = (
@@ -335,8 +369,7 @@ def export_3mf(scene: Scene, path: str | Path, profile: Profile, *,
         top_rels.append(("/Metadata/plate_1.png", REL_THUMB))
     files["_rels/.rels"] = _rels(top_rels)
     if slicer:
-        files["Metadata/project_settings.config"] = _project_settings(scene, profile, APP[dialect],
-                                                                      settings)
+        files["Metadata/project_settings.config"] = project
         files["Metadata/model_settings.config"] = _model_settings(objects, bool(thumbnail), supports or set())
         if pauses:
             # a pause belongs to the plate its piece is on (plain heights: plate 1)
@@ -347,7 +380,7 @@ def export_3mf(scene: Scene, path: str | Path, profile: Profile, *,
                 by_plate.setdefault(plate_of.get(piece, 1), set()).add(z)
             files["Metadata/custom_gcode_per_layer.xml"] = _pauses_xml(
                 {k: sorted(v) for k, v in by_plate.items()}, multi=len(scene.filaments) > 1)
-        version = APP[dialect].split("-", 1)[1]
+        version = app.split("-", 1)[1]
         files["Metadata/slice_info.config"] = (
             '<?xml version="1.0" encoding="UTF-8"?>\n<config>\n  <header>\n'
             '    <header_item key="X-BBL-Client-Type" value="slicer"/>\n'
@@ -362,8 +395,11 @@ def export_3mf(scene: Scene, path: str | Path, profile: Profile, *,
 
 
 def _project_settings(scene: Scene, profile: Profile, app: str,
-                      settings: dict | None = None) -> str:
-    """Preset names only. Slot N gets the colour of the first body printing with it."""
+                      settings: dict | None = None, plates: int = 1) -> str:
+    """Slot N gets the colour of the first body printing with it. With Bambu Studio
+    installed: the complete settings it would save itself (bambu_presets.project_config);
+    otherwise preset names and a few material values only, which the Bambu Studio app
+    opens but its slicing engine (and so MakerWorld) can't."""
     n_slots = max(b.filament for b in scene.bodies)
     colours = []
     for slot in range(1, n_slots + 1):
@@ -374,6 +410,18 @@ def _project_settings(scene: Scene, profile: Profile, app: str,
     from .bambu_presets import preset_names
 
     printer_id, process, filament = preset_names(profile)
+    from .bambu_presets import project_config
+
+    full = project_config(printer_id, process, [filament] * n_slots, colours) \
+        if app.startswith("BambuStudio") else None
+    if full:
+        # everything Bambu Studio itself would save, then the model's own print intent
+        if settings:
+            from ..api.printsettings import bambu_keys
+
+            full.update(bambu_keys(settings))
+        full.update(_tower_keys(scene, profile, plates))
+        return json.dumps(full, indent=4)
     cfg = {
         "version": app.split("-", 1)[1], "from": "project", "name": "project_settings",
         "printer_model": pr.slicer_printer,
@@ -396,7 +444,18 @@ def _project_settings(scene: Scene, profile: Profile, app: str,
         from ..api.printsettings import bambu_keys
 
         cfg.update(bambu_keys(settings))
+    cfg.update(_tower_keys(scene, profile, plates))
     return json.dumps(cfg, indent=4)
+
+
+def _tower_keys(scene: Scene, profile: Profile, plates: int) -> dict:
+    """Put the prime tower (lower-left corner, per plate) in the room the packing kept."""
+    zone = wipe_tower(scene, profile)
+    if zone is None:
+        return {}
+    x0, y0, x1, _ = zone
+    x = x0 + (x1 - x0 - TOWER_W) / 2
+    return {"wipe_tower_x": [f"{x:g}"] * plates, "wipe_tower_y": [f"{y0 + 10:g}"] * plates}
 
 
 def _pauses_xml(by_plate: dict[int, list[float]], multi: bool) -> str:

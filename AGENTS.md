@@ -164,6 +164,7 @@ function, a tool, a guide rule), add a test, and add a row here.
 | NEMA 17 eval | A 5 mm foot with M5 socket counterbores had no shank left: the heads would pull through, and no check said so | `counterbore` check |
 | Fold hook eval | `list_faces` crashed on trimmed cylinder faces (build123d's `Face.radius` is None for them) and tool errors leaked engine tracebacks to the AI | radius read from the OCP surface; MCP errors cut at the traceback |
 | Jar lid / towel hook evals | The runner took "your jar" for the model `jar`; a task demanded a param name the request never gave | runner prefers names written as code; prompts name any param the scorer checks |
+| MV7 prism stand on MakerWorld | Upload failed ("Please refresh the page and try again") in every browser: our 3MF had preset names only, and Bambu's slicing engine, which MakerWorld runs on uploads, segfaults on that; multi-colour plates then put the prime tower on the model | 3MF carries the complete settings Bambu Studio writes itself (`bambu_presets.project_config`); `bambu_check` slices every plate with Bambu's engine; packing keeps room for the prime tower; `publish_package` checks the 3MF and writes `listing.md` (the MakerWorld form, field by field), STEP, 3:4 cover, `photos/`, LayerCAD credit; `test_3mf_passes_bambus_own_slicer` |
 | SKADIS backpack hook | `SKADIS_SLOT`/`SKADIS_BOARD` were in `frameworks.__all__` but not re-exported, so a model drawing its own tabs got NameError | exported from `layercad`; `test_skadis_constants_exported` |
 
 ## Gotchas we already hit (save yourself the time)
@@ -182,9 +183,9 @@ function, a tool, a guide rule), add a test, and add a row here.
 - **MCP SDK is 2.x**: `from mcp.server.mcpserver import MCPServer, Image` (FastMCP was renamed).
 - **multiprocessing uses spawn**: scripts that start the server need an `if __name__ == "__main__":` guard.
 - **Bambu Studio** opens our 3MF as "geometry only" unless `Metadata/project_settings.config`
-  exists; copying whole presets into it switches the printer and triggers a G-code warning.
+  exists, and its slicing engine (what MakerWorld runs) segfaults unless those settings are
+  complete. "The app opens it" is not enough: check with `bambu_check`.
   See [docs/3mf-and-slicers.md](docs/3mf-and-slicers.md).
-- **Bambu Studio CLI** `--slice` segfaults on our 3MF (unsolved; GUI is fine).
 - **Manifold reports bad meshes through `status()`**, not exceptions; always check it.
 - **build123d `scale()` on a located shape** can lose the move; scale first, then move.
 - **A tessellated cylinder has a flat strip on top**: decide "flat ceiling" from the whole

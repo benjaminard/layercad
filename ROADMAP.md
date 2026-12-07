@@ -135,9 +135,14 @@ from Ben's wishlist on 2026-11-29.
 
 ### Tier 3: sharing and reach
 
-11. PARTLY DONE (`publish_package`: 3MF, STLs, pictures, description): **Export anywhere.**
-    Still to do: opening the upload page; OrcaSlicer and
-    PrusaSlicer exports verified. (wishlist)
+11. PARTLY DONE (`publish_package`: a MakerWorld-ready 3MF checked with Bambu's own slicer,
+    `listing.md` with every MakerWorld field ready to paste, STEP + STLs, 4:3 and 3:4
+    covers, photos/ folder, LayerCAD credit): **Export anywhere.**
+    Still to do: a Publish button in the app (no MakerWorld upload API exists, so: make the
+    package, open the folder and MakerWorld's upload page); the AI's listing kept in the
+    model file; Printables-specific listing; OrcaSlicer and PrusaSlicer exports verified;
+    `flush_volumes_matrix` is a flat 280 mm3 (Bambu computes it from the colours); a public
+    LayerCAD link for the credit once the repo is public.
 12. **Public release.** Publish to PyPI, docs site,
     gallery; then flip the repo public.
 13. **Desktop app** — *partly done (2026-11-29)*: LayerCAD.app for macOS (Tauri 2 +
@@ -180,8 +185,6 @@ from Ben's wishlist on 2026-11-29.
 - Support-free: a teardrop where two holes cross leaves a sub-0.1 mm sliver (reported as
   a small-details warning); gusset fix only for straight inside corners.
 
-- Bambu filament slot 2+ shows as "(file.3mf)" instead of the preset name; values are correct.
-- Bambu Studio CLI `--slice` segfaults on our 3MF (GUI fine).
 - Jar example: thread run-out ends are thinner than a layer (reported as a small-detail warning).
 - macOS ignores the worker's memory limit (`RLIMIT_AS`); the timeout is the real backstop.
   Network, programs and file writes are blocked for model code at the Python level

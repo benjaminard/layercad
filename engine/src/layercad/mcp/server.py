@@ -476,12 +476,28 @@ async def strength_check(name: str, params: dict | None = None) -> list:
 
 
 @mcp.tool()
-async def publish_package(name: str, params: dict | None = None) -> str:
-    """Make a folder with everything needed to post a model on MakerWorld or Printables: the 3MF
-    with colours and settings, an STL per piece, cover pictures (assembled, plate, cutaway) and a
-    description with sizes, print time, filament and what's adjustable. Nothing is uploaded: the
-    user looks it over and posts it themselves."""
-    return (await _call("publish", _model(name, params, None, None)))["summary"]
+async def publish_package(name: str, params: dict | None = None, title: str | None = None,
+                          description: str | None = None, tags: list[str] | None = None,
+                          category: str | None = None, license: str | None = None,
+                          profile_title: str | None = None,
+                          profile_description: str | None = None) -> str:
+    """Make a folder with everything needed to post a model on MakerWorld (or Printables), and
+    listing.md: MakerWorld's form field by field, ready to paste. Inside: the 3MF (complete
+    Bambu Studio settings, checked with Bambu Studio's own slicer, which MakerWorld runs on
+    every upload), STEP and STLs, 4:3 and 3:4 covers, plate and cutaway pictures, and a
+    photos/ folder for the user's photos of the real print (MakerWorld requires 3 or more).
+    Write the listing yourself: title (50 characters at most; for a part that fits a product,
+    say "for <product>", never as if it were official), description (what it is, why it's
+    good, how it goes together; plain sentences), 5 to 10 search tags, a category keyword,
+    profile_title (60 at most: what's special about these print settings). Leave license to
+    the user unless they chose one. Anything left out is kept from the last run or taken from
+    the model. LayerCAD is credited automatically. Nothing is uploaded: MakerWorld has no
+    upload API; the user posts it."""
+    listing = {"title": title, "description": description, "tags": tags, "category": category,
+               "license": license, "profile_title": profile_title,
+               "profile_description": profile_description}
+    return (await _call("publish", {**_model(name, params, None, None),
+                                    "listing": {k: v for k, v in listing.items() if v}}))["summary"]
 
 
 @mcp.tool()

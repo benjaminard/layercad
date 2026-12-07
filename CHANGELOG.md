@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- **3MFs upload to MakerWorld.** With Bambu Studio installed, the 3MF carries the complete
+  settings Bambu Studio saves itself (it had preset names only, which Bambu's slicing
+  engine, and so MakerWorld, crashed on: "Please refresh the page and try again").
+  Multi-colour plates keep room for the prime tower. Filament slot 2+ show their preset
+  names.
+- `publish_package` checks the 3MF with Bambu's own slicer and writes `listing.md`:
+  MakerWorld's form field by field, ready to paste (the AI writes the title, description,
+  tags and print profile text). Also STEP, a 3:4 app cover, a `photos/` folder, and
+  LayerCAD credit in the description and the 3MF.
+
 ## 0.1.9
 
 - Tighter plate packing: small pieces fill the gaps on earlier plates instead of starting

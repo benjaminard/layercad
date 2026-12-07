@@ -11,12 +11,17 @@
     generic 3MF readers see colours.
   - `Metadata/model_settings.config`: object/part names, `extruder` (filament) per part,
     part subtype from `Body.role`, plate and assemble blocks.
-  - `Metadata/project_settings.config`: preset *names* for the profile's printer, process
-    and filament, `filament_colour` per slot, plus a few material values per slot.
+  - `Metadata/project_settings.config`: the complete settings Bambu Studio itself would
+    save (from `bambu_presets.project_config`), with the model's colours and print
+    intent; preset names and a few material values when Bambu Studio isn't installed.
+    Multi-colour plates keep the back-right corner for the prime tower (`wipe_tower`).
+  - project information (`info=`): Title, Description, Designer, License, ProfileTitle,
+    ProfileDescription; LayerCAD is credited unless told otherwise.
   - `Metadata/plate_1.png`: thumbnail from our renderer.
 - `bambu_presets.py` — finds an installed Bambu Studio / OrcaSlicer, resolves preset
-  `inherits` chains, and copies a whitelist of material values per filament slot. Nothing
-  from Bambu is bundled.
+  `inherits` and `include`, has Bambu Studio's command line write the complete project
+  settings (`project_config`, cached), and slices a 3MF with Bambu's own engine, the one
+  MakerWorld runs on uploads (`bambu_check`). Nothing from Bambu is bundled.
 
 Why it's built this way (what Bambu accepts, what breaks it) is in
 [docs/3mf-and-slicers.md](../../../../docs/3mf-and-slicers.md). Read it before changing

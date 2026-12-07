@@ -1,6 +1,6 @@
 # 3MF and slicers: what we learned
 
-Tested with Bambu Studio 2.09.01 on macOS, November 2026.
+Tested with Bambu Studio 2.09.01 (November 2026) and 2.09.02 (December 2026) on macOS.
 
 ## What Bambu Studio needs to open a 3MF as a *project*
 
@@ -17,22 +17,56 @@ Tested with Bambu Studio 2.09.01 on macOS, November 2026.
 
 ## What goes in project_settings.config
 
-Minimal works: `version`, `from: project`, `name: project_settings`, `printer_model`,
-`printer_settings_id` ("Bambu Lab P1S 0.4 nozzle"), `print_settings_id`
-("0.20mm Standard @BBL X1C"), `nozzle_diameter`, `layer_height`,
-`filament_settings_id` (one per slot), `filament_type`, `filament_colour`.
-Bambu resolves the presets by name.
+**The complete settings, as Bambu Studio saves them (about 640 values).** Learned the hard
+way in December 2026 (Bambu Studio 2.09.02): a 3MF with only preset names opens fine in the
+Bambu Studio *app*, which fills the rest from its presets, but Bambu's *slicing engine*
+(the command line) segfaults on it. MakerWorld slices every uploaded print profile with that
+engine, so the upload failed with "Please refresh the page and try again", in every browser.
+Re-saving the file in Bambu Studio fixed it; diffing the two files found the cause.
 
-Slot 1 matches the system preset; slots 2+ became "(file.3mf)" project presets with
-missing values (density 0 → 0 g). Fix: copy a **whitelist** of material values from the
-installed preset into every slot (temperatures, density, cost, flow ratio, max volumetric
-speed, plate temperatures) — see `export/bambu_presets.py`.
+How LayerCAD builds them (`export/bambu_presets.py: project_config`), with nothing from
+Bambu bundled:
+
+1. Flatten the printer, process and filament presets from the installed Bambu Studio,
+   resolving `inherits` *and* `include` (the printers' G-code lives in "template" presets
+   pulled in by `include`). Read them from the copy Bambu Studio keeps up to date
+   (`~/Library/Application Support/BambuStudio/system/BBL` on macOS), not the app bundle.
+2. Have Bambu Studio's own command line write a project for one filament:
+   `BambuStudio --load-settings "m.json;p.json" --load-filaments f.json --export-3mf x.3mf
+   --outputdir out cube.stl`. That adds ~190 built-in defaults no preset file holds.
+   Cached in `~/.layercad/cache/bambu/` per Bambu Studio version and presets.
+3. Fix what the command line does differently from the app: it cuts some per-filament
+   lists to one value (take the preset's), adds `inherits_group`,
+   `different_settings_to_system`, `filament_map_2`, `compatible_printers_condition`
+   (drop them), and leaves out eight app values (`host_type` ...) and the AMS/nozzle stats.
+4. One block of per-filament values per slot, each block as long as the filament's own
+   list (presets with two nozzle types have two values per filament, Standard and High
+   Flow), `filament_self_index` repeated to match, an N x N `flush_volumes_matrix`, and
+   `filament_colour` from the model.
+
+For the stand that started this, the result matches the Bambu-saved file key for key (643
+keys, no differences) and slices to the same time and grams. With complete settings,
+G-code keys no longer cause the "Customized Preset" warning (they equal the system
+preset's), and slot 2+ show their preset names instead of "(file.3mf)".
+
+Without Bambu Studio installed the export falls back to preset names plus a whitelist of
+material values per slot: fine for the app, not for MakerWorld.
+
+## Multi-colour plates: the prime tower
+
+Bambu's default prime (wipe) tower sits back left, where our packing put the first piece;
+its engine then refuses the plate ("G-code conflicts detected", or "outside of the
+printable area" on the A1 mini). The packing keeps a 60 x 75 mm corner at the back right
+free on plates that change colour, and `wipe_tower_x/y` (one per plate) put the tower
+there. MakerWorld says it checks the tower "with more conservative parameters" than the
+app, hence the generous room.
 
 ## What breaks it
 
-- Copying the **whole** flattened filament preset: Bambu switched the printer to a P1P
-  0.2 nozzle and showed "Customized Preset … confirm the G-codes are safe".
-- Any `*_gcode` key in the project config triggers that same warning.
+- Copying a **whole** flattened preset *by hand* (without `include`, without the built-in
+  defaults): Bambu switched the printer to a P1P 0.2 nozzle and showed "Customized Preset
+  ... confirm the G-codes are safe". The complete settings above don't.
+- Preset names only: the app opens it, Bambu's slicing engine (and MakerWorld) can't.
 
 ## Pauses (captive magnets and nuts)
 
@@ -46,14 +80,18 @@ export and check the layer slider shows a pause at 3.0 mm.
 
 ## Bambu Studio command line
 
-`BambuStudio --export-3mf / --slice / --assemble / --load-settings / --load-filaments`
-exist. Projects it makes from raw system presets come out wrong (bed 200×200, one colour)
-because `inherits` isn't resolved. `--slice` on our 3MF segfaults (exit 139), with or
-without project settings. Unsolved; see ROADMAP.
+`BambuStudio --export-3mf / --slice / --load-settings / --load-filaments` work headless
+(2.09.02). It segfaults (exit 139) on a 3MF whose project settings are incomplete (that was
+our old "`--slice` crashes") and slices ours now. Its errors are MakerWorld's own upload
+messages ("...we use more conservative parameters for it during upload"), so it is the
+MakerWorld check: `bambu_presets.bambu_check(path)` slices every plate (`--slice 0`) and
+reads `result.json` (`main_predication` seconds, `total_used_g` per filament).
 
 ## How to test a change to the exporter
 
-1. `uv run pytest -q` (structure tests in `test_core.py::test_3mf_is_bambu_project`).
+1. `uv run pytest -q` (structure tests in `test_core.py::test_3mf_is_bambu_project`; with
+   Bambu Studio installed, `test_3mf_passes_bambus_own_slicer` slices the exports with
+   Bambu's engine, as MakerWorld does).
 2. Export `examples/coaster.py`, open it in Bambu Studio: expect no "geometry only" or
    "Customized Preset" dialogs, the right printer, filament 1 black / 2 yellow, star yellow.
 3. Slice: both filaments should show non-zero grams.
@@ -65,8 +103,9 @@ without project settings. Unsolved; see ROADMAP.
 slice each printed piece with OrcaSlicer's command line and report print time, grams, cost
 and support material. Notes:
 
-- Bambu Studio's CLI segfaults at startup on macOS (2.9.2, `CLI::run`), even for `--info`.
-  OrcaSlicer's works and reads the same presets.
+- Per-piece slicing uses OrcaSlicer's CLI (it reads the same presets). Bambu Studio's CLI
+  crashed on our old, incomplete 3MFs; it now slices them and is used for the MakerWorld
+  check (`bambu_check`).
 - OrcaSlicer 2.5 ships its profiles packed (`profiles/BBL.opc`); the CLI can't read them
   until the app has been opened once. LayerCAD instead flattens Bambu Studio's preset JSON
   (machine, process, filament), applies the model's print settings, and passes them with

@@ -42,7 +42,7 @@ Relative paths resolve against the workspace, and a bare name means a `.py` file
 | `sweep` | `model` | tries every parameter at its limits: `{tested, broken: [{params, kind, problem}], summary}` |
 | `strength` | `model, picture?` | stress simulation of bodies with `fixed`/`loads`: `{bodies: [{factor, breaks_kg, at, across_layers, moves_mm, verdict, png_base64?}], summary}` |
 | `fits` | `model` | smallest gap between every two nearby pieces as assembled: `{pairs: [{a, b, gap_mm, overlap_mm3}], summary}` |
-| `publish` | `model` | a folder for MakerWorld / Printables: 3MF, STLs, pictures, description: `{folder, files, summary}` |
+| `publish` | `model`, `listing?` | a folder for MakerWorld / Printables: 3MF (checked with Bambu's slicer), STEP, STLs, pictures, `listing.md`, description: `{folder, files, bambu_check, notes, summary}` |
 | `render` | `model, views?, size?` | `{png_base64}` — contact sheet with dimensions, check problems painted orange; views include `section:x`, `section:y=12.5` |
 | `check` | `model` | `{verdict, profile, findings, summary}` |
 | `topology` | `model, body?, kind: faces/edges` | faces/edges with type, size, centre, normal and selector |
