@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.11
 
 - **Model code runs in the macOS sandbox.** The worker that runs models (in the app, over
   MCP, `layercad build` / `export`, and `layercad eval`) is locked down by the operating
