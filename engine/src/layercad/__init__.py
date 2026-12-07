@@ -39,4 +39,4 @@ from .profiles import fit, profile
 from .reference import find as find_size
 from .reference import size
 
-__version__ = "0.1.11"
+__version__ = "0.1.12"

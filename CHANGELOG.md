@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.12
+
+- **Raised lettering in another colour checks out clean.** Letters or icons standing on a
+  body of another colour (a name on a medallion) are held by it, so the print check no
+  longer calls them "moving parts". Low relief (up to 2 mm tall) with strokes thinner than
+  two perimeters is an info note, "raised details", not a weak-wall warning.
+- Guide: use a heavy font (`font="Arial Black"`) for small labels.
+
 ## 0.1.11
 
 - **Model code runs in the macOS sandbox.** The worker that runs models (in the app, over
