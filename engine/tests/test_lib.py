@@ -205,6 +205,16 @@ def test_remix_parts_of_a_multi_object_3mf(tmp_path):
     assert parts["base"].volume == pytest.approx(4000, rel=1e-3)
 
 
+def test_skadis_constants_exported():
+    # a model needs the board/slot sizes to draw its own tabs (backpack hook)
+    import layercad
+    ns = {}
+    exec("from layercad import *", ns)
+    for name in ("SKADIS_BOARD", "SKADIS_SLOT", "SKADIS_PITCH", "SKADIS_ROW"):
+        assert name in ns, name
+    assert layercad.SKADIS_SLOT == (5.0, 15.0)
+
+
 def test_gridfinity_skadis_and_sizes():
     from layercad import (find_size, gridfinity_baseplate, gridfinity_bin, size,
                           skadis_mount)

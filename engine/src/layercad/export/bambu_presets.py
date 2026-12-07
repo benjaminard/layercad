@@ -177,6 +177,12 @@ def _cache_dir() -> Path:
 
 
 def _cli_config(printer: str, process: str, filament: str) -> dict | None:
+    from ..sandbox import on_host
+
+    return on_host("bambu_cli_config", cli_config_here, printer, process, filament)
+
+
+def cli_config_here(printer: str, process: str, filament: str) -> dict | None:
     """The project settings Bambu Studio's command line writes for one printer, process and
     filament (cached per Bambu Studio version and preset folder). None if it can't."""
     cli, root = find_bambu_cli(), profiles_dir()
@@ -272,7 +278,13 @@ def project_config(printer: str, process: str, filaments: list[str],
     return cfg
 
 
-def bambu_check(path: str | Path, timeout: float = 600) -> dict:
+def bambu_check(path: str | Path) -> dict:
+    from ..sandbox import on_host
+
+    return on_host("bambu_check", bambu_check_here, str(Path(path).resolve()))
+
+
+def bambu_check_here(path: str | Path, timeout: float = 600) -> dict:
     """Slice every plate of a 3MF with Bambu Studio's own engine, the one MakerWorld runs on
     uploads. {"ok", "error", "plates": [{"time_s", "weight_g"}]}; ok is None when Bambu
     Studio isn't installed."""

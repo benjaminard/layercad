@@ -10,3 +10,4 @@ result.json
 *.stl
 *.step
 .DS_Store
+!evals/fixtures/*.stl

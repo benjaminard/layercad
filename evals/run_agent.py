@@ -149,7 +149,7 @@ def main() -> int:
     a = ap.parse_args()
 
     agent = shlex.split(a.agent) if a.agent else claude_command(a.model)
-    from layercad.evals import load_task, score
+    from layercad.evals import load_task, score_sandboxed
 
     tasks = sorted((HERE / "tasks").glob("*.toml"))
     if a.tasks:
@@ -192,7 +192,7 @@ def main() -> int:
         if not models:
             r = {"task": t.stem, "score": 0.0, "passed": [], "failed": ["no model saved"]}
         else:
-            r = score(task, models[0]).to_dict()
+            r = score_sandboxed(task, models[0]).to_dict()
         r["seconds"] = round(time.time() - t0, 1)
         r["workspace"] = str(root)
         if note:

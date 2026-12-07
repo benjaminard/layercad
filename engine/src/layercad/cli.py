@@ -301,9 +301,9 @@ def main(argv: list[str] | None = None) -> int:
         print(setup_claude.report(changes, a.remove, a.dry_run))
         return 0
     if a.cmd == "eval":
-        from .evals import load_task, score
+        from .evals import load_task, score_sandboxed
 
-        r = score(load_task(a.task), a.model)
+        r = score_sandboxed(load_task(a.task), a.model)
         print(r.summary())
         return 0 if not r.failed else 1
     if a.cmd == "calibrate":
@@ -322,23 +322,33 @@ def main(argv: list[str] | None = None) -> int:
         print(f"(settings file: {config.config_path()})", file=sys.stderr)
         return 0
 
-    from .engine import Engine, ModelRef
+    from .server.pool import Worker, WorkerError
 
     model_file = _find_model(a.file, config.workspace())
     if model_file is None:
         print(f"No model '{a.file}' here or in {config.workspace()}. "
               "Run `layercad` to see your models.", file=sys.stderr)
         return 1
-    ref = ModelRef.from_dict({"path": str(model_file), "params": _params(a.param),
-                              "printer": a.printer, "material": a.material})
-    e = Engine()
-    if a.cmd == "build":
-        r = e.build(ref)
-        print(r["summary"])
-        return 0 if r["ok"] else 1
-    fmt = a.format or (Path(a.out).suffix.lstrip(".") if a.out else "3mf")
-    out = a.out or str(model_file.parent / "exports" / f"{model_file.stem}.{fmt}")
-    r = e.export(ref, out, fmt, force=a.force, slice=not a.no_slice)
+    ref = {"path": str(model_file.resolve()), "params": _params(a.param),
+           "printer": a.printer, "material": a.material}
+    writable = [model_file.resolve().parent]
+    if a.cmd == "export":
+        fmt = a.format or (Path(a.out).suffix.lstrip(".") if a.out else "3mf")
+        out = Path(a.out or model_file.parent / "exports" / f"{model_file.stem}.{fmt}").resolve()
+        writable.append(out.parent)
+    # Model code runs in the sandboxed worker here too, as it does in the app.
+    worker = Worker(writable=writable)
+    try:
+        if a.cmd == "build":
+            r = worker.call("build", ref)
+        else:
+            r = worker.call("export", ref, timeout=900, out=str(out), fmt=fmt, force=a.force,
+                            slice=not a.no_slice)
+    except WorkerError as e:
+        print(e, file=sys.stderr)
+        return 1
+    finally:
+        worker.close()
     print(r["summary"])
     return 0 if r["ok"] else 1
 

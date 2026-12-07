@@ -2,6 +2,7 @@
 import shutil
 import zipfile
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from starlette.testclient import TestClient
@@ -15,7 +16,7 @@ EX = Path(__file__).parents[2] / "examples"
 def client(tmp_path):
     shutil.copy(EX / "bracket.py", tmp_path / "bracket.py")
     app, hub = create_app(tmp_path, token="t0k")
-    with TestClient(app) as c:
+    with TestClient(app, base_url="http://127.0.0.1") as c:
         yield c, hub, tmp_path
 
 
@@ -30,13 +31,13 @@ def rpc(ws, mid, method, **params):
 def test_rejects_missing_token(client):
     c, _, _ = client
     with pytest.raises(Exception):
-        with c.websocket_connect("/ws?token=wrong") as ws:
+        with c.websocket_connect("ws://127.0.0.1/ws?token=wrong") as ws:
             ws.receive_json()
 
 
 def test_build_render_and_confinement(client):
     c, hub, ws_dir = client
-    with c.websocket_connect("/ws?token=t0k") as ws:
+    with c.websocket_connect("ws://127.0.0.1/ws?token=t0k") as ws:
         assert rpc(ws, 1, "list_models")["result"] == ["bracket.py"]
         r = rpc(ws, 2, "build", model={"path": "bracket.py", "params": {"width": 40}})["result"]
         assert r["ok"] and r["bodies"][0]["size_mm"][1] == 40
@@ -63,7 +64,7 @@ def test_history_undo_and_outside_edits(client):
     c, hub, ws_dir = client
     v1 = "from layercad import *\n\ndef model():\n    return Box(10, 10, 10)\n"
     v2 = v1.replace("10, 10, 10", "20, 10, 10")
-    with c.websocket_connect("/ws?token=t0k") as ws:
+    with c.websocket_connect("ws://127.0.0.1/ws?token=t0k") as ws:
         rpc(ws, 1, "write_model", path="h.py", code=v1)
         rpc(ws, 2, "write_model", path="h.py", code=v2)
         vers = rpc(ws, 3, "history", path="h")["result"]["versions"]
@@ -88,7 +89,7 @@ def test_import_file_creates_remix_model(client):
 
     c, hub, ws_dir = client
     data = trimesh.creation.box((20, 20, 5)).export(file_type="stl")
-    with c.websocket_connect("/ws?token=t0k") as ws:
+    with c.websocket_connect("ws://127.0.0.1/ws?token=t0k") as ws:
         r = rpc(ws, 1, "import_file", filename="My Part.stl",
                 data_base64=base64.b64encode(data).decode())["result"]
         assert r["model"] == "my_part.py" and (ws_dir / "imports" / "my_part.stl").exists()
@@ -102,9 +103,9 @@ def test_import_file_creates_remix_model(client):
 def test_app_snapshot_asks_the_open_app(client):
     """The AI can see what the app shows (picture + state) without screen control."""
     c, _, _ = client
-    with c.websocket_connect("/ws?token=t0k&client=mcp") as ai:
+    with c.websocket_connect("ws://127.0.0.1/ws?token=t0k&client=mcp") as ai:
         assert "isn't open" in rpc(ai, 1, "app_snapshot")["error"]["message"]
-        with c.websocket_connect("/ws?token=t0k&client=app") as app:
+        with c.websocket_connect("ws://127.0.0.1/ws?token=t0k&client=app") as app:
             ai.send_json({"id": 2, "method": "app_snapshot", "params": {}})
             ev = app.receive_json()
             while ev.get("event") != "snapshot_request":
@@ -124,8 +125,9 @@ def test_open_in_slicer_exports_and_opens_the_printers_slicer(client, monkeypatc
     opened = []
     monkeypatch.setattr(opener.platform, "system", lambda: "Darwin")
     monkeypatch.setattr(opener, "_mac_app", lambda s: Path(f"/Applications/{s}.app"))
-    monkeypatch.setattr(opener.subprocess, "Popen", lambda cmd, **kw: opened.append(cmd))
-    with c.websocket_connect("/ws?token=t0k&client=app") as ws:
+    monkeypatch.setattr(opener, "subprocess",  # only the opener's: Bambu jobs run here too
+                        SimpleNamespace(Popen=lambda cmd, **kw: opened.append(cmd)))
+    with c.websocket_connect("ws://127.0.0.1/ws?token=t0k&client=app") as ws:
         r = rpc(ws, 1, "open_in_slicer", model={"path": "bracket.py"})["result"]
         assert r["ok"] and r["opened_in"] == "Bambu Studio"
         assert Path(r["exported"]) == (ws_dir / "exports/bracket.3mf").resolve()
@@ -184,3 +186,27 @@ def test_publish_package_has_everything_and_credits_remixes(tmp_path):
     Engine().publish(ModelRef.from_dict({"path": str(f)}), str(tmp_path / "out"))
     assert "Credit them" in (tmp_path / "out/description.md").read_text()
     assert "post it as a remix" in (tmp_path / "out/listing.md").read_text()
+
+
+def test_only_answers_to_local_host_names(client):
+    """DNS rebinding: a website pointing its own name at 127.0.0.1 must not get the token."""
+    c, _, _ = client
+    assert c.get("/", headers={"Host": "attacker.example:8765"}).status_code == 403
+    assert c.get("/health", headers={"Host": "attacker.example"}).status_code == 403
+    for host in ("127.0.0.1:8765", "localhost:5173", "[::1]:8765"):
+        assert c.get("/health", headers={"Host": host}).status_code == 200, host
+    with pytest.raises(Exception):
+        with c.websocket_connect("ws://attacker.example/ws?token=t0k") as ws:
+            ws.receive_json()
+
+
+def test_websockets_only_from_local_pages(client):
+    c, _, _ = client
+    with pytest.raises(Exception):
+        with c.websocket_connect("ws://127.0.0.1/ws?token=t0k",
+                                 headers={"Origin": "http://attacker.example"}) as ws:
+            ws.receive_json()
+    for origin in ("http://127.0.0.1:8765", "http://localhost:5173"):
+        with c.websocket_connect("ws://127.0.0.1/ws?token=t0k",
+                                 headers={"Origin": origin}) as ws:
+            assert rpc(ws, 1, "info")["result"]["workspace"]

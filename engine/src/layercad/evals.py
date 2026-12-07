@@ -81,6 +81,15 @@ def load_task(path: str | Path) -> dict[str, Any]:
     return d
 
 
+def score_sandboxed(task: dict[str, Any], model_path: str | Path) -> Result:
+    """`score()` with the model's code in the sandboxed worker, as the app runs it: the model
+    being scored was written by an AI."""
+    from .server.pool import run_sandboxed
+
+    return run_sandboxed(score, task, str(model_path),
+                         writable=[Path(model_path).resolve().parent])
+
+
 def score(task: dict[str, Any], model_path: str | Path, engine: Engine | None = None) -> Result:
     e = engine or Engine()
     ex = task.get("expect", {})

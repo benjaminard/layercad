@@ -57,6 +57,15 @@ holes."* Full walkthrough: [docs/getting-started.md](docs/getting-started.md).
 **Working on LayerCAD itself?** See [CONTRIBUTING.md](CONTRIBUTING.md). Opening this repo in
 Claude Code also offers a `layercad-dev` MCP server that runs the code from your checkout.
 
+## Safety
+
+Models are Python code, so opening one runs it. LayerCAD runs model code in a separate
+worker that, on macOS, the operating system sandboxes: no network, no writes outside your
+models and export folders, no starting other apps. On Linux and Windows only a lighter
+Python-level guard applies, so read models from strangers before opening them there. The
+local engine answers only to local pages that hold its session token. Details and how to
+report a problem: [SECURITY.md](SECURITY.md).
+
 ## Project status
 
 Early but working: the engine, print checks, threads and joints, 3MF/STL/STEP export,
@@ -71,6 +80,7 @@ what's done, what's next and known issues.
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Understand how the pieces fit and why. |
 | [ROADMAP.md](ROADMAP.md) | See status, next steps and known issues. |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Set up, test, and send changes. |
+| [SECURITY.md](SECURITY.md) | See how model code is fenced in, and report a security problem. |
 | [docs/](docs/README.md) | Modeling guide, engine API, MCP tools, slicer/3MF notes, decisions, and step-by-step **recipes** for adding checks, library parts, backends, exporters, MCP tools, printers and app panels. |
 | A `README.md` in every source folder | What that module does, its files, and how to extend it. |
 

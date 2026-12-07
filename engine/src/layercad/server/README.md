@@ -11,6 +11,13 @@
 
 ## Security model
 
-Model files are code. They never run in the server process. The token stops other
-websites in your browser from reaching the local server. Still to do: block network
-access from model code, and per-call memory limits on macOS.
+Model files are code. They never run in the server process: they run in the worker
+(`pool.py`), which on macOS is in the OS sandbox (`sandbox.confine_process`: no network, writes
+only to the models folder, cache and temp, no programs outside Python and /Applications, no
+launching apps). The worker can ask its parent for two Bambu Studio jobs only
+(`Worker._host_job`), because Bambu's command line can't run sandboxed.
+
+The token stops other websites in your browser from reaching the local server; `LocalOnly`
+refuses requests that don't name the server by a local host name and WebSockets from non-local
+pages, so DNS rebinding can't read the page that carries the token. Still to do: an OS
+sandbox on Linux and Windows, and per-call memory limits on macOS. See [SECURITY.md](../../../../SECURITY.md).

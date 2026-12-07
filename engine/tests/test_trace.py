@@ -109,7 +109,7 @@ def test_dropping_a_photo_makes_a_fitted_bin_model(tmp_path):
     ws = tmp_path / "models"
     ws.mkdir()
     app, hub = create_app(ws, token="t0k")
-    with TestClient(app) as c, c.websocket_connect("/ws?token=t0k&client=app") as w:
+    with TestClient(app, base_url="http://127.0.0.1") as c, c.websocket_connect("ws://127.0.0.1/ws?token=t0k&client=app") as w:
         w.send_json({"id": 1, "method": "import_file", "params": {
             "filename": "desk.jpg", "height": 14,
             "data_base64": base64.b64encode(photo.read_bytes()).decode()}})

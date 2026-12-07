@@ -65,4 +65,4 @@ def skadis_mount(width: float = 40, height: float = 40, thickness: float = 4) ->
 
 
 __all__ = ["gridfinity_bin", "gridfinity_baseplate", "skadis_mount", "GF_PITCH",
-           "GF_UNIT_H", "SKADIS_PITCH", "SKADIS_ROW", "SKADIS_SLOT"]
+           "GF_UNIT_H", "SKADIS_BOARD", "SKADIS_PITCH", "SKADIS_ROW", "SKADIS_SLOT"]

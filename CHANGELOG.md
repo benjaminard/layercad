@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- **Model code runs in the macOS sandbox.** The worker that runs models (in the app, over
+  MCP, `layercad build` / `export`, and `layercad eval`) is locked down by the operating
+  system: no network, no writes outside the models, export, cache and temp folders, no
+  starting programs outside Python and /Applications, no launching apps. The old Python
+  guard stays for clear error messages. `LAYERCAD_NO_OS_SANDBOX=1` turns it off.
+- **The engine answers only to local pages.** Requests must use 127.0.0.1 / localhost, and
+  browser WebSockets must come from a local page, so a website can't use DNS rebinding to
+  read the session token.
+- SECURITY.md: how model code is fenced in, its limits, and how to report a problem.
+
 ## 0.1.10
 
 - **3MFs upload to MakerWorld.** With Bambu Studio installed, the 3MF carries the complete
