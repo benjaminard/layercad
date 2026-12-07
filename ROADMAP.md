@@ -4,7 +4,7 @@
 problem you don't fix, add it to Known issues. It's how the next person (or AI session)
 picks up where you stopped.
 
-Last updated: 2026-12-06 (security pass before going public, see Done). Scan rig (docs/scan-rig.md) is built and tested on synthetic
+Last updated: 2026-12-06 (repo is public: github.com/benjaminard/layercad, see Done). Scan rig (docs/scan-rig.md) is built and tested on synthetic
 photos only: print it and scan with real iPhone photos next; the MakerWorld listing waits
 for the owner's go-ahead. Still to do: look at the new app controls on screen (Known
 issues, first item). Worth printing first: the fit gauge, then `gear_bearing` and
@@ -57,8 +57,8 @@ issues, first item). Worth printing first: the fit gauge, then `gear_bearing` an
   no network, writes only to models/exports/cache/temp, no programs outside Python and
   /Applications, no LaunchServices/AppleEvents); Bambu Studio's CLI, which aborts in the
   sandbox, runs in the parent via `Worker._host_job`; Vite updated (dev-server advisory);
-  SECURITY.md. GitHub settings to switch on when public: private vulnerability reporting,
-  Dependabot alerts, secret scanning.
+  SECURITY.md. Made public the same day, with private vulnerability reporting, Dependabot
+  alerts and fixes, and secret scanning with push protection on.
 - Tests: 35 pytest tests (incl. support-free: verdict, bridges, orientation, teardrops, code patching, end to end) (engine, checks, export structure, server security, threads/joints fit).
 - Swing check (2026-11-29, from the garage's back doors hitting the ramp): `Body(swing=
   Swing(origin, direction, range, step))`, `hinge_swing(d, range)` for pin_hinge's moving
@@ -150,10 +150,10 @@ from Ben's wishlist on 2026-11-29.
     Still to do: a Publish button in the app (no MakerWorld upload API exists, so: make the
     package, open the folder and MakerWorld's upload page); the AI's listing kept in the
     model file; Printables-specific listing; OrcaSlicer and PrusaSlicer exports verified;
-    `flush_volumes_matrix` is a flat 280 mm3 (Bambu computes it from the colours); a public
-    LayerCAD link for the credit once the repo is public.
-12. **Public release.** Publish to PyPI, docs site,
-    gallery; then flip the repo public.
+    `flush_volumes_matrix` is a flat 280 mm3 (Bambu computes it from the colours); credit
+    link: https://github.com/benjaminard/layercad.
+12. **Public release** — *repo public (2026-12-06)*. Still to do: publish to PyPI, docs
+    site, gallery.
 13. **Desktop app** — *partly done (2026-11-29)*: LayerCAD.app for macOS (Tauri 2 +
     bundled Python, .dmg, Connect to Claude, engine lifecycle; desktop/README.md).
     Auto-update done (signed updates from benjaminard/layercad-releases).
@@ -204,6 +204,8 @@ from Ben's wishlist on 2026-11-29.
 - `describe_faces`/`describe_edges` list at most 60/80 items for the AI.
 - Single worker process: builds are serialized.
 - Not on PyPI yet, so installs come from GitHub.
+- Dependabot flags `glib` 0.18 in desktop/src-tauri/Cargo.lock (GTK, Linux-only; Tauri pins
+  it). The macOS app never builds it; it clears when Tauri moves to gtk-rs 0.20.
 - `layercad setup claude` without the `claude` CLI edits ~/.claude.json directly; Claude
   Code may rewrite that file while running, so restart Claude afterwards.
 - `open_in_slicer` / `open_in_app` tested on macOS only.

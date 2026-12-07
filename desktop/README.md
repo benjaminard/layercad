@@ -66,8 +66,8 @@ That builds the app, packs `LayerCAD.app` into `LayerCAD-<v>-mac-<arch>.app.tar.
 it with `~/.tauri/layercad-updater.key` (minisign, made by `npx tauri signer generate`), and
 publishes the dmg, the update, its `.sig` and `latest.json` as release `v<v>` of the public
 [benjaminard/layercad-releases](https://github.com/benjaminard/layercad-releases) repo. The
-code repo is private, and an app can't download from it without a token, so the binaries
-live there.
+binaries live there, apart from the code repo, so releases stay small and the update
+URL never changes.
 
 The app checks `latest.json` (tauri.conf.json > plugins > updater) a few seconds after it
 starts, and from LayerCAD > Check for Updates…. It shows the notes, and **Update & Restart**
