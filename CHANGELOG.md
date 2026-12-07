@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.10
 
 - **3MFs upload to MakerWorld.** With Bambu Studio installed, the 3MF carries the complete
   settings Bambu Studio saves itself (it had preset names only, which Bambu's slicing
