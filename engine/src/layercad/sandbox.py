@@ -100,6 +100,13 @@ def _sbpl_str(p: str) -> str:
     return '"' + p.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
+def temp_root() -> str:
+    """The temp folder the worker may write in. On macOS that's the per-user folder holding
+    .../T and .../C; elsewhere just the temp dir itself (its parent may be /)."""
+    t = os.path.realpath(tempfile.gettempdir())
+    return os.path.dirname(t) if sys.platform == "darwin" else t
+
+
 def macos_profile(writable: list[str], executable: list[str]) -> str:
     """Seatbelt rules for the worker: no network (not even localhost, so no talking to the
     engine server), no writes outside `writable`, no programs outside `executable` (programs
@@ -135,7 +142,7 @@ def confine_process(writable: list[str | os.PathLike]) -> str:
     home = os.path.expanduser("~")
     real = lambda p: os.path.realpath(os.fspath(p))  # noqa: E731
     w = {real(p) for p in writable}
-    w |= {os.path.dirname(real(tempfile.gettempdir())), "/private/tmp"}  # .../T and .../C
+    w |= {temp_root(), "/private/tmp"}
     exe = {real(p) for p in (sys.prefix, sys.base_prefix, os.path.dirname(sys.executable))}
     exe |= {"/Applications", os.path.join(home, "Applications")}
     for var in ("LAYERCAD_SLICER", "LAYERCAD_BAMBU_CLI"):

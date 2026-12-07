@@ -163,16 +163,16 @@ class Worker:
         """The few jobs the sandboxed worker may ask for (see sandbox.on_host). Only these,
         only with plain arguments: model code can reach this pipe too."""
         import os
-        import tempfile
 
         from ..export import bambu_presets as bp
+        from ..sandbox import temp_root
 
         if job == "bambu_cli_config" and len(args) == 3 and all(isinstance(a, str) for a in args):
             return bp.cli_config_here(*args)
         if job == "bambu_check" and len(args) == 1 and isinstance(args[0], str):
             p = Path(os.path.realpath(args[0]))
             roots = [Path(os.path.realpath(r)) for r in
-                     (*self.writable, os.path.dirname(os.path.realpath(tempfile.gettempdir())))]
+                     (*self.writable, temp_root())]
             if p.suffix.lower() == ".3mf" and any(r == p or r in p.parents for r in roots):
                 return bp.bambu_check_here(p)
         raise PermissionError(f"the worker can't ask for {job!r} with those arguments")

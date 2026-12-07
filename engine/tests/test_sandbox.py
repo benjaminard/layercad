@@ -103,6 +103,18 @@ def test_the_worker_can_ask_its_parent_for_bambu_jobs_only(tmp_path):
             w._host_job(job, args)
 
 
+def test_the_temp_root_is_never_the_whole_disk(monkeypatch):
+    """On Linux the temp dir is /tmp: its parent is /, which would let host jobs and the
+    sandbox reach everything."""
+    import tempfile
+
+    from layercad import sandbox
+
+    monkeypatch.setattr(tempfile, "tempdir", "/tmp")
+    monkeypatch.setattr(sandbox.sys, "platform", "linux")
+    assert sandbox.temp_root() == os.path.realpath("/tmp")
+
+
 def test_cli_build_and_export_run_in_the_worker(tmp_path):
     import shutil
     import subprocess
